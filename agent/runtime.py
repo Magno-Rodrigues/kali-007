@@ -67,7 +67,7 @@ nunca inferidas de uma resposta textual do modelo.
 
     def _approve(self, tool_name: str, target: str, risk: str) -> bool:
         """Mostra a proposta em um bloco compacto e solicita aprovação manual."""
-        print("\\n  ────────────────────────────────────────────────────────────")
+        print("\n  ────────────────────────────────────────────────────────────")
         print(f"  ▸ {tool_name}")
         print(f"    target: {target}")
         print(f"    risk:   {risk}")
@@ -226,9 +226,9 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         print(f"\\n  {'!' if result.timed_out or result.return_code else '✓'} "
               f"{tool_name} {elapsed_status}")
         if result.stdout.strip():
-            print("\\n" + result.stdout.rstrip())
+            print("\n" + result.stdout.rstrip())
         if result.stderr.strip():
-            print("\\n  stderr:\\n" + result.stderr.rstrip())
+            print("\n  stderr:\\n" + result.stderr.rstrip())
         print("  ────────────────────────────────────────────────────────────\\n")
         return {"ok": result.return_code == 0 and not result.timed_out,
                 "return_code": result.return_code, "timed_out": result.timed_out,
