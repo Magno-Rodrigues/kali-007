@@ -1,8 +1,8 @@
 """Interface conversacional do kali-007 para terminal.
 
-A apresentação adota um fluxo de sessão compacto inspirado em CLIs de agentes:
-identidade e modelo no topo, conversa em fluxo contínuo e propostas de
-ferramentas em blocos. A política e a execução permanecem no runtime.
+A interface segue um fluxo de sessão compacto: mascote ASCII, estado do
+modelo, conversa contínua e blocos de ferramenta. Não requer dependências
+gráficas; autorização e execução permanecem no runtime.
 """
 
 import os
@@ -44,20 +44,24 @@ def _paint(enabled: bool, color: str, value: str) -> str:
 
 
 def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> None:
-    """Exibe o cabeçalho compacto da sessão, sem painel persistente."""
+    """Desenha o mascote e os metadados em três linhas compactas."""
     print()
     print(
-        f"  {_paint(color, BRIGHT_RED, '🐉')}  "
+        f"  {_paint(color, BRIGHT_RED, r'\\__( o)>')}  "
         f"{_paint(color, GREEN, '●')} {_paint(color, WHITE, 'new session')} "
         f"{_paint(color, MUTED, '· ollama')} {_paint(color, GREEN, model)}"
     )
     print(
-        f"  {_paint(color, RED, 'kali-007')}  "
-        f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)}  "
+        f"  {_paint(color, BRIGHT_RED, r' (___)')}  "
+        f"{_paint(color, RED, 'kali-007')} "
+        f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)} "
         f"{_paint(color, MUTED, '· target')} "
         f"{_paint(color, WHITE, target or 'not selected')}"
     )
-    print(f"  {_paint(color, MUTED, 'kali-007 is ready')}")
+    print(
+        f"  {_paint(color, BRIGHT_RED, r'  / \\')}   "
+        f"{_paint(color, GREEN, '●')} {_paint(color, MUTED, 'kali-007 is ready')}"
+    )
     print()
 
 
@@ -66,7 +70,7 @@ def _select_model(runtime: AgentRuntime) -> str | None:
     try:
         models = runtime.client.list_models()
     except Exception as exc:
-        print(f"Não foi possível consultar os modelos do Ollama: {exc}")
+        print(_paint(True, YELLOW, f"Não foi possível consultar os modelos do Ollama: {exc}"))
         return None
     if not models:
         print("O Ollama não informou modelos instalados.")
@@ -91,7 +95,7 @@ def _select_model(runtime: AgentRuntime) -> str | None:
 
 
 def run_cli(configuration: Settings) -> None:
-    """Executa o fluxo conversacional e os comandos de sessão."""
+    """Executa a sessão interativa com cabeçalho e conversa contínua."""
     runtime = AgentRuntime(configuration)
     mode = configuration.default_mode
     active_target = ""
