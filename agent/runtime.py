@@ -17,8 +17,8 @@ fornecido pela aplicação; nunca tente contorná-lo.
 Você não possui shell: a única ação executável é run_security_tool, validada
 independentemente pela política local. Não invente resultados nem afirme que
 uma operação ocorreu antes de receber a saída real.
-Comece por reconhecimento de baixo impacto. Analise cada resultado antes de
-escolher a próxima ferramenta. Faça uma chamada por vez e evite repetições.
+Planeje a tarefa, execute uma única ferramenta por rodada e analise o resultado
+real antes de decidir a próxima etapa. Não repita operações sem justificativa.
 Não tente ações destrutivas, persistência, exfiltração ou exploração no MVP.
 Ferramentas: http_head, whatweb, nmap e nikto. Se faltar alvo, pergunte.
 """
@@ -78,16 +78,18 @@ class AgentRuntime:
         except (ValueError, FileNotFoundError) as exc:
             self.audit.record("authorization_denied", tool=tool_name,
                               target=str(target), reason=str(exc))
-            return {"ok": False, "error": str(exc)}
+            return {"ok": False, "blocked": True, "error": str(exc)}
 
         self.plan_steps += 1
         if self.plan_steps > self.configuration.max_plan_steps:
             self.audit.record("authorization_denied", tool=tool_name,
                               reason="Limite de etapas atingido.")
-            return {"ok": False, "error": "Limite de etapas desta solicitação atingido."}
+            return {"ok": False, "blocked": True,
+                    "error": "Limite de etapas desta solicitação atingido."}
 
         self.audit.record("operation_proposed", tool=tool_name, target=normalized_target,
                           risk=risk.value, command=command)
+        # A validação de escopo ocorre em build_command antes de qualquer prompt.
         approval = self._approve(tool_name, normalized_target, risk.value) if self.mode == OperationMode.MANUAL else None
         decision = authorize_operation(self.mode, risk, normalized_target,
                                        self.configuration.allowed_targets, approved=approval)
@@ -112,7 +114,7 @@ class AgentRuntime:
                 "stdout": result.stdout, "stderr": result.stderr}
 
     def handle_message(self, user_input: str) -> str:
-        """Processa solicitação até resposta final ou limite de ciclos."""
+        """Processa a solicitação até resposta final ou limite de ciclos."""
         self.plan_steps = 0
         self.audit.record("user_request", content=user_input)
         self.messages.append({"role": "user", "content": user_input})
@@ -127,8 +129,16 @@ class AgentRuntime:
                 answer = response.get("content", "").strip() or "O modelo não apresentou texto."
                 self.audit.record("assistant_response", content=answer)
                 return answer
-            for call in calls:
-                result = self._execute_tool_call(call)
+
+            # O contrato exige uma execução por rodada; chamadas excedentes são recusadas.
+            for index, call in enumerate(calls):
+                if index == 0:
+                    result = self._execute_tool_call(call)
+                else:
+                    self.audit.record("tool_call_rejected", reason="Mais de uma ferramenta solicitada na mesma rodada.",
+                                      tool_call_index=index)
+                    result = {"ok": False, "blocked": True,
+                              "error": "Execute uma única ferramenta por rodada."}
                 self.messages.append({"role": "tool", "tool_name": "run_security_tool",
                                       "content": json.dumps(result, ensure_ascii=False)})
         self.audit.record("agent_limit_reached", limit=self.configuration.max_turns)
