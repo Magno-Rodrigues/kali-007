@@ -66,8 +66,13 @@ nunca inferidas de uma resposta textual do modelo.
         self.audit.record("mode_changed", mode=mode.value)
 
     def _approve(self, tool_name: str, target: str, risk: str) -> bool:
-        """Solicita confirmação explícita no modo manual."""
-        answer = input(f"Autorizar {tool_name} em {target} (risco {risk})? [s/N]: ").strip().lower()
+        """Mostra a proposta em um bloco compacto e solicita aprovação manual."""
+        print("\\n  ────────────────────────────────────────────────────────────")
+        print(f"  ▸ {tool_name}")
+        print(f"    target: {target}")
+        print(f"    risk:   {risk}")
+        print("  ────────────────────────────────────────────────────────────")
+        answer = input("  Autorizar execução? [s/N]: ").strip().lower()
         return answer in {"s", "sim", "y", "yes"}
 
     @staticmethod
@@ -215,6 +220,16 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         self.audit.record("execution_completed", tool=tool_name, target=normalized_target,
                           command=list(result.command), return_code=result.return_code,
                           timed_out=result.timed_out, stdout=result.stdout, stderr=result.stderr)
+        elapsed_status = "timed out" if result.timed_out else (
+            "completed" if result.return_code == 0 else f"exit code {result.return_code}"
+        )
+        print(f"\\n  {'!' if result.timed_out or result.return_code else '✓'} "
+              f"{tool_name} {elapsed_status}")
+        if result.stdout.strip():
+            print("\\n" + result.stdout.rstrip())
+        if result.stderr.strip():
+            print("\\n  stderr:\\n" + result.stderr.rstrip())
+        print("  ────────────────────────────────────────────────────────────\\n")
         return {"ok": result.return_code == 0 and not result.timed_out,
                 "return_code": result.return_code, "timed_out": result.timed_out,
                 "stdout": result.stdout, "stderr": result.stderr}
