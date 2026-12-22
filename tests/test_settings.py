@@ -34,7 +34,7 @@ class TestTomlConfiguration(unittest.TestCase):
             result = load_settings(path, environ={})
         self.assertEqual(result.ollama_model, "qwen3:8b")
         self.assertEqual(result.max_turns, 4)
-        self.assertEqual(result.max_history_turns, 3)
+        self.assertEqual(result.max_history_turns, 6)
         self.assertEqual(result.allowed_targets, ("192.168.56.0/24",))
 
     def test_invalid_toml_is_rejected(self):
