@@ -122,7 +122,7 @@ def run_cli(configuration: Settings) -> None:
             print("Alvos autorizados: " + ", ".join(configuration.allowed_targets))
             continue
         if user_input == "/status":
-            _show_session(mode, runtime.client.model, active_target, color)
+            _show_session(mode, runtime.client.model, color)
             continue
         if user_input == "/target":
             print(f"Alvo selecionado: {active_target or 'não selecionado'}")
@@ -140,7 +140,7 @@ def run_cli(configuration: Settings) -> None:
             active_target = candidate
             runtime.audit.record("session_target_selected", target=active_target)
             print(_paint(color, GREEN, f"Alvo da sessão definido: {active_target}"))
-            _show_session(mode, runtime.client.model, active_target, color)
+            _show_session(mode, runtime.client.model, color)
             continue
         if user_input == "/mode":
             print(f"Modo atual: {mode.value}")
@@ -150,7 +150,7 @@ def run_cli(configuration: Settings) -> None:
                 mode = OperationMode(user_input.partition(" ")[2].strip())
                 runtime.set_mode(mode)
                 print(f"Modo alterado para: {mode.value}")
-                _show_session(mode, runtime.client.model, active_target, color)
+                _show_session(mode, runtime.client.model, color)
             except ValueError:
                 print("Modo inválido. Use manual, auto_safe, auto ou max_autonomy.")
             continue
@@ -160,7 +160,7 @@ def run_cli(configuration: Settings) -> None:
                 runtime.client.model = selected
                 runtime.audit.record("model_changed", model=selected)
                 print(_paint(color, GREEN, f"Modelo alterado para: {selected}"))
-                _show_session(mode, runtime.client.model, active_target, color)
+                _show_session(mode, runtime.client.model, color)
             continue
         if user_input.startswith("/model "):
             requested = user_input.partition(" ")[2].strip()
@@ -175,7 +175,7 @@ def run_cli(configuration: Settings) -> None:
             runtime.client.model = requested
             runtime.audit.record("model_changed", model=requested)
             print(_paint(color, GREEN, f"Modelo alterado para: {requested}"))
-            _show_session(mode, runtime.client.model, active_target, color)
+            _show_session(mode, runtime.client.model, color)
             continue
         if user_input.startswith("/"):
             print("Comando desconhecido. Digite /help.")
