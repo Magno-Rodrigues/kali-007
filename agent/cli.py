@@ -14,8 +14,8 @@ from config.settings import OperationMode, Settings
 from security.policy import target_is_allowed
 
 
-RED = "\033[31m"
-BRIGHT_RED = "\033[91m"
+CYAN = "\033[36m"
+LIGHT_CYAN = "\033[96m"
 GREEN = "\033[32m"
 YELLOW = "\033[33m"
 MUTED = "\033[90m"
@@ -50,19 +50,19 @@ def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> 
     mascot_middle = r"( o.o )"
     mascot_bottom = r" > ^ < "
     print(
-        f"  {_paint(color, BRIGHT_RED, mascot_top)}  "
+        f"  {_paint(color, LIGHT_CYAN, mascot_top)}  "
         f"{_paint(color, GREEN, '●')} {_paint(color, WHITE, 'new session')} "
         f"{_paint(color, MUTED, '· ollama')} {_paint(color, GREEN, model)}"
     )
     print(
-        f"  {_paint(color, BRIGHT_RED, mascot_middle)}  "
-        f"{_paint(color, RED, 'kali-007')} "
+        f"  {_paint(color, LIGHT_CYAN, mascot_middle)}  "
+        f"{_paint(color, CYAN, 'kali-007')} "
         f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)} "
         f"{_paint(color, MUTED, '· target')} "
         f"{_paint(color, WHITE, target or 'not selected')}"
     )
     print(
-        f"  {_paint(color, BRIGHT_RED, mascot_bottom)}   "
+        f"  {_paint(color, LIGHT_CYAN, mascot_bottom)}   "
         f"{_paint(color, GREEN, '✓')} {_paint(color, MUTED, 'kali-007 is ready')}"
     )
     print()
@@ -107,7 +107,7 @@ def run_cli(configuration: Settings) -> None:
 
     while True:
         try:
-            user_input = input(_paint(color, BRIGHT_RED, "> ")).strip()
+            user_input = input(_paint(color, LIGHT_CYAN, "> ")).strip()
         except (EOFError, KeyboardInterrupt):
             print("\nEncerrando sessão.")
             break
