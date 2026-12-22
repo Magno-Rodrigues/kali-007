@@ -1,5 +1,6 @@
 """Testes do ciclo do agente, autorização e encadeamento de ferramentas."""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -73,7 +74,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(self.runtime.client.chat.call_count, 2)
         tool_messages = [m for m in self.runtime.messages if m.get("role") == "tool"]
         self.assertEqual(len(tool_messages), 2)
-        first_tool_result = __import__("json").loads(tool_messages[0]["content"])
+        first_tool_result = json.loads(tool_messages[0]["content"])
         self.assertEqual(first_tool_result["stdout"], "HTTP/1.1 200 OK")
         second_round_messages = self.runtime.client.chat.call_args_list[1].args[0]
         self.assertEqual(second_round_messages[-2]["role"], "tool")
