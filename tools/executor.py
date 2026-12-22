@@ -1,4 +1,8 @@
-"""Executor de processos com timeout e saída limitada."""
+"""Executa processos registrados com timeout e captura limitada de saída.
+
+O executor recebe um nome de ferramenta e argumentos validados; a
+construção de argv permanece centralizada no registro de ferramentas.
+"""
 
 import subprocess
 from dataclasses import dataclass
@@ -23,7 +27,12 @@ class ToolExecutor:
         self.configuration = configuration
 
     def execute(self, tool_name: str, arguments: dict) -> ExecutionResult:
-        """Executa sem shell e limita duração e volume de saída."""
+        """Constrói argv localmente e executa sem interpretador de shell.
+
+O timeout e o tamanho máximo de stdout/stderr vêm da configuração. Um
+timeout retorna timed_out=True e return_code=None; isso não equivale a
+uma conclusão normal do processo.
+"""
         command, _, _ = build_command(tool_name, arguments, self.configuration.allowed_targets)
         try:
             result = subprocess.run(
