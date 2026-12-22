@@ -11,6 +11,10 @@ __pycache__/
 .env.*
 !.env.example
 
+# Logs de auditoria
+audit/logs/
+*.jsonl
+
 # Artefatos de build
 build/
 dist/
