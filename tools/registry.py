@@ -1,4 +1,9 @@
-"""Registro fechado de ferramentas; nenhuma linha de shell vem do modelo."""
+"""Registro explícito de ferramentas e construção controlada de argv.
+
+O modelo seleciona apenas um identificador e fornece argumentos de dados.
+A aplicação determina o executável e os parâmetros efetivamente permitidos;
+nenhuma linha de shell é aceita como comando.
+"""
 
 import shutil
 from dataclasses import dataclass
@@ -38,7 +43,13 @@ def _web_url(target: str) -> str:
 
 def build_command(tool_name: str, arguments: dict,
                   allowed_targets: tuple[str, ...]) -> tuple[list[str], str, RiskLevel]:
-    """Valida argumentos e constrói argv sem interpretador de shell."""
+    """Valida ferramenta, alvo e escopo antes de construir os argumentos.
+
+Cada ramo define uma lista de argumentos fixa para a ferramenta. O alvo é
+inserido como argumento, nunca interpolado em uma linha de shell. O caminho
+do executável é resolvido localmente e a classificação de risco vem do
+registro, não da resposta do modelo.
+"""
     if tool_name not in TOOL_SPECS:
         raise ValueError(f"Ferramenta não habilitada: {tool_name}.")
     if not isinstance(arguments, dict):
