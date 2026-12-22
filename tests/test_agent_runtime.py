@@ -152,7 +152,7 @@ class TestAgentRuntime(unittest.TestCase):
                 "Use apenas nmap no alvo 192.168.56.102 para identificar as portas abertas."
             )
 
-        self.assertIn("nmap foi executada", answer)
+        self.assertIn("foi executada; código de saída: 0.", answer)
         self.assertIn("| PORTA | SERVIÇO", answer)
         self.assertIn("| 22", answer)
         self.runtime.client.chat.assert_not_called()
