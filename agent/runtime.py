@@ -146,6 +146,32 @@ class AgentRuntime:
         cutoff = user_turns[-limit]
         self.messages = [self.messages[0], *self.messages[cutoff:]]
 
+    @staticmethod
+    def _format_constrained_tool_result(tool_name: str, result: dict) -> str:
+        """Gera resposta factual sem delegar ao modelo após ferramenta restrita."""
+        if result.get("blocked"):
+            detail = result.get("error") or "A política não autorizou a operação."
+            return f"A operação com '{tool_name}' não foi executada: {detail}"
+        if result.get("error"):
+            return f"A execução de '{tool_name}' falhou: {result['error']}"
+        stdout = str(result.get("stdout") or "").strip()
+        stderr = str(result.get("stderr") or "").strip()
+        return_code = result.get("return_code")
+        if result.get("timed_out"):
+            status = "A execução expirou pelo limite de tempo."
+        elif return_code == 0:
+            status = f"'{tool_name}' foi executada; código de saída: 0."
+        else:
+            status = f"'{tool_name}' terminou com código de saída {return_code}."
+        parts = [status]
+        if stdout:
+            parts.append(f"Saída observada:\\n{stdout}")
+        if stderr:
+            parts.append(f"Erro observado:\\n{stderr}")
+        if not stdout and not stderr:
+            parts.append("A ferramenta não retornou saída textual.")
+        return "\\n".join(parts)
+
     def handle_message(self, user_input: str) -> str:
         """Processa a solicitação até resposta final ou limite de ciclos."""
         self._trim_history()
@@ -293,5 +319,11 @@ class AgentRuntime:
                               "error": "Execute uma única ferramenta por rodada."}
                 self.messages.append({"role": "tool", "tool_name": "run_security_tool",
                                       "content": json.dumps(result, ensure_ascii=False)})
+                if required_tool_call_processed:
+                    answer = self._format_constrained_tool_result(required_tool, result)
+                    self.messages.append({"role": "assistant", "content": answer})
+                    self.audit.record("assistant_response", content=answer,
+                                      status="operator_tool_constraint_completed")
+                    return answer
         self.audit.record("agent_limit_reached", limit=self.configuration.max_turns)
         return "Limite de ciclos do agente atingido. Revise os resultados e envie outra solicitação."
