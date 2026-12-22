@@ -1,4 +1,8 @@
-"""Autorização independente do modelo e validação do escopo de alvos."""
+"""Implementa a decisão local de autorização e a validação de escopo.
+
+Este módulo não consulta o modelo. O resultado da política é a autoridade
+para permitir ou negar uma operação dentro das regras configuradas.
+"""
 
 import ipaddress
 
@@ -33,7 +37,12 @@ def extract_host(target: str) -> str:
 
 
 def target_is_allowed(target: str, allowed_targets: tuple[str, ...]) -> bool:
-    """Compara host com IPs, redes CIDR e nomes explicitamente autorizados."""
+    """Verifica se o host corresponde a uma entrada explícita da allowlist.
+
+Endereços IP são comparados com IPs ou redes CIDR. Nomes são comparados
+por igualdade ou limite de subdomínio, evitando correspondência parcial
+por substring. Uma entrada de escopo não autoriza nomes semelhantes.
+"""
     host = extract_host(target)
     try:
         address = ipaddress.ip_address(host)
@@ -54,7 +63,12 @@ def target_is_allowed(target: str, allowed_targets: tuple[str, ...]) -> bool:
 def authorize_operation(mode: OperationMode, risk: RiskLevel, target: str,
                         allowed_targets: tuple[str, ...],
                         approved: bool | None = None) -> PolicyDecision:
-    """Aplica escopo e modo local; o modelo não concede autorização."""
+    """Aplica primeiro o escopo e depois a regra do modo operacional.
+
+Alvos fora do escopo são negados em todos os modos. No modo manual, o
+valor approved precisa refletir uma confirmação explícita do operador.
+A autonomia não altera a allowlist nem habilita ferramentas adicionais.
+"""
     try:
         in_scope = target_is_allowed(target, allowed_targets)
     except ValueError as exc:
