@@ -165,12 +165,12 @@ class AgentRuntime:
             status = f"'{tool_name}' terminou com código de saída {return_code}."
         parts = [status]
         if stdout:
-            parts.append(f"Saída observada:\\n{stdout}")
+            parts.append(f"Saída observada:\n{stdout}")
         if stderr:
-            parts.append(f"Erro observado:\\n{stderr}")
+            parts.append(f"Erro observado:\n{stderr}")
         if not stdout and not stderr:
             parts.append("A ferramenta não retornou saída textual.")
-        return "\\n".join(parts)
+        return "\n".join(parts)
 
     def handle_message(self, user_input: str) -> str:
         """Processa a solicitação até resposta final ou limite de ciclos."""
