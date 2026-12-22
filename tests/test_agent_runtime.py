@@ -135,7 +135,12 @@ class TestAgentRuntime(unittest.TestCase):
             required_tool="http_head",
         )
 
-    def test_explicit_tool_constraint_reports_missing_tool_argument_without_execution(self):
+    @patch("agent.runtime.build_command")
+    def test_explicit_tool_constraint_fills_missing_tool_argument_from_operator(self, build):
+        from security.policy import RiskLevel
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+        )
         self.runtime.client.chat.return_value = {
             "role": "assistant",
             "content": "",
@@ -144,17 +149,22 @@ class TestAgentRuntime(unittest.TestCase):
                 "arguments": {"target": "192.168.56.102"},
             }}],
         }
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
+        )
         answer = self.runtime.handle_message(
             "Verifique HTTP em 192.168.56.102. Use apenas http_head."
         )
-        self.assertIn("não identificou uma ferramenta válida", answer)
-        self.assertIn("Nenhuma ferramenta foi executada", answer)
-        self.runtime.executor.execute.assert_not_called()
+        self.assertIn("HTTP/1.1 200 OK", answer)
+        self.runtime.executor.execute.assert_called_once_with(
+            "http_head",
+            {"target": "192.168.56.102", "tool": "http_head"},
+        )
         self.runtime.audit.record.assert_any_call(
-            "tool_call_rejected",
-            reason="operator_tool_constraint_missing_tool",
-            requested_tool=None,
+            "operator_tool_constraint_applied",
             required_tool="http_head",
+            reason="model_omitted_tool_argument",
         )
 
     def test_history_keeps_system_prompt_and_latest_complete_user_turns(self):
