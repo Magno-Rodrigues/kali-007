@@ -195,15 +195,19 @@ class AgentRuntime:
                 if not isinstance(function, dict):
                     function = {}
                 proposed_arguments = function.get("arguments", {})
+                proposed_tool = proposed_arguments.get("tool") if isinstance(proposed_arguments, dict) else None
+                accepted_for_execution = (
+                    index == 0 and
+                    (required_tool is None or proposed_tool == required_tool)
+                )
                 self.audit.record(
                     "tool_call_received",
                     tool_call_index=index,
                     function=function.get("name"),
                     arguments=proposed_arguments,
-                    accepted_for_execution=(index == 0),
+                    accepted_for_execution=accepted_for_execution,
                 )
                 if index == 0 and required_tool is not None:
-                    proposed_tool = proposed_arguments.get("tool") if isinstance(proposed_arguments, dict) else None
                     if proposed_tool != required_tool:
                         reason = (f"Ferramenta rejeitada: o operador restringiu esta solicitação a "
                                   f"'{required_tool}', mas o modelo solicitou '{proposed_tool}'.")
