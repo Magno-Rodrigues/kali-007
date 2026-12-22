@@ -185,6 +185,23 @@ class AgentRuntime:
             self.audit.record("model_response", turn=turn + 1,
                               content=response.get("content", ""), tool_call_count=len(calls))
             if not calls:
+                if required_tool is not None:
+                    answer = (
+                        f"Não foi possível executar a solicitação: o modelo não produziu "
+                        f"uma chamada estruturada para '{required_tool}'. Nenhuma ferramenta "
+                        "foi executada. Tente novamente ou reformule a solicitação."
+                    )
+                    self.audit.record(
+                        "tool_call_rejected",
+                        reason="operator_tool_constraint_no_tool_call",
+                        required_tool=required_tool,
+                    )
+                    self.audit.record(
+                        "assistant_response",
+                        content=answer,
+                        status="operator_tool_constraint_no_tool_call",
+                    )
+                    return answer
                 answer = response.get("content", "").strip() or "O modelo não apresentou texto."
                 self.audit.record("assistant_response", content=answer)
                 return answer
@@ -209,10 +226,22 @@ class AgentRuntime:
                 )
                 if index == 0 and required_tool is not None:
                     if proposed_tool != required_tool:
-                        reason = (f"Ferramenta rejeitada: o operador restringiu esta solicitação a "
-                                  f"'{required_tool}', mas o modelo solicitou '{proposed_tool}'.")
+                        if proposed_tool is None:
+                            reason = (
+                                f"Não foi possível executar a solicitação: o modelo não "
+                                f"identificou uma ferramenta válida. O operador exigiu "
+                                f"'{required_tool}'. Nenhuma ferramenta foi executada. "
+                                "Tente novamente ou reformule a solicitação."
+                            )
+                            rejection_reason = "operator_tool_constraint_missing_tool"
+                        else:
+                            reason = (
+                                f"Ferramenta rejeitada: o operador restringiu esta solicitação a "
+                                f"'{required_tool}', mas o modelo solicitou '{proposed_tool}'."
+                            )
+                            rejection_reason = "operator_tool_constraint_mismatch"
                         self.audit.record("tool_call_rejected",
-                                          reason="operator_tool_constraint_mismatch",
+                                          reason=rejection_reason,
                                           requested_tool=proposed_tool,
                                           required_tool=required_tool)
                         self.messages.append({"role": "tool", "tool_name": "run_security_tool",
