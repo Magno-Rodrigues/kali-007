@@ -43,7 +43,7 @@ def _paint(enabled: bool, color: str, value: str) -> str:
     return f"{color}{value}{RESET}" if enabled else value
 
 
-def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> None:
+def _show_session(mode: OperationMode, model: str, color: bool) -> None:
     """Desenha o mascote e os metadados em três linhas compactas."""
     print()
     mascot_top = r" /\_/\ "
@@ -57,9 +57,7 @@ def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> 
     print(
         f"  {_paint(color, LIGHT_CYAN, mascot_middle)}  "
         f"{_paint(color, CYAN, 'kali-007')} "
-        f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)} "
-        f"{_paint(color, MUTED, '· target')} "
-        f"{_paint(color, WHITE, target or 'not selected')}"
+        f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)}"
     )
     print(
         f"  {_paint(color, LIGHT_CYAN, mascot_bottom)}   "
@@ -104,7 +102,7 @@ def run_cli(configuration: Settings) -> None:
     mode = configuration.default_mode
     active_target = ""
     color = sys.stdout.isatty() and os.getenv("NO_COLOR") is None
-    _show_session(mode, runtime.client.model, active_target, color)
+    _show_session(mode, runtime.client.model, color)
 
     while True:
         try:
