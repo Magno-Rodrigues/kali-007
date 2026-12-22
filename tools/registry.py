@@ -1,0 +1,84 @@
+"""Registro fechado de ferramentas; nenhuma linha de shell vem do modelo."""
+
+import shutil
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+from security.policy import RiskLevel, extract_host, target_is_allowed
+
+
+@dataclass(frozen=True, slots=True)
+class ToolSpec:
+    """Metadados de uma operação suportada."""
+    name: str
+    description: str
+    risk: RiskLevel
+
+
+TOOL_SPECS = {
+    "http_head": ToolSpec("http_head", "Consulta cabeçalhos HTTP do alvo.", RiskLevel.LOW),
+    "whatweb": ToolSpec("whatweb", "Identifica tecnologias web expostas.", RiskLevel.LOW),
+    "nmap": ToolSpec("nmap", "Descoberta TCP e serviços nos 100 principais ports.", RiskLevel.MEDIUM),
+    "nikto": ToolSpec("nikto", "Verificações web comuns; pode gerar tráfego elevado.", RiskLevel.MEDIUM),
+}
+
+
+def _web_url(target: str) -> str:
+    """Normaliza host ou URL para ferramentas web."""
+    candidate = target.strip()
+    if "://" not in candidate:
+        candidate = "http://" + candidate
+    parsed = urlsplit(candidate)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("Informe um host ou URL HTTP/HTTPS válida.")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("URL não pode conter credenciais, query ou fragmento.")
+    return candidate
+
+
+def build_command(tool_name: str, arguments: dict,
+                  allowed_targets: tuple[str, ...]) -> tuple[list[str], str, RiskLevel]:
+    """Valida argumentos e constrói argv sem interpretador de shell."""
+    if tool_name not in TOOL_SPECS:
+        raise ValueError(f"Ferramenta não habilitada: {tool_name}.")
+    if not isinstance(arguments, dict):
+        raise ValueError("Argumentos devem ser um objeto.")
+    target = arguments.get("target")
+    if not isinstance(target, str) or not target.strip():
+        raise ValueError("O argumento 'target' é obrigatório.")
+    if not target_is_allowed(target, allowed_targets):
+        raise ValueError("O alvo solicitado não pertence ao escopo autorizado.")
+    risk = TOOL_SPECS[tool_name].risk
+    if tool_name == "http_head":
+        command = ["curl", "--silent", "--show-error", "--head", "--location",
+                   "--max-time", "15", _web_url(target)]
+    elif tool_name == "whatweb":
+        command = ["whatweb", "--color=never", "--no-errors", _web_url(target)]
+    elif tool_name == "nmap":
+        command = ["nmap", "-sT", "-sV", "--top-ports", "100", "-T2", "-oX", "-", extract_host(target)]
+    else:
+        command = ["nikto", "-host", _web_url(target), "-nointeractive", "-maxtime", "120"]
+    executable = shutil.which(command[0])
+    if executable is None:
+        raise FileNotFoundError(f"Ferramenta '{command[0]}' não está instalada ou fora do PATH.")
+    command[0] = executable
+    return command, target, risk
+
+
+def ollama_tool_definitions() -> list[dict]:
+    """Retorna schema de função compatível com a API nativa do Ollama."""
+    return [{
+        "type": "function",
+        "function": {
+            "name": "run_security_tool",
+            "description": "Executa uma ferramenta de reconhecimento no alvo autorizado. Uma chamada por vez.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "tool": {"type": "string", "enum": list(TOOL_SPECS)},
+                    "target": {"type": "string", "description": "Host ou URL autorizada."},
+                },
+                "required": ["tool", "target"],
+            },
+        },
+    }]
