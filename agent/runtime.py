@@ -376,6 +376,45 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                           required_tool=required_tool, explicit_target=explicit_target,
                           inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
+
+        # Quando o operador define explicitamente ferramenta e alvo em uma
+        # solicitação executável, a aplicação já possui os dados necessários.
+        # Não dependa do modelo para reconstruir essa chamada estruturada.
+        # _execute_tool_call continua responsável por escopo, risco, aprovação
+        # manual, autorização, execução e auditoria.
+        if required_tool is not None and explicit_target is not None:
+            call = {
+                "function": {
+                    "name": "run_security_tool",
+                    "arguments": {
+                        "tool": required_tool,
+                        "target": explicit_target,
+                    },
+                },
+            }
+            self.audit.record(
+                "tool_call_received",
+                tool_call_index=0,
+                function="run_security_tool",
+                arguments={"tool": required_tool, "target": explicit_target},
+                accepted_for_execution=True,
+                source="explicit_operator_constraints",
+            )
+            result = self._execute_tool_call(call)
+            self.messages.append({
+                "role": "tool",
+                "tool_name": "run_security_tool",
+                "content": json.dumps(result, ensure_ascii=False),
+            })
+            answer = self._format_constrained_tool_result(required_tool, result)
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record(
+                "assistant_response",
+                content=answer,
+                status="explicit_operator_tool_execution",
+            )
+            return answer
+
         definitions = ollama_tool_definitions()
         required_tool_call_processed = False
         for turn in range(self.configuration.max_turns):
