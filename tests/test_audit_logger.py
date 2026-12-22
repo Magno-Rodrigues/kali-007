@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from uuid import UUID
 from pathlib import Path
 
 from audit.logger import AuditLogger
@@ -24,7 +25,7 @@ class TestAuditLogger(unittest.TestCase):
             self.assertEqual(len(events), 1)
             self.assertEqual(events[0]["event_type"], "session_started")
             self.assertEqual(events[0]["session_id"], logger.session_id)
-            self.assertEqual(events[0]["session_id"], events[0]["session_id"])
+            self.assertEqual(str(UUID(events[0]["session_id"])), logger.session_id)
             self.assertIn("timestamp", events[0])
 
     def test_record_appends_independent_json_lines(self):
