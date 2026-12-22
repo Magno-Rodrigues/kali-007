@@ -286,12 +286,31 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             if elapsed:
                 lines.append(f"Duração: {elapsed} s")
             if open_ports:
-                lines.extend(["", "PORTA  SERVIÇO          PRODUTO / VERSÃO"])
-                for port, service, details in open_ports:
-                    lines.append(f"{port:<6} {service:<16} {details}".rstrip())
+                headers = ("PORTA", "SERVIÇO", "PRODUTO / VERSÃO")
+                rows = [
+                    (str(port), service, details or "—")
+                    for port, service, details in open_ports
+                ]
+                widths = tuple(
+                    max(len(headers[index]), *(len(row[index]) for row in rows))
+                    for index in range(len(headers))
+                )
+                border = "+-" + "-+-".join("-" * width for width in widths) + "-+"
+                render_row = lambda values: "| " + " | ".join(
+                    value.ljust(widths[index])
+                    for index, value in enumerate(values)
+                ) + " |"
+                lines.extend([
+                    "",
+                    border,
+                    render_row(headers),
+                    border,
+                    *(render_row(row) for row in rows),
+                    border,
+                ])
             else:
                 lines.extend(["", "Nenhuma porta aberta foi identificada no resultado."])
-            return "\\n".join(lines)
+            return "\n".join(lines)
         except (ET.ParseError, TypeError, ValueError):
             return raw_output
 
