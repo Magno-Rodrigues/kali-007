@@ -119,6 +119,82 @@ class TestAgentRuntime(unittest.TestCase):
             "http_head",
         )
 
+    def test_explicit_tool_constraint_detects_tool_named_as_requested_method(self):
+        self.assertEqual(
+            self.runtime._explicit_tool_constraint(
+                "Descubra as portas de 192.168.56.102 usando o Nmap"
+            ),
+            "nmap",
+        )
+
+    def test_nested_target_arguments_are_normalized_before_authorization(self):
+        from security.policy import RiskLevel
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "", "tool_calls": [{
+                "function": {
+                    "name": "run_security_tool",
+                    "arguments": {
+                        "target": {"target": "192.168.56.102", "tool": "http_head"},
+                        "tool": "http_head",
+                    },
+                }
+            }],
+        }
+        build_command = patch("agent.runtime.build_command")
+        with build_command as build:
+            build.return_value = (
+                ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+            )
+            self.runtime.executor.execute.return_value = SimpleNamespace(
+                command=("/usr/bin/curl", "--head"), return_code=0,
+                timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
+            )
+            answer = self.runtime.handle_message(
+                "Verifique se o serviço HTTP do alvo 192.168.56.102 está respondendo. "
+                "Use apenas http_head. Não execute outras ferramentas."
+            )
+        self.assertIn("HTTP/1.1 200 OK", answer)
+        self.runtime.executor.execute.assert_called_once_with(
+            "http_head", {"target": "192.168.56.102", "tool": "http_head"}
+        )
+
+    def test_confirmation_inherits_last_explicit_tool_and_target(self):
+        self.runtime.set_mode(OperationMode.MANUAL)
+        self.runtime.client.chat.side_effect = [
+            {"role": "assistant", "content": "Solicitação recebida."},
+            {"role": "assistant", "content": "", "tool_calls": [self._call(tool="http_head")]},
+        ]
+        with patch("builtins.input") as prompt:
+            first = self.runtime.handle_message(
+                "Descubra as portas de 192.168.56.102 usando o Nmap"
+            )
+            second = self.runtime.handle_message("ok faça isso")
+        self.assertIn("nmap", first.lower())
+        self.assertIn("restringiu esta solicitação a 'nmap'", second)
+        prompt.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "operator_constraint_inherited",
+            required_tool="nmap",
+            explicit_target="192.168.56.102",
+            reason="operator_confirmation_of_previous_request",
+        )
+
+    def test_conflicting_nested_tool_arguments_are_rejected_before_manual_prompt(self):
+        self.runtime.set_mode(OperationMode.MANUAL)
+        result = self.runtime._execute_tool_call({
+            "function": {
+                "name": "run_security_tool",
+                "arguments": {
+                    "tool": "http_head",
+                    "target": {"tool": "nmap", "target": "192.168.56.102"},
+                },
+            },
+        })
+        self.assertTrue(result["blocked"])
+        self.assertIn("ambíguos", result["error"])
+        self.runtime.executor.execute.assert_not_called()
+
     def test_explicit_tool_constraint_reports_missing_tool_call_without_execution(self):
         self.runtime.client.chat.return_value = {
             "role": "assistant", "content": "Não consegui chamar a ferramenta."
