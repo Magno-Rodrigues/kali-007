@@ -61,9 +61,9 @@ class AgentRuntime:
     def _explicit_tool_constraint(user_input: str) -> str | None:
         """Identifica a ferramenta única explicitamente exigida pelo operador."""
         pattern = re.compile(
-            r"\\b(?:use|utilize|execute|rode|chame)\\s+"
-            r"(?:apenas|somente|exclusivamente)\\s+"
-            r"(?:a\\s+ferramenta\\s+)?(http_head|whatweb|nmap|nikto)\\b",
+            r"\b(?:use|utilize|execute|rode|chame)\s+"
+            r"(?:apenas|somente|exclusivamente)\s+"
+            r"(?:a\s+ferramenta\s+)?(http_head|whatweb|nmap|nikto)\b",
             re.IGNORECASE,
         )
         match = pattern.search(user_input)
