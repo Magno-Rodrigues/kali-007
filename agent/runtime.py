@@ -317,13 +317,23 @@ class AgentRuntime:
                 if not isinstance(function, dict):
                     function = {}
                 proposed_arguments = function.get("arguments", {})
+                malformed_arguments = False
                 if isinstance(proposed_arguments, str):
                     try:
                         proposed_arguments = json.loads(proposed_arguments)
                     except json.JSONDecodeError:
-                        proposed_arguments = {}
-                if not isinstance(proposed_arguments, dict):
-                    proposed_arguments = {}
+                        malformed_arguments = True
+                if malformed_arguments or not isinstance(proposed_arguments, dict):
+                    reason = "Chamada rejeitada: argumentos da ferramenta estão em formato inválido."
+                    self.audit.record(
+                        "tool_call_rejected",
+                        reason="malformed_tool_arguments",
+                        tool_call_index=index,
+                    )
+                    self.audit.record("assistant_response", content=reason,
+                                      status="malformed_tool_arguments")
+                    self.messages.append({"role": "assistant", "content": reason})
+                    return reason
                 normalized_arguments = self._normalize_tool_arguments(proposed_arguments)
                 if normalized_arguments is None:
                     reason = "Chamada rejeitada: argumentos aninhados ambíguos ou malformados."
