@@ -1,4 +1,9 @@
-"""Interface de linha de comando conversacional."""
+"""Interface conversacional do kali-007 no terminal.
+
+A CLI trata comandos de sessão e encaminha mensagens operacionais ao
+runtime. A interface não executa ferramentas diretamente nem substitui a
+política de autorização.
+"""
 
 from agent.runtime import AgentRuntime
 from config.settings import OperationMode, Settings
@@ -15,7 +20,12 @@ Comandos:
 
 
 def run_cli(configuration: Settings) -> None:
-    """Executa o REPL e mantém o histórico conversacional da sessão."""
+    """Executa o ciclo de leitura, tratamento de comandos e resposta.
+
+Comandos iniciados por barra são tratados localmente. Mensagens comuns
+são encaminhadas ao runtime, que mantém o histórico e controla as chamadas
+de ferramentas e a auditoria da sessão.
+"""
 
     runtime = AgentRuntime(configuration)
     mode = configuration.default_mode
