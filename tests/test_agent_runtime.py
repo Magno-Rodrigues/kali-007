@@ -88,6 +88,33 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertFalse(received_events[1]["accepted_for_execution"])
         self.assertEqual(received_events[1]["arguments"]["tool"], "whatweb")
 
+    def test_explicit_tool_constraint_blocks_model_substitution_before_approval(self):
+        self.runtime.set_mode(OperationMode.MANUAL)
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "", "tool_calls": [self._call(tool="nikto")]
+        }
+        request = ("Verifique HTTP em 192.168.56.102. Use apenas http_head. "
+                   "Não execute outras ferramentas.")
+        with patch("builtins.input") as prompt:
+            answer = self.runtime.handle_message(request)
+        self.assertIn("restringiu esta solicitação a 'http_head'", answer)
+        self.runtime.executor.execute.assert_not_called()
+        prompt.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="operator_tool_constraint_mismatch",
+            requested_tool="nikto",
+            required_tool="http_head",
+        )
+
+    def test_explicit_tool_constraint_accepts_matching_tool(self):
+        self.assertEqual(
+            self.runtime._explicit_tool_constraint(
+                "Verifique o alvo. Use apenas http_head. Não execute outras ferramentas."
+            ),
+            "http_head",
+        )
+
     def test_history_keeps_system_prompt_and_latest_complete_user_turns(self):
         self.runtime.messages = [{"role": "system", "content": "system"}]
         for index in range(self.settings.max_history_turns + 2):
