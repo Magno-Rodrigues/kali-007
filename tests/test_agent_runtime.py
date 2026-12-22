@@ -163,6 +163,8 @@ class TestAgentRuntime(unittest.TestCase):
             "Verifique HTTP em 192.168.56.102. Use apenas http_head."
         )
         self.assertIn("HTTP/1.1 200 OK", answer)
+        self.assertNotIn("alternativas", answer.lower())
+        self.assertEqual(self.runtime.client.chat.call_count, 1)
         self.runtime.executor.execute.assert_called_once_with(
             "http_head",
             {"target": "192.168.56.102", "tool": "http_head"},
