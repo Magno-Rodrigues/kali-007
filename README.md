@@ -3,23 +3,28 @@
 Agente CLI local para reconhecimento e análise de segurança em laboratórios autorizados.
 
 ## Requisitos
+
 - Python 3.11 ou superior.
 - Ollama acessível pela Kali.
 - Nmap, WhatWeb, curl e Nikto instalados conforme a operação.
 - Nenhuma dependência Python externa.
 
 ## Início rápido
+
 Na Kali Guest:
+
 ```bash
 git clone https://github.com/Magno-Rodrigues/kali-007.git
 cd kali-007
 python3 main.py
 ```
+
 Em uma cópia existente: `git pull origin master` e `python3 main.py`.
 
 O padrão usa o Ollama do Ubuntu Host em `http://192.168.56.1:11435` e o modelo `qwen2.5:3b`. Ajuste em `config/settings.toml` ou variáveis `KALI_*`.
 
 ## Comandos CLI
+
 - `/help`: ajuda.
 - `/mode`: modo atual.
 - `/mode manual|auto_safe|auto|max_autonomy`: altera o modo da sessão.
@@ -27,17 +32,19 @@ O padrão usa o Ollama do Ubuntu Host em `http://192.168.56.1:11435` e o modelo 
 - `/exit`: encerra.
 
 ## Modos
+
 | Modo | Comportamento |
 |---|---|
-| manual | Aprovação antes de cada operação. |
+| manual | Aprovação antes de cada operação elegível. |
 | auto_safe | Execução automática apenas de baixo risco. |
 | auto | Baixo e médio risco automaticamente dentro do escopo. |
-| max_autonomy | Encadeamento autônomo de todas as ferramentas habilitadas no MVP, dentro do escopo e limites locais. |
+| max_autonomy | Encadeamento autônomo das ferramentas habilitadas, dentro do escopo e limites locais. A regra de autorização implementada é a mesma de auto. |
 
 A autonomia não remove escopo, validação, timeout ou auditoria. O MVP não disponibiliza shell arbitrária, exploração, persistência, exfiltração ou ações destrutivas.
 
 ## Escopo e seleção de alvos
-O escopo inicial autoriza o endereço `192.168.56.102`, atualmente reservado ao laboratório local. Esse endereço é somente uma entrada da allowlist: o operador pode solicitar ao agente qualquer alvo que esteja explicitamente autorizado na configuração, seja por IP, rede CIDR ou hostname.
+
+O escopo inicial autoriza o endereço `192.168.56.102`, atualmente reservado ao laboratório local. Esse endereço é somente uma entrada da allowlist: o operador pode solicitar qualquer alvo explicitamente autorizado na configuração, seja por IP, rede CIDR ou hostname.
 
 A OWASP Broken Web Applications (OWASPBWA) é um alvo de laboratório opcional. Seu endereço IP pode ser informado e selecionado como o de qualquer outro alvo autorizado. A única particularidade é estar hospedada na rede local; isso não cria dependência do agente nem altera o fluxo de seleção, validação de escopo ou autorização. Outros alvos locais ou remotos autorizados seguem o mesmo mecanismo.
 
@@ -46,12 +53,29 @@ Edite `[scope].allowed_targets` para incluir somente ativos controlados ou com a
 Ferramentas: `curl` (HTTP HEAD), `whatweb` (identificação web), `nmap` (TCP e serviços nos 100 principais ports) e `nikto` (verificações web de risco médio). Os comandos são construídos localmente como argumentos separados; o modelo nunca fornece uma linha de shell.
 
 ## Auditoria
-Eventos JSON Lines em `audit/logs/`, distinguindo solicitação, resposta do modelo, operação proposta, decisão de política, execução e resultado real. Saídas são limitadas. Proteja os logs, pois podem conter informações técnicas do alvo.
+
+Eventos JSON Lines são gravados em `audit/logs/`, com um arquivo por sessão. A auditoria distingue solicitação, resposta do modelo, operação proposta, decisão de política, início/fim de execução e resultado observado. As saídas são limitadas. Os logs podem conter informações técnicas do alvo e devem ser protegidos.
+
+A implementação atual é append-only no fluxo normal da aplicação, mas não é um armazenamento imutável nem uma trilha criptograficamente protegida contra adulteração por alguém com acesso ao arquivo.
 
 ## Testes
+
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
+Consulte a estratégia em [docs/testing.md](docs/testing.md).
+
+## Documentação técnica
+
+- [Arquitetura e fluxo de execução](docs/architecture.md)
+- [Auditoria, taxonomia de eventos e rastreabilidade](docs/audit.md)
+- [Política de segurança e autorização](docs/security-policy.md)
+- [Referência de configuração](docs/configuration.md)
+- [Estratégia de testes e validação](docs/testing.md)
+- [ADR 0001 — Configuração centralizada](docs/adr/0001-configuracao-centralizada.md)
+- [ADR 0002 — Agente CLI autônomo](docs/adr/0002-agente-cli-autonomo.md)
+
 ## Limitações do MVP
+
 Uma sessão por processo, integração Ollama via `/api/chat`, ferramentas deliberadamente limitadas, sem dashboard, banco, MCP ou serviço residente. A validação operacional final deve ocorrer na Kali Guest conectada ao Ollama e aos alvos isolados.
