@@ -72,7 +72,7 @@ class AgentRuntime:
     def _explicit_in_scope_target(self, user_input: str) -> str | None:
         """Recupera um único IPv4 escrito pelo operador e já pertencente ao escopo."""
         candidates = list(dict.fromkeys(re.findall(
-            r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])", user_input
+            r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)", user_input
         )))
         if len(candidates) != 1:
             return None
