@@ -5,7 +5,6 @@ trata comandos de sessão; autorização e execução continuam no runtime.
 """
 
 import os
-import re
 import sys
 
 from agent.runtime import AgentRuntime
@@ -13,11 +12,10 @@ from config.settings import OperationMode, Settings
 from security.policy import target_is_allowed
 
 
-RED = "\\033[31m"
-DIM_RED = "\\033[2;31m"
-MUTED = "\\033[90m"
-WHITE = "\\033[97m"
-RESET = "\\033[0m"
+RED = "\033[31m"
+MUTED = "\033[90m"
+WHITE = "\033[97m"
+RESET = "\033[0m"
 
 
 HELP_TEXT = """
@@ -46,14 +44,14 @@ def _header(mode: OperationMode, model: str, target: str, color: bool) -> None:
     mode_text = _paint(color, WHITE, mode.value)
     model_text = _paint(color, WHITE, model)
     target_text = _paint(color, WHITE, target or "não selecionado")
-    print(f"\\n{brand}  {MUTED if color else ''}│ modo: {mode_text} │ modelo: {model_text} │ alvo: {target_text}{RESET if color else ''}")
+    print(f"\n{brand}  {'│'} modo: {mode_text} │ modelo: {model_text} │ alvo: {target_text}")
     print(_paint(color, MUTED, "─" * 76))
     print(_paint(color, MUTED, "Agente de segurança ofensiva com execução controlada."))
-    print(_paint(color, MUTED, "Digite /help para comandos.\\n"))
+    print(_paint(color, MUTED, "Digite /help para comandos.\n"))
 
 
-def _select_model(runtime: AgentRuntime, color: bool) -> str | None:
-    """Lista modelos instalados no Ollama e aplica a escolha do operador."""
+def _select_model(runtime: AgentRuntime) -> str | None:
+    """Lista modelos instalados no Ollama e permite a escolha do operador."""
     try:
         models = runtime.client.list_models()
     except Exception as exc:
@@ -62,7 +60,7 @@ def _select_model(runtime: AgentRuntime, color: bool) -> str | None:
     if not models:
         print("O Ollama não informou modelos instalados.")
         return None
-    print("\\nModelos disponíveis:")
+    print("\nModelos disponíveis:")
     for index, name in enumerate(models, 1):
         marker = " (atual)" if name == runtime.client.model else ""
         print(f"  {index}. {name}{marker}")
@@ -94,7 +92,7 @@ def run_cli(configuration: Settings) -> None:
             prompt = _paint(color, RED, "❯ kali-007> ")
             user_input = input(prompt).strip()
         except (EOFError, KeyboardInterrupt):
-            print("\\nEncerrando sessão.")
+            print("\nEncerrando sessão.")
             break
         if not user_input:
             continue
@@ -141,7 +139,7 @@ def run_cli(configuration: Settings) -> None:
                 print("Modo inválido. Use manual, auto_safe, auto ou max_autonomy.")
             continue
         if user_input == "/models":
-            selected = _select_model(runtime, color)
+            selected = _select_model(runtime)
             if selected:
                 runtime.client.model = selected
                 runtime.audit.record("model_changed", model=selected)
@@ -168,12 +166,10 @@ def run_cli(configuration: Settings) -> None:
             continue
         try:
             request = user_input
-            if active_target and not re.search(
-                r"(?<![\\w.])(?:\\d{1,3}\\.){3}\\d{1,3}(?!\\d|\\.\\d)", request
-            ):
-                request = f"{request}\\nAlvo selecionado pelo operador para esta sessão: {active_target}."
+            if active_target and active_target not in request:
+                request = f"{request}\nAlvo selecionado pelo operador para esta sessão: {active_target}."
             answer = runtime.handle_message(request)
             if answer:
-                print(f"\\n{answer}\\n")
+                print(f"\n{answer}\n")
         except Exception as exc:
             print(f"Não foi possível concluir a solicitação: {exc}")
