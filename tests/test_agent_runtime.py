@@ -195,6 +195,43 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("ambíguos", result["error"])
         self.runtime.executor.execute.assert_not_called()
 
+    def test_malformed_json_arguments_are_not_filled_from_operator_constraints(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "", "tool_calls": [{
+                "function": {
+                    "name": "run_security_tool",
+                    "arguments": "{invalid",
+                }
+            }],
+        }
+        answer = self.runtime.handle_message(
+            "Verifique HTTP em 192.168.56.102. Use apenas http_head."
+        )
+        self.assertIn("formato inválido", answer)
+        self.runtime.executor.execute.assert_not_called()
+
+    @patch("agent.runtime.build_command")
+    def test_manual_mode_still_requires_explicit_approval(self, build):
+        from security.policy import RiskLevel
+        self.runtime.set_mode(OperationMode.MANUAL)
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "", "tool_calls": [self._call()]
+        }
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+        )
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
+        )
+        with patch("builtins.input", return_value="s") as prompt:
+            answer = self.runtime.handle_message(
+                "Verifique HTTP em 192.168.56.102 usando http_head."
+            )
+        self.assertIn("HTTP/1.1 200 OK", answer)
+        prompt.assert_called_once()
+        self.runtime.executor.execute.assert_called_once()
+
     def test_explicit_tool_constraint_reports_missing_tool_call_without_execution(self):
         self.runtime.client.chat.return_value = {
             "role": "assistant", "content": "Não consegui chamar a ferramenta."
