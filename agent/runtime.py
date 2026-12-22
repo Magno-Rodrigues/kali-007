@@ -5,6 +5,7 @@ valida chamadas estruturadas, consulta a política local e registra cada
 etapa relevante. O modelo nunca aprova operações nem constrói comandos shell.
 """
 
+import ipaddress
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -12,7 +13,7 @@ import xml.etree.ElementTree as ET
 from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
 from llm.ollama_client import OllamaClient, OllamaError
-from security.policy import authorize_operation, target_is_allowed
+from security.policy import authorize_operation
 from tools.executor import ToolExecutor
 from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
 
@@ -131,19 +132,21 @@ com tipos inesperados retornam None para impedir execução permissiva.
             return None
         return normalized
 
-    def _explicit_in_scope_target(self, user_input: str) -> str | None:
-        """Recupera um único IPv4 escrito pelo operador e já pertencente ao escopo."""
+    def _explicit_ipv4_target(self, user_input: str) -> str | None:
+        """Extrai um único IPv4 explícito sem antecipar a decisão de escopo.
+
+A extração identifica a intenção do operador; build_command e a política
+local continuam responsáveis por validar a allowlist antes de qualquer
+execução. Endereços inválidos ou múltiplos não são inferidos.
+"""
         candidates = list(dict.fromkeys(re.findall(
             r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\d|\.\d)", user_input
         )))
         if len(candidates) != 1:
             return None
-        candidate = candidates[0]
         try:
-            return candidate if target_is_allowed(
-                candidate, self.configuration.allowed_targets
-            ) else None
-        except ValueError:
+            return str(ipaddress.IPv4Address(candidates[0]))
+        except ipaddress.AddressValueError:
             return None
 
     def _execute_tool_call(self, call: dict) -> dict:
@@ -352,7 +355,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         self._trim_history()
         self.plan_steps = 0
         required_tool = self._explicit_tool_constraint(user_input)
-        explicit_target = self._explicit_in_scope_target(user_input)
+        explicit_target = self._explicit_ipv4_target(user_input)
         inherited_constraint = False
         if (required_tool is None and explicit_target is None
                 and self._is_confirmation(user_input)
