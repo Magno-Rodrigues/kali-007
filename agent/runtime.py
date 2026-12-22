@@ -212,7 +212,36 @@ class AgentRuntime:
                 if not isinstance(function, dict):
                     function = {}
                 proposed_arguments = function.get("arguments", {})
-                proposed_tool = proposed_arguments.get("tool") if isinstance(proposed_arguments, dict) else None
+                if isinstance(proposed_arguments, str):
+                    try:
+                        proposed_arguments = json.loads(proposed_arguments)
+                    except json.JSONDecodeError:
+                        proposed_arguments = {}
+                if not isinstance(proposed_arguments, dict):
+                    proposed_arguments = {}
+                # A escolha explícita do operador é a fonte autoritativa para o
+                # campo "tool". Se o modelo chamou a função registrada, mas omitiu
+                # esse campo, complete-o apenas com a ferramenta exigida pelo operador.
+                if (
+                    index == 0
+                    and required_tool is not None
+                    and function.get("name") == "run_security_tool"
+                    and not proposed_arguments.get("tool")
+                ):
+                    proposed_arguments = {**proposed_arguments, "tool": required_tool}
+                    call = {
+                        **call,
+                        "function": {
+                            **function,
+                            "arguments": proposed_arguments,
+                        },
+                    }
+                    self.audit.record(
+                        "operator_tool_constraint_applied",
+                        required_tool=required_tool,
+                        reason="model_omitted_tool_argument",
+                    )
+                proposed_tool = proposed_arguments.get("tool")
                 accepted_for_execution = (
                     index == 0 and
                     (required_tool is None or proposed_tool == required_tool)
