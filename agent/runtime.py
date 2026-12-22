@@ -1,4 +1,9 @@
-"""Ciclo conversacional, chamadas de ferramentas e replanejamento dinâmico."""
+"""Orquestra o ciclo do agente sem delegar autoridade operacional ao modelo.
+
+O runtime mantém o histórico, aplica restrições explícitas do operador,
+valida chamadas estruturadas, consulta a política local e registra cada
+etapa relevante. O modelo nunca aprova operações nem constrói comandos shell.
+"""
 
 import json
 import re
@@ -32,7 +37,12 @@ Se faltar alvo, pergunte.
 
 
 class AgentRuntime:
-    """Orquestra LLM, política, execução e auditoria."""
+    """Coordena modelo, validação local, autorização, execução e auditoria.
+
+A classe é a fronteira de integração entre componentes. Decisões de
+segurança devem permanecer determinísticas e ser tomadas pela aplicação,
+nunca inferidas de uma resposta textual do modelo.
+"""
 
     def __init__(self, configuration: Settings):
         self.configuration = configuration
@@ -62,7 +72,12 @@ class AgentRuntime:
 
     @staticmethod
     def _explicit_tool_constraint(user_input: str) -> str | None:
-        """Identifica uma ferramenta nomeada como parte da solicitação do operador."""
+        """Extrai uma ferramenta explicitamente nomeada pelo operador.
+
+Retorna o identificador registrado em TOOL_SPECS ou None. A expressão
+regular cobre construções usuais em português e inglês; não é um parser
+linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
+"""
         pattern = re.compile(
             r"\b(?:use|utilize|execute|rode|chame|usando|utilizando|com)\s+"
             r"(?:(?:apenas|somente|exclusivamente)\s+)?"
@@ -85,7 +100,12 @@ class AgentRuntime:
 
     @staticmethod
     def _normalize_tool_arguments(arguments: dict) -> dict | None:
-        """Normaliza argumentos aninhados sem aceitar conflitos entre campos."""
+        """Converte a forma aninhada aceita pelo modelo para um objeto plano.
+
+Quando tool aparece nos níveis externo e interno, os valores precisam
+coincidir. O alvo final deve ser texto não vazio. Estruturas ambíguas ou
+com tipos inesperados retornam None para impedir execução permissiva.
+"""
         if not isinstance(arguments, dict):
             return None
         normalized = dict(arguments)
@@ -121,7 +141,13 @@ class AgentRuntime:
             return None
 
     def _execute_tool_call(self, call: dict) -> dict:
-        """Valida, autoriza e executa uma ferramenta registrada."""
+        """Executa uma chamada somente após validação e decisão da política.
+
+A ordem é intencional: validar estrutura e ferramenta, construir o comando
+com alvo dentro do escopo, verificar limites, registrar a proposta, obter
+a aprovação exigida pelo modo, registrar a decisão e só então executar.
+Retornos de bloqueio não devem ser interpretados como execução realizada.
+"""
         if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
             self.audit.record("tool_call_invalid", reason="Estrutura da chamada de ferramenta inválida.")
             return {"ok": False, "blocked": True, "error": "Chamada de ferramenta inválida."}
@@ -168,7 +194,8 @@ class AgentRuntime:
 
         self.audit.record("operation_proposed", tool=tool_name, target=normalized_target,
                           risk=risk.value, command=command)
-        # A validação de escopo ocorre em build_command antes de qualquer prompt.
+        # O escopo é validado durante build_command. Assim, um alvo inelegível
+        # é bloqueado antes de solicitar ao operador uma aprovação sem efeito.
         approval = self._approve(tool_name, normalized_target, risk.value) if self.mode == OperationMode.MANUAL else None
         decision = authorize_operation(self.mode, risk, normalized_target,
                                        self.configuration.allowed_targets, approved=approval)
@@ -193,7 +220,11 @@ class AgentRuntime:
                 "stdout": result.stdout, "stderr": result.stderr}
 
     def _trim_history(self) -> None:
-        """Preserva o prompt de sistema e as últimas conversas completas."""
+        """Limita o histórico sem remover o prompt de sistema.
+
+O ponto de corte é uma mensagem do usuário, evitando começar o contexto
+retido no meio de uma resposta de ferramenta ou de um turno anterior.
+"""
         user_turns = [index for index, message in enumerate(self.messages)
                       if message.get("role") == "user"]
         limit = self.configuration.max_history_turns
@@ -230,7 +261,12 @@ class AgentRuntime:
         return "\n".join(parts)
 
     def handle_message(self, user_input: str) -> str:
-        """Processa a solicitação até resposta final ou limite de ciclos."""
+        """Processa uma solicitação até resposta final, bloqueio ou limite de ciclos.
+
+Restrições explícitas do operador são identificadas antes de consultar o
+modelo. Cada resposta é validada antes de qualquer chamada; a execução é
+mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
+"""
         self._trim_history()
         self.plan_steps = 0
         required_tool = self._explicit_tool_constraint(user_input)
@@ -311,7 +347,8 @@ class AgentRuntime:
                 self.audit.record("assistant_response", content=answer)
                 return answer
 
-            # O contrato exige uma execução por rodada; chamadas excedentes são recusadas.
+            # O contrato do MVP permite uma execução por rodada. Não processar chamadas
+            # excedentes evita execuções múltiplas implícitas na mesma resposta.
             for index, call in enumerate(calls):
                 function = call.get("function", {}) if isinstance(call, dict) else {}
                 if not isinstance(function, dict):
