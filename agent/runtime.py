@@ -382,7 +382,11 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         # Não dependa do modelo para reconstruir essa chamada estruturada.
         # _execute_tool_call continua responsável por escopo, risco, aprovação
         # manual, autorização, execução e auditoria.
-        if required_tool is not None and explicit_target is not None:
+        if (
+            required_tool == "nmap"
+            and explicit_target is not None
+            and re.search(r"\\buse\\s+apenas\\s+nmap\\b", user_input, re.IGNORECASE)
+        ):
             call = {
                 "function": {
                     "name": "run_security_tool",
