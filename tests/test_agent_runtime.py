@@ -258,6 +258,11 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("OpenSSH 5.3p1", result)
         self.assertIn("Apache Tomcat/Coyote JSP engine", result)
         self.assertNotIn("<nmaprun>", result)
+        self.assertIn("+-------+------------------+------------------------------+", result)
+        self.assertIn("| PORTA | SERVIÇO          | PRODUTO / VERSÃO             |", result)
+        self.assertIn("| 22    | ssh              | OpenSSH 5.3p1                 |", result)
+        self.assertNotIn("\\nStatus:", result)
+        self.assertIn("\\n", result)
 
     def test_nmap_formatter_falls_back_to_raw_output_for_non_xml(self):
         raw = "resultado inesperado"
