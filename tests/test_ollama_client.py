@@ -70,5 +70,42 @@ class TestOllamaClient(unittest.TestCase):
             self.client.chat([], [])
 
 
+    @patch("llm.ollama_client.urlopen")
+    def test_list_models_returns_sorted_unique_names(self, urlopen):
+        response = Mock()
+        response.read.return_value = json.dumps({
+            "models": [
+                {"name": "qwen3:8b"},
+                {"name": "qwen2.5:3b"},
+                {"name": "qwen3:8b"},
+                {"name": ""},
+                {"name": 123},
+            ]
+        }).encode("utf-8")
+        context = Mock()
+        context.__enter__ = Mock(return_value=response)
+        context.__exit__ = Mock(return_value=False)
+        urlopen.return_value = context
+
+        result = self.client.list_models()
+
+        self.assertEqual(result, ["qwen2.5:3b", "qwen3:8b"])
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/tags")
+        self.assertEqual(request.get_method(), "GET")
+
+    @patch("llm.ollama_client.urlopen")
+    def test_list_models_rejects_invalid_response(self, urlopen):
+        response = Mock()
+        response.read.return_value = b'{"models": "invalid"}'
+        context = Mock()
+        context.__enter__ = Mock(return_value=response)
+        context.__exit__ = Mock(return_value=False)
+        urlopen.return_value = context
+
+        with self.assertRaises(OllamaError):
+            self.client.list_models()
+
+
 if __name__ == "__main__":
     unittest.main()
