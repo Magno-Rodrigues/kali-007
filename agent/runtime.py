@@ -155,6 +155,7 @@ class AgentRuntime:
                           required_tool=required_tool)
         self.messages.append({"role": "user", "content": user_input})
         definitions = ollama_tool_definitions()
+        required_tool_call_processed = False
         for turn in range(self.configuration.max_turns):
             try:
                 response = self.client.chat(self.messages, definitions)
@@ -185,7 +186,7 @@ class AgentRuntime:
             self.audit.record("model_response", turn=turn + 1,
                               content=response.get("content", ""), tool_call_count=len(calls))
             if not calls:
-                if required_tool is not None:
+                if required_tool is not None and not required_tool_call_processed:
                     answer = (
                         f"Não foi possível executar a solicitação: o modelo não produziu "
                         f"uma chamada estruturada para '{required_tool}'. Nenhuma ferramenta "
@@ -280,6 +281,7 @@ class AgentRuntime:
                         self.audit.record("assistant_response", content=reason,
                                           status="operator_tool_constraint_mismatch")
                         return reason
+                    required_tool_call_processed = True
                     result = self._execute_tool_call(call)
                 elif index == 0:
                     result = self._execute_tool_call(call)
