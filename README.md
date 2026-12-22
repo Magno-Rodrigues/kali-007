@@ -28,8 +28,17 @@ O padrão usa o Ollama do Ubuntu Host em `http://192.168.56.1:11435` e o modelo 
 - `/help`: ajuda.
 - `/mode`: modo atual.
 - `/mode manual|auto_safe|auto|max_autonomy`: altera o modo da sessão.
+- `/models`: lista os modelos instalados no Ollama e permite selecionar um.
+- `/model NOME`: seleciona diretamente um modelo instalado.
+- `/target`: mostra o alvo ativo e a allowlist.
+- `/target ALVO`: seleciona um alvo que já pertença ao escopo autorizado.
 - `/scope`: mostra alvos autorizados.
+- `/status`: atualiza a linha de estado da sessão.
 - `/exit`: encerra.
+
+## Interface no terminal
+
+A CLI apresenta um cabeçalho compacto com modo, modelo e alvo ativo. Usa cores ANSI discretas (vermelho para a identidade e prompt; texto neutro para o estado) somente quando a saída é um terminal interativo. Não requer bibliotecas de interface gráfica ou dependências Python adicionais. A troca de modelo consulta `/api/tags` no Ollama; somente modelos instalados podem ser selecionados. A seleção de alvo é validada contra `allowed_targets` e não amplia a allowlist.
 
 ## Modos
 
