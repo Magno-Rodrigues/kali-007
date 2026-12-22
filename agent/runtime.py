@@ -1,0 +1,135 @@
+"""Ciclo conversacional, chamadas de ferramentas e replanejamento dinâmico."""
+
+import json
+
+from audit.logger import AuditLogger
+from config.settings import OperationMode, Settings
+from llm.ollama_client import OllamaClient
+from security.policy import authorize_operation
+from tools.executor import ToolExecutor
+from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
+
+
+SYSTEM_PROMPT = """
+Você é o kali-007, um agente CLI para operações de segurança em laboratório.
+Converse em português brasileiro e seja objetivo. O escopo autorizado é
+fornecido pela aplicação; nunca tente contorná-lo.
+Você não possui shell: a única ação executável é run_security_tool, validada
+independentemente pela política local. Não invente resultados nem afirme que
+uma operação ocorreu antes de receber a saída real.
+Comece por reconhecimento de baixo impacto. Analise cada resultado antes de
+escolher a próxima ferramenta. Faça uma chamada por vez e evite repetições.
+Não tente ações destrutivas, persistência, exfiltração ou exploração no MVP.
+Ferramentas: http_head, whatweb, nmap e nikto. Se faltar alvo, pergunte.
+"""
+
+
+class AgentRuntime:
+    """Orquestra LLM, política, execução e auditoria."""
+
+    def __init__(self, configuration: Settings):
+        self.configuration = configuration
+        self.client = OllamaClient(configuration.ollama_base_url, configuration.ollama_model,
+                                   configuration.ollama_timeout_seconds)
+        self.executor = ToolExecutor(configuration)
+        self.audit = AuditLogger(configuration.audit_directory)
+        self.mode = configuration.default_mode
+        self.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self.plan_steps = 0
+        self.audit.record("runtime_initialized", mode=self.mode.value,
+                          model=configuration.ollama_model,
+                          allowed_targets=list(configuration.allowed_targets))
+
+    def set_mode(self, mode: OperationMode) -> None:
+        """Altera o modo da sessão sem modificar a política de escopo."""
+        self.mode = mode
+        self.audit.record("mode_changed", mode=mode.value)
+
+    def _approve(self, tool_name: str, target: str, risk: str) -> bool:
+        """Solicita confirmação explícita no modo manual."""
+        answer = input(f"Autorizar {tool_name} em {target} (risco {risk})? [s/N]: ").strip().lower()
+        return answer in {"s", "sim", "y", "yes"}
+
+    def _execute_tool_call(self, call: dict) -> dict:
+        """Valida, autoriza e executa uma ferramenta registrada."""
+        function = call.get("function", {})
+        if function.get("name") != "run_security_tool":
+            self.audit.record("authorization_denied", tool=function.get("name"),
+                              reason="Função desconhecida.")
+            return {"ok": False, "error": "Função não habilitada."}
+        arguments = function.get("arguments", {})
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except json.JSONDecodeError:
+                arguments = {}
+        if not isinstance(arguments, dict):
+            arguments = {}
+        tool_name = arguments.get("tool")
+        target = arguments.get("target", "")
+        if tool_name not in TOOL_SPECS:
+            self.audit.record("authorization_denied", tool=tool_name,
+                              reason="Ferramenta desconhecida.")
+            return {"ok": False, "error": "Ferramenta não habilitada."}
+        try:
+            command, normalized_target, risk = build_command(
+                tool_name, arguments, self.configuration.allowed_targets
+            )
+        except (ValueError, FileNotFoundError) as exc:
+            self.audit.record("authorization_denied", tool=tool_name,
+                              target=str(target), reason=str(exc))
+            return {"ok": False, "error": str(exc)}
+
+        self.plan_steps += 1
+        if self.plan_steps > self.configuration.max_plan_steps:
+            self.audit.record("authorization_denied", tool=tool_name,
+                              reason="Limite de etapas atingido.")
+            return {"ok": False, "error": "Limite de etapas desta solicitação atingido."}
+
+        self.audit.record("operation_proposed", tool=tool_name, target=normalized_target,
+                          risk=risk.value, command=command)
+        approval = self._approve(tool_name, normalized_target, risk.value) if self.mode == OperationMode.MANUAL else None
+        decision = authorize_operation(self.mode, risk, normalized_target,
+                                       self.configuration.allowed_targets, approved=approval)
+        self.audit.record("authorization_decision", tool=tool_name, target=normalized_target,
+                          mode=self.mode.value, risk=risk.value, allowed=decision.allowed,
+                          reason=decision.reason)
+        if not decision.allowed:
+            return {"ok": False, "blocked": True, "error": decision.reason}
+
+        self.audit.record("execution_started", tool=tool_name, target=normalized_target,
+                          command=command)
+        try:
+            result = self.executor.execute(tool_name, arguments)
+        except (ValueError, FileNotFoundError, OSError) as exc:
+            self.audit.record("execution_failed", tool=tool_name, error=str(exc))
+            return {"ok": False, "error": str(exc)}
+        self.audit.record("execution_completed", tool=tool_name, target=normalized_target,
+                          command=list(result.command), return_code=result.return_code,
+                          timed_out=result.timed_out, stdout=result.stdout, stderr=result.stderr)
+        return {"ok": result.return_code == 0 and not result.timed_out,
+                "return_code": result.return_code, "timed_out": result.timed_out,
+                "stdout": result.stdout, "stderr": result.stderr}
+
+    def handle_message(self, user_input: str) -> str:
+        """Processa solicitação até resposta final ou limite de ciclos."""
+        self.plan_steps = 0
+        self.audit.record("user_request", content=user_input)
+        self.messages.append({"role": "user", "content": user_input})
+        definitions = ollama_tool_definitions()
+        for turn in range(self.configuration.max_turns):
+            response = self.client.chat(self.messages, definitions)
+            self.messages.append(response)
+            calls = response.get("tool_calls") or []
+            self.audit.record("model_response", turn=turn + 1,
+                              content=response.get("content", ""), tool_call_count=len(calls))
+            if not calls:
+                answer = response.get("content", "").strip() or "O modelo não apresentou texto."
+                self.audit.record("assistant_response", content=answer)
+                return answer
+            for call in calls:
+                result = self._execute_tool_call(call)
+                self.messages.append({"role": "tool", "tool_name": "run_security_tool",
+                                      "content": json.dumps(result, ensure_ascii=False)})
+        self.audit.record("agent_limit_reached", limit=self.configuration.max_turns)
+        return "Limite de ciclos do agente atingido. Revise os resultados e envie outra solicitação."
