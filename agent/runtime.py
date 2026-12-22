@@ -1,6 +1,7 @@
 """Ciclo conversacional, chamadas de ferramentas e replanejamento dinâmico."""
 
 import json
+import re
 
 from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
@@ -55,6 +56,18 @@ class AgentRuntime:
         """Solicita confirmação explícita no modo manual."""
         answer = input(f"Autorizar {tool_name} em {target} (risco {risk})? [s/N]: ").strip().lower()
         return answer in {"s", "sim", "y", "yes"}
+
+    @staticmethod
+    def _explicit_tool_constraint(user_input: str) -> str | None:
+        """Identifica a ferramenta única explicitamente exigida pelo operador."""
+        pattern = re.compile(
+            r"\\b(?:use|utilize|execute|rode|chame)\\s+"
+            r"(?:apenas|somente|exclusivamente)\\s+"
+            r"(?:a\\s+ferramenta\\s+)?(http_head|whatweb|nmap|nikto)\\b",
+            re.IGNORECASE,
+        )
+        match = pattern.search(user_input)
+        return match.group(1).lower() if match else None
 
     def _execute_tool_call(self, call: dict) -> dict:
         """Valida, autoriza e executa uma ferramenta registrada."""
@@ -137,7 +150,9 @@ class AgentRuntime:
         """Processa a solicitação até resposta final ou limite de ciclos."""
         self._trim_history()
         self.plan_steps = 0
-        self.audit.record("user_request", content=user_input)
+        required_tool = self._explicit_tool_constraint(user_input)
+        self.audit.record("user_request", content=user_input,
+                          required_tool=required_tool)
         self.messages.append({"role": "user", "content": user_input})
         definitions = ollama_tool_definitions()
         for turn in range(self.configuration.max_turns):
@@ -187,7 +202,24 @@ class AgentRuntime:
                     arguments=proposed_arguments,
                     accepted_for_execution=(index == 0),
                 )
-                if index == 0:
+                if index == 0 and required_tool is not None:
+                    proposed_tool = proposed_arguments.get("tool") if isinstance(proposed_arguments, dict) else None
+                    if proposed_tool != required_tool:
+                        reason = (f"Ferramenta rejeitada: o operador restringiu esta solicitação a "
+                                  f"'{required_tool}', mas o modelo solicitou '{proposed_tool}'.")
+                        self.audit.record("tool_call_rejected",
+                                          reason="operator_tool_constraint_mismatch",
+                                          requested_tool=proposed_tool,
+                                          required_tool=required_tool)
+                        self.messages.append({"role": "tool", "tool_name": "run_security_tool",
+                                              "content": json.dumps({"ok": False, "blocked": True,
+                                                                      "error": reason}, ensure_ascii=False)})
+                        self.messages.append({"role": "assistant", "content": reason})
+                        self.audit.record("assistant_response", content=reason,
+                                          status="operator_tool_constraint_mismatch")
+                        return reason
+                    result = self._execute_tool_call(call)
+                elif index == 0:
                     result = self._execute_tool_call(call)
                 else:
                     self.audit.record("tool_call_rejected", reason="Mais de uma ferramenta solicitada na mesma rodada.",
