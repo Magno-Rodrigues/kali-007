@@ -125,8 +125,8 @@ class AgentRuntime:
         self.messages = [self.messages[0], *self.messages[cutoff:]]
 
     def handle_message(self, user_input: str) -> str:
-        self._trim_history()
         """Processa a solicitação até resposta final ou limite de ciclos."""
+        self._trim_history()
         self.plan_steps = 0
         self.audit.record("user_request", content=user_input)
         self.messages.append({"role": "user", "content": user_input})
@@ -144,11 +144,23 @@ class AgentRuntime:
 
             # O contrato exige uma execução por rodada; chamadas excedentes são recusadas.
             for index, call in enumerate(calls):
+                function = call.get("function", {}) if isinstance(call, dict) else {}
+                if not isinstance(function, dict):
+                    function = {}
+                proposed_arguments = function.get("arguments", {})
+                self.audit.record(
+                    "tool_call_received",
+                    tool_call_index=index,
+                    function=function.get("name"),
+                    arguments=proposed_arguments,
+                    accepted_for_execution=(index == 0),
+                )
                 if index == 0:
                     result = self._execute_tool_call(call)
                 else:
                     self.audit.record("tool_call_rejected", reason="Mais de uma ferramenta solicitada na mesma rodada.",
-                                      tool_call_index=index)
+                                      tool_call_index=index, function=function.get("name"),
+                                      arguments=proposed_arguments)
                     result = {"ok": False, "blocked": True,
                               "error": "Execute uma única ferramenta por rodada."}
                 self.messages.append({"role": "tool", "tool_name": "run_security_tool",
