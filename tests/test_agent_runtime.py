@@ -141,14 +141,20 @@ class TestAgentRuntime(unittest.TestCase):
         build.return_value = (
             ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
         )
-        self.runtime.client.chat.return_value = {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [{"function": {
-                "name": "run_security_tool",
-                "arguments": {"target": "192.168.56.102"},
-            }}],
-        }
+        self.runtime.client.chat.side_effect = [
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{"function": {
+                    "name": "run_security_tool",
+                    "arguments": {"target": "192.168.56.102"},
+                }}],
+            },
+            {
+                "role": "assistant",
+                "content": "O serviço respondeu: HTTP/1.1 200 OK",
+            },
+        ]
         self.runtime.executor.execute.return_value = SimpleNamespace(
             command=("/usr/bin/curl", "--head"), return_code=0,
             timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
