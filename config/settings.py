@@ -1,4 +1,9 @@
-"""Configuração centralizada do kali-007. Precedência: defaults, TOML, ambiente, overrides."""
+"""Carregamento, validação e consolidação da configuração do kali-007.
+
+Precedência: valores padrão, arquivo TOML, variáveis de ambiente e
+sobrescritas explícitas fornecidas ao carregador. O modelo não controla
+essas fontes nem pode alterar a configuração durante uma operação.
+"""
 import os
 import tomllib
 from dataclasses import dataclass
@@ -115,7 +120,12 @@ def _parse_environment_value(field: str, value: str):
 
 
 def _validate_settings(values: dict) -> Settings:
-    """Valida tipos, limites e parâmetros que influenciam segurança."""
+    """Valida a configuração consolidada antes de disponibilizá-la ao runtime.
+
+Além dos tipos e limites numéricos, valida endpoint, modo, diretório de
+logs e lista de alvos. Falhas são interrompidas com ConfigurationError para
+que a aplicação não opere com parâmetros inválidos silenciosamente.
+"""
     url = values["ollama_base_url"]
     if not isinstance(url, str) or not url.strip():
         raise ConfigurationError("A URL do Ollama não pode estar vazia.")
