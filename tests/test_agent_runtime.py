@@ -232,6 +232,37 @@ class TestAgentRuntime(unittest.TestCase):
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_called_once()
 
+    def test_nmap_xml_output_is_formatted_as_a_readable_summary(self):
+        xml = """<?xml version="1.0"?>
+        <nmaprun>
+          <host>
+            <status state="up"/>
+            <address addr="192.168.56.102" addrtype="ipv4"/>
+            <ports>
+              <extraports state="closed" count="92"/>
+              <port protocol="tcp" portid="22"><state state="open"/>
+                <service name="ssh" product="OpenSSH" version="5.3p1"/>
+              </port>
+              <port protocol="tcp" portid="8080"><state state="open"/>
+                <service name="http" product="Apache Tomcat/Coyote JSP engine"/>
+              </port>
+            </ports>
+          </host>
+          <runstats><finished elapsed="92.01"/></runstats>
+        </nmaprun>"""
+        result = AgentRuntime._format_constrained_tool_result("nmap", {
+            "return_code": 0, "stdout": xml, "stderr": "", "timed_out": False,
+        })
+        self.assertIn("Alvo: 192.168.56.102", result)
+        self.assertIn("2 abertas · 92 fechadas", result)
+        self.assertIn("OpenSSH 5.3p1", result)
+        self.assertIn("Apache Tomcat/Coyote JSP engine", result)
+        self.assertNotIn("<nmaprun>", result)
+
+    def test_nmap_formatter_falls_back_to_raw_output_for_non_xml(self):
+        raw = "resultado inesperado"
+        self.assertEqual(AgentRuntime._format_nmap_output(raw), raw)
+
     def test_explicit_tool_constraint_reports_missing_tool_call_without_execution(self):
         self.runtime.client.chat.return_value = {
             "role": "assistant", "content": "Não consegui chamar a ferramenta."
