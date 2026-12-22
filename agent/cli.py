@@ -1,7 +1,8 @@
-"""Interface TUI do kali-007 no terminal.
+"""Interface conversacional do kali-007 para terminal.
 
-A apresentação usa apenas sequências ANSI e a biblioteca padrão. A CLI
-trata comandos de sessão; autorização e execução continuam no runtime.
+A interface mantém o fluxo simples de uma sessão Goose-like, sem caixas
+persistentes ou dependências gráficas. A política e a execução continuam
+sob responsabilidade do runtime.
 """
 
 import os
@@ -13,6 +14,9 @@ from security.policy import target_is_allowed
 
 
 RED = "\033[31m"
+BRIGHT_RED = "\033[91m"
+GREEN = "\033[32m"
+YELLOW = "\033[33m"
 MUTED = "\033[90m"
 WHITE = "\033[97m"
 RESET = "\033[0m"
@@ -38,16 +42,23 @@ def _paint(enabled: bool, color: str, value: str) -> str:
     return f"{color}{value}{RESET}" if enabled else value
 
 
-def _header(mode: OperationMode, model: str, target: str, color: bool) -> None:
-    """Exibe uma linha compacta com o estado operacional atual."""
-    brand = _paint(color, RED, "◆ kali-007")
-    mode_text = _paint(color, WHITE, mode.value)
-    model_text = _paint(color, WHITE, model)
-    target_text = _paint(color, WHITE, target or "não selecionado")
-    print(f"\n{brand}  {'│'} modo: {mode_text} │ modelo: {model_text} │ alvo: {target_text}")
-    print(_paint(color, MUTED, "─" * 76))
-    print(_paint(color, MUTED, "Agente de segurança ofensiva com execução controlada."))
-    print(_paint(color, MUTED, "Digite /help para comandos.\n"))
+def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> None:
+    """Apresenta identidade, modelo e contexto em poucas linhas."""
+    print()
+    print(
+        f"  {_paint(color, BRIGHT_RED, '🐉')}  "
+        f"{_paint(color, WHITE, 'new session')}  "
+        f"{_paint(color, MUTED, '· ollama')} "
+        f"{_paint(color, GREEN, model)}"
+    )
+    print(
+        f"     {_paint(color, RED, 'kali-007')}  "
+        f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)}"
+        f"  {_paint(color, MUTED, '· target')} "
+        f"{_paint(color, WHITE, target or 'not selected')}"
+    )
+    print(f"  {_paint(color, GREEN, '●')} {_paint(color, MUTED, 'kali-007 is ready')}")
+    print()
 
 
 def _select_model(runtime: AgentRuntime) -> str | None:
@@ -55,7 +66,7 @@ def _select_model(runtime: AgentRuntime) -> str | None:
     try:
         models = runtime.client.list_models()
     except Exception as exc:
-        print(f"Não foi possível consultar os modelos do Ollama: {exc}")
+        print(_paint(True, YELLOW, f"Não foi possível consultar os modelos do Ollama: {exc}"))
         return None
     if not models:
         print("O Ollama não informou modelos instalados.")
@@ -80,24 +91,23 @@ def _select_model(runtime: AgentRuntime) -> str | None:
 
 
 def run_cli(configuration: Settings) -> None:
-    """Executa o ciclo da TUI, sem substituir controles do runtime."""
+    """Executa o fluxo conversacional e os comandos de sessão."""
     runtime = AgentRuntime(configuration)
     mode = configuration.default_mode
     active_target = ""
     color = sys.stdout.isatty() and os.getenv("NO_COLOR") is None
-    _header(mode, runtime.client.model, active_target, color)
+    _show_session(mode, runtime.client.model, active_target, color)
 
     while True:
         try:
-            prompt = _paint(color, RED, "❯ kali-007> ")
-            user_input = input(prompt).strip()
+            user_input = input(_paint(color, BRIGHT_RED, "> ")).strip()
         except (EOFError, KeyboardInterrupt):
             print("\nEncerrando sessão.")
             break
         if not user_input:
             continue
         if user_input == "/exit":
-            print("Sessão encerrada.")
+            print(_paint(color, MUTED, "Session ended."))
             break
         if user_input == "/help":
             print(HELP_TEXT)
@@ -106,7 +116,7 @@ def run_cli(configuration: Settings) -> None:
             print("Alvos autorizados: " + ", ".join(configuration.allowed_targets))
             continue
         if user_input == "/status":
-            _header(mode, runtime.client.model, active_target, color)
+            _show_session(mode, runtime.client.model, active_target, color)
             continue
         if user_input == "/target":
             print(f"Alvo selecionado: {active_target or 'não selecionado'}")
@@ -119,12 +129,12 @@ def run_cli(configuration: Settings) -> None:
             except ValueError:
                 allowed = False
             if not allowed:
-                print("Alvo recusado: endereço fora do escopo autorizado ou inválido.")
+                print(_paint(color, YELLOW, "Alvo recusado: endereço fora do escopo autorizado ou inválido."))
                 continue
             active_target = candidate
             runtime.audit.record("session_target_selected", target=active_target)
-            print(f"Alvo da sessão definido: {active_target}")
-            _header(mode, runtime.client.model, active_target, color)
+            print(_paint(color, GREEN, f"Alvo da sessão definido: {active_target}"))
+            _show_session(mode, runtime.client.model, active_target, color)
             continue
         if user_input == "/mode":
             print(f"Modo atual: {mode.value}")
@@ -134,7 +144,7 @@ def run_cli(configuration: Settings) -> None:
                 mode = OperationMode(user_input.partition(" ")[2].strip())
                 runtime.set_mode(mode)
                 print(f"Modo alterado para: {mode.value}")
-                _header(mode, runtime.client.model, active_target, color)
+                _show_session(mode, runtime.client.model, active_target, color)
             except ValueError:
                 print("Modo inválido. Use manual, auto_safe, auto ou max_autonomy.")
             continue
@@ -143,8 +153,8 @@ def run_cli(configuration: Settings) -> None:
             if selected:
                 runtime.client.model = selected
                 runtime.audit.record("model_changed", model=selected)
-                print(f"Modelo alterado para: {selected}")
-                _header(mode, runtime.client.model, active_target, color)
+                print(_paint(color, GREEN, f"Modelo alterado para: {selected}"))
+                _show_session(mode, runtime.client.model, active_target, color)
             continue
         if user_input.startswith("/model "):
             requested = user_input.partition(" ")[2].strip()
@@ -158,8 +168,8 @@ def run_cli(configuration: Settings) -> None:
                 continue
             runtime.client.model = requested
             runtime.audit.record("model_changed", model=requested)
-            print(f"Modelo alterado para: {requested}")
-            _header(mode, runtime.client.model, active_target, color)
+            print(_paint(color, GREEN, f"Modelo alterado para: {requested}"))
+            _show_session(mode, runtime.client.model, active_target, color)
             continue
         if user_input.startswith("/"):
             print("Comando desconhecido. Digite /help.")
@@ -172,4 +182,4 @@ def run_cli(configuration: Settings) -> None:
             if answer:
                 print(f"\n{answer}\n")
         except Exception as exc:
-            print(f"Não foi possível concluir a solicitação: {exc}")
+            print(_paint(color, YELLOW, f"Não foi possível concluir a solicitação: {exc}"))
