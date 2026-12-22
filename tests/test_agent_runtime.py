@@ -127,6 +127,76 @@ class TestAgentRuntime(unittest.TestCase):
             "nmap",
         )
 
+    def test_explicit_tool_and_target_execute_without_model_tool_call(self):
+        from security.policy import RiskLevel
+        self.runtime.set_mode(OperationMode.MANUAL)
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/nmap", "-sT", "-sV"),
+            return_code=0,
+            timed_out=False,
+            stdout="<nmaprun><host><status state=\"up\"/>"
+                  "<address addr=\"192.168.56.102\" addrtype=\"ipv4\"/>"
+                  "<ports><port protocol=\"tcp\" portid=\"22\">"
+                  "<state state=\"open\"/><service name=\"ssh\"/>"
+                  "</port></ports></host></nmaprun>",
+            stderr="",
+        )
+        with patch("agent.runtime.build_command") as build, \
+             patch("builtins.input", return_value="s") as prompt:
+            build.return_value = (
+                ["/usr/bin/nmap", "-sT", "-sV"],
+                "192.168.56.102",
+                RiskLevel.MEDIUM,
+            )
+            answer = self.runtime.handle_message(
+                "Use apenas nmap no alvo 192.168.56.102 para identificar as portas abertas."
+            )
+
+        self.assertIn("nmap foi executada", answer)
+        self.assertIn("| PORTA | SERVIÇO", answer)
+        self.assertIn("| 22", answer)
+        self.runtime.client.chat.assert_not_called()
+        prompt.assert_called_once()
+        self.runtime.executor.execute.assert_called_once_with(
+            "nmap", {"tool": "nmap", "target": "192.168.56.102"}
+        )
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_received",
+            tool_call_index=0,
+            function="run_security_tool",
+            arguments={"tool": "nmap", "target": "192.168.56.102"},
+            accepted_for_execution=True,
+            source="explicit_operator_constraints",
+        )
+
+    def test_explicit_tool_and_target_still_require_manual_approval(self):
+        from security.policy import RiskLevel
+        self.runtime.set_mode(OperationMode.MANUAL)
+        with patch("agent.runtime.build_command") as build, \
+             patch("builtins.input", return_value="n") as prompt:
+            build.return_value = (
+                ["/usr/bin/nmap", "-sT", "-sV"],
+                "192.168.56.102",
+                RiskLevel.MEDIUM,
+            )
+            answer = self.runtime.handle_message(
+                "Use apenas nmap no alvo 192.168.56.102 para identificar as portas abertas."
+            )
+
+        self.assertIn("não foi executada", answer)
+        self.runtime.client.chat.assert_not_called()
+        prompt.assert_called_once()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "authorization_decision",
+            tool="nmap",
+            target="192.168.56.102",
+            mode="manual",
+            risk="medium",
+            allowed=False,
+            reason="Operação não aprovada pelo operador.",
+        )
+
     def test_nested_target_arguments_are_normalized_before_authorization(self):
         from security.policy import RiskLevel
         self.runtime.client.chat.return_value = {
