@@ -1,12 +1,13 @@
 """Interface conversacional do kali-007 para terminal.
 
-A interface mantém o fluxo simples de uma sessão Goose-like, sem caixas
-persistentes ou dependências gráficas. A política e a execução continuam
-sob responsabilidade do runtime.
+A apresentação adota um fluxo de sessão compacto inspirado em CLIs de agentes:
+identidade e modelo no topo, conversa em fluxo contínuo e propostas de
+ferramentas em blocos. A política e a execução permanecem no runtime.
 """
 
 import os
 import sys
+import time
 
 from agent.runtime import AgentRuntime
 from config.settings import OperationMode, Settings
@@ -43,21 +44,20 @@ def _paint(enabled: bool, color: str, value: str) -> str:
 
 
 def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> None:
-    """Apresenta identidade, modelo e contexto em poucas linhas."""
+    """Exibe o cabeçalho compacto da sessão, sem painel persistente."""
     print()
     print(
         f"  {_paint(color, BRIGHT_RED, '🐉')}  "
-        f"{_paint(color, WHITE, 'new session')}  "
-        f"{_paint(color, MUTED, '· ollama')} "
-        f"{_paint(color, GREEN, model)}"
+        f"{_paint(color, GREEN, '●')} {_paint(color, WHITE, 'new session')} "
+        f"{_paint(color, MUTED, '· ollama')} {_paint(color, GREEN, model)}"
     )
     print(
-        f"     {_paint(color, RED, 'kali-007')}  "
-        f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)}"
-        f"  {_paint(color, MUTED, '· target')} "
+        f"  {_paint(color, RED, 'kali-007')}  "
+        f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)}  "
+        f"{_paint(color, MUTED, '· target')} "
         f"{_paint(color, WHITE, target or 'not selected')}"
     )
-    print(f"  {_paint(color, GREEN, '●')} {_paint(color, MUTED, 'kali-007 is ready')}")
+    print(f"  {_paint(color, MUTED, 'kali-007 is ready')}")
     print()
 
 
@@ -66,7 +66,7 @@ def _select_model(runtime: AgentRuntime) -> str | None:
     try:
         models = runtime.client.list_models()
     except Exception as exc:
-        print(_paint(True, YELLOW, f"Não foi possível consultar os modelos do Ollama: {exc}"))
+        print(f"Não foi possível consultar os modelos do Ollama: {exc}")
         return None
     if not models:
         print("O Ollama não informou modelos instalados.")
@@ -174,12 +174,17 @@ def run_cli(configuration: Settings) -> None:
         if user_input.startswith("/"):
             print("Comando desconhecido. Digite /help.")
             continue
+
+        request = user_input
+        if active_target and active_target not in request:
+            request = f"{request}\nAlvo selecionado pelo operador para esta sessão: {active_target}."
+        started = time.perf_counter()
+        print(_paint(color, MUTED, "◌ working..."))
         try:
-            request = user_input
-            if active_target and active_target not in request:
-                request = f"{request}\nAlvo selecionado pelo operador para esta sessão: {active_target}."
             answer = runtime.handle_message(request)
+            elapsed = time.perf_counter() - started
             if answer:
-                print(f"\n{answer}\n")
+                print(f"\n{answer}")
+            print(_paint(color, MUTED, f"\n◷ {elapsed:.2f}s"))
         except Exception as exc:
             print(_paint(color, YELLOW, f"Não foi possível concluir a solicitação: {exc}"))
