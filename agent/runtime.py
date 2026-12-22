@@ -7,6 +7,7 @@ etapa relevante. O modelo nunca aprova operações nem constrói comandos shell.
 
 import json
 import re
+import xml.etree.ElementTree as ET
 
 from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
@@ -223,13 +224,6 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         elapsed_status = "timed out" if result.timed_out else (
             "completed" if result.return_code == 0 else f"exit code {result.return_code}"
         )
-        print(f"\n  {'!' if result.timed_out or result.return_code else '✓'} "
-              f"{tool_name} {elapsed_status}")
-        if result.stdout.strip():
-            print("\n" + result.stdout.rstrip())
-        if result.stderr.strip():
-            print("\n  stderr:\n" + result.stderr.rstrip())
-        print("  ────────────────────────────────────────────────────────────\\n")
         return {"ok": result.return_code == 0 and not result.timed_out,
                 "return_code": result.return_code, "timed_out": result.timed_out,
                 "stdout": result.stdout, "stderr": result.stderr}
@@ -250,6 +244,58 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         self.messages = [self.messages[0], *self.messages[cutoff:]]
 
     @staticmethod
+    def _format_nmap_output(raw_output: str) -> str:
+        """Resume XML do Nmap em texto legível, preservando a saída bruta na auditoria."""
+        try:
+            root = ET.fromstring(raw_output)
+            host = root.find("host")
+            if host is None:
+                return raw_output
+            status = host.find("status")
+            host_state = status.get("state", "desconhecido") if status is not None else "desconhecido"
+            address = host.find("address[@addrtype='ipv4']")
+            target = address.get("addr", "não informado") if address is not None else "não informado"
+            ports_element = host.find("ports")
+            open_ports = []
+            closed_count = 0
+            if ports_element is not None:
+                for port in ports_element.findall("port"):
+                    state = port.find("state")
+                    if state is None:
+                        continue
+                    if state.get("state") == "open":
+                        service = port.find("service")
+                        name = service.get("name", "desconhecido") if service is not None else "desconhecido"
+                        product = service.get("product", "") if service is not None else ""
+                        version = service.get("version", "") if service is not None else ""
+                        details = " ".join(part for part in (product, version) if part).strip()
+                        open_ports.append((port.get("portid", "?"), name, details))
+                for extra in ports_element.findall("extraports"):
+                    if extra.get("state") == "closed":
+                        try:
+                            closed_count += int(extra.get("count", "0"))
+                        except ValueError:
+                            pass
+            finished = root.find("runstats/finished")
+            elapsed = finished.get("elapsed") if finished is not None else None
+            lines = [
+                f"Alvo: {target}",
+                f"Status: {'Ativo' if host_state == 'up' else host_state}",
+                f"Portas: {len(open_ports)} abertas · {closed_count} fechadas",
+            ]
+            if elapsed:
+                lines.append(f"Duração: {elapsed} s")
+            if open_ports:
+                lines.extend(["", "PORTA  SERVIÇO          PRODUTO / VERSÃO"])
+                for port, service, details in open_ports:
+                    lines.append(f"{port:<6} {service:<16} {details}".rstrip())
+            else:
+                lines.extend(["", "Nenhuma porta aberta foi identificada no resultado."])
+            return "\\n".join(lines)
+        except (ET.ParseError, TypeError, ValueError):
+            return raw_output
+
+    @staticmethod
     def _format_constrained_tool_result(tool_name: str, result: dict) -> str:
         """Gera resposta factual sem delegar ao modelo após ferramenta restrita."""
         if result.get("blocked"):
@@ -259,6 +305,8 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             return f"A execução de '{tool_name}' falhou: {result['error']}"
         stdout = str(result.get("stdout") or "").strip()
         stderr = str(result.get("stderr") or "").strip()
+        if tool_name == "nmap" and stdout:
+            stdout = AgentRuntime._format_nmap_output(stdout)
         return_code = result.get("return_code")
         if result.get("timed_out"):
             status = "A execução expirou pelo limite de tempo."
