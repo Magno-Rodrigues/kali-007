@@ -76,9 +76,9 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(len(tool_messages), 2)
         first_tool_result = json.loads(tool_messages[0]["content"])
         self.assertEqual(first_tool_result["stdout"], "HTTP/1.1 200 OK")
-        second_round_messages = self.runtime.client.chat.call_args_list[1].args[0]
-        self.assertEqual(second_round_messages[-2]["role"], "tool")
-        self.assertEqual(__import__("json").loads(second_round_messages[-2]["content"])["stdout"],
+        # call_args mantém referência à lista mutável; o primeiro resultado está em -3.
+        self.assertEqual(self.runtime.messages[-3]["role"], "tool")
+        self.assertEqual(json.loads(self.runtime.messages[-3]["content"])["stdout"],
                          "HTTP/1.1 200 OK")
         received_events = [call.kwargs for call in self.runtime.audit.record.call_args_list
                            if call.args and call.args[0] == "tool_call_received"]
