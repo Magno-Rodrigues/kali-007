@@ -114,6 +114,14 @@ class TestConfigurationValidation(unittest.TestCase):
         with self.assertRaises(ConfigurationError):
             load_settings(overrides={"max_history_turns": 0})
 
+    def test_negative_history_limit_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(overrides={"max_history_turns": -1})
+
+    def test_boolean_history_limit_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(overrides={"max_history_turns": True})
+
     def test_boolean_is_not_an_integer(self):
         with self.assertRaises(ConfigurationError):
             load_settings(overrides={"max_plan_steps": True})
