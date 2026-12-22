@@ -119,6 +119,44 @@ class TestAgentRuntime(unittest.TestCase):
             "http_head",
         )
 
+    def test_explicit_tool_constraint_reports_missing_tool_call_without_execution(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "Não consegui chamar a ferramenta."
+        }
+        answer = self.runtime.handle_message(
+            "Verifique HTTP em 192.168.56.102. Use apenas http_head."
+        )
+        self.assertIn("não produziu uma chamada estruturada", answer)
+        self.assertIn("Nenhuma ferramenta foi executada", answer)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="operator_tool_constraint_no_tool_call",
+            required_tool="http_head",
+        )
+
+    def test_explicit_tool_constraint_reports_missing_tool_argument_without_execution(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{"function": {
+                "name": "run_security_tool",
+                "arguments": {"target": "192.168.56.102"},
+            }}],
+        }
+        answer = self.runtime.handle_message(
+            "Verifique HTTP em 192.168.56.102. Use apenas http_head."
+        )
+        self.assertIn("não identificou uma ferramenta válida", answer)
+        self.assertIn("Nenhuma ferramenta foi executada", answer)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="operator_tool_constraint_missing_tool",
+            requested_tool=None,
+            required_tool="http_head",
+        )
+
     def test_history_keeps_system_prompt_and_latest_complete_user_turns(self):
         self.runtime.messages = [{"role": "system", "content": "system"}]
         for index in range(self.settings.max_history_turns + 2):
