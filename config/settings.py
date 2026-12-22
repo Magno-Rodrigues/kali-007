@@ -30,6 +30,7 @@ class Settings:
     max_plan_steps: int
     max_output_chars: int
     max_turns: int
+    max_history_turns: int
     allowed_targets: tuple[str, ...]
 
 
@@ -43,6 +44,7 @@ DEFAULT_VALUES = {
     "max_plan_steps": 20,
     "max_output_chars": 20000,
     "max_turns": 8,
+    "max_history_turns": 6,
     "allowed_targets": ("192.168.56.102",),
 }
 ENVIRONMENT_VARIABLES = {
@@ -55,10 +57,11 @@ ENVIRONMENT_VARIABLES = {
     "KALI_MAX_PLAN_STEPS": "max_plan_steps",
     "KALI_MAX_OUTPUT_CHARS": "max_output_chars",
     "KALI_AGENT_MAX_TURNS": "max_turns",
+    "KALI_AGENT_MAX_HISTORY_TURNS": "max_history_turns",
 }
 TOML_MAPPING = {
     "ollama": {"base_url": "ollama_base_url", "model": "ollama_model", "timeout_seconds": "ollama_timeout_seconds"},
-    "agent": {"default_mode": "default_mode", "max_turns": "max_turns"},
+    "agent": {"default_mode": "default_mode", "max_turns": "max_turns", "max_history_turns": "max_history_turns"},
     "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars"},
     "audit": {"directory": "audit_directory"},
     "scope": {"allowed_targets": "allowed_targets"},
@@ -97,7 +100,7 @@ def _parse_environment_value(field: str, value: str):
     """Converte tipos provenientes de variáveis de ambiente."""
     if not isinstance(value, str):
         raise ConfigurationError(f"O valor de ambiente de '{field}' deve ser texto.")
-    integer_fields = {"ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_turns"}
+    integer_fields = {"ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_turns", "max_history_turns"}
     if field in integer_fields:
         try:
             return int(value)
@@ -154,7 +157,7 @@ def _validate_settings(values: dict) -> Settings:
         raise ConfigurationError("A lista de alvos autorizados contém duplicatas.")
     return Settings(url.rstrip("/"), model.strip(), values["ollama_timeout_seconds"], mode,
                     audit.resolve(), values["max_command_timeout_seconds"], values["max_plan_steps"],
-                    values["max_output_chars"], values["max_turns"], tuple(normalized))
+                    values["max_output_chars"], values["max_turns"], values["max_history_turns"], tuple(normalized))
 
 
 def load_settings(config_path: Path | str = DEFAULT_CONFIG_FILE, environ: dict | None = None,

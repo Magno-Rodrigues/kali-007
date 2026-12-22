@@ -14,6 +14,8 @@ timeout_seconds = 120
 default_mode = "manual"
 # Máximo de ciclos do modelo por solicitação.
 max_turns = 8
+# Quantidade máxima de solicitações anteriores mantidas no contexto.
+max_history_turns = 6
 
 [execution]
 # Tempo máximo de execução de uma operação, em segundos.

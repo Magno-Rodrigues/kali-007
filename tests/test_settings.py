@@ -14,6 +14,7 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(result.default_mode, OperationMode.MANUAL)
         self.assertEqual(result.ollama_model, "qwen2.5:3b")
         self.assertEqual(result.allowed_targets, ("192.168.56.102",))
+        self.assertEqual(result.max_history_turns, 6)
 
     def test_settings_are_immutable(self):
         with self.assertRaises(AttributeError):
@@ -33,6 +34,7 @@ class TestTomlConfiguration(unittest.TestCase):
             result = load_settings(path, environ={})
         self.assertEqual(result.ollama_model, "qwen3:8b")
         self.assertEqual(result.max_turns, 4)
+        self.assertEqual(result.max_history_turns, 3)
         self.assertEqual(result.allowed_targets, ("192.168.56.0/24",))
 
     def test_invalid_toml_is_rejected(self):
@@ -107,6 +109,10 @@ class TestConfigurationValidation(unittest.TestCase):
     def test_empty_scope_is_rejected(self):
         with self.assertRaises(ConfigurationError):
             load_settings(overrides={"allowed_targets": []})
+
+    def test_zero_history_limit_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(overrides={"max_history_turns": 0})
 
     def test_boolean_is_not_an_integer(self):
         with self.assertRaises(ConfigurationError):

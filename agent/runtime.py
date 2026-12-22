@@ -113,7 +113,19 @@ class AgentRuntime:
                 "return_code": result.return_code, "timed_out": result.timed_out,
                 "stdout": result.stdout, "stderr": result.stderr}
 
+    def _trim_history(self) -> None:
+        """Preserva o prompt de sistema e as últimas conversas completas."""
+        user_turns = [index for index, message in enumerate(self.messages)
+                      if message.get("role") == "user"]
+        limit = self.configuration.max_history_turns
+        if len(user_turns) <= limit:
+            return
+        # O corte começa em uma mensagem do usuário para preservar pares de ferramenta.
+        cutoff = user_turns[-limit]
+        self.messages = [self.messages[0], *self.messages[cutoff:]]
+
     def handle_message(self, user_input: str) -> str:
+        self._trim_history()
         """Processa a solicitação até resposta final ou limite de ciclos."""
         self.plan_steps = 0
         self.audit.record("user_request", content=user_input)

@@ -74,6 +74,19 @@ class TestAgentRuntime(unittest.TestCase):
         tool_messages = [m for m in self.runtime.messages if m.get("role") == "tool"]
         self.assertEqual(len(tool_messages), 2)
 
+    def test_history_keeps_system_prompt_and_latest_complete_user_turns(self):
+        self.runtime.messages = [{"role": "system", "content": "system"}]
+        for index in range(self.settings.max_history_turns + 2):
+            self.runtime.messages.extend([
+                {"role": "user", "content": f"request-{index}"},
+                {"role": "assistant", "content": f"answer-{index}"},
+            ])
+        self.runtime._trim_history()
+        self.assertEqual(self.runtime.messages[0]["role"], "system")
+        retained = [m["content"] for m in self.runtime.messages if m["role"] == "user"]
+        self.assertEqual(len(retained), self.settings.max_history_turns)
+        self.assertEqual(retained[0], "request-2")
+
     def test_unknown_function_is_rejected_without_execution(self):
         result = self.runtime._execute_tool_call(
             {"function": {"name": "shell", "arguments": {"command": "id"}}}
