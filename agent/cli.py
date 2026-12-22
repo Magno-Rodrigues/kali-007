@@ -65,6 +65,7 @@ def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> 
         f"  {_paint(color, LIGHT_CYAN, mascot_bottom)}   "
         f"{_paint(color, GREEN, '✓')} {_paint(color, MUTED, 'kali-007 is ready')}"
     )
+    print(f"  {_paint(color, MUTED, 'Digite /help para ver os comandos disponíveis.')}")
     print()
 
 
