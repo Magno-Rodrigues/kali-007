@@ -1,4 +1,9 @@
-"""Auditoria append-only em JSON Lines."""
+"""Persistência de eventos de auditoria em arquivos JSON Lines.
+
+Cada sessão recebe um arquivo próprio. O logger acrescenta registros sem
+reescrever linhas anteriores e serializa um evento por linha para facilitar
+leitura, filtragem e processamento automatizado.
+"""
 
 import json
 import os
@@ -10,7 +15,12 @@ from uuid import uuid4
 
 
 class AuditLogger:
-    """Persiste eventos com sessão, timestamp UTC e arquivo de permissão restrita."""
+    """Cria o arquivo da sessão e registra o início da trilha de auditoria.
+
+O modo 0600 restringe as permissões solicitadas na criação em sistemas
+POSIX. Isso não torna o arquivo imutável nem protege contra adulteração por
+um usuário que já tenha permissão de escrita no diretório ou no arquivo.
+"""
 
     def __init__(self, directory: Path):
         self.session_id = str(uuid4())
@@ -22,7 +32,12 @@ class AuditLogger:
         self.record("session_started", session_id=self.session_id)
 
     def record(self, event_type: str, **details) -> None:
-        """Acrescenta um evento sem reescrever registros anteriores."""
+        """Acrescenta um evento JSON independente ao final do arquivo da sessão.
+
+O timestamp é gerado em UTC. O lock evita intercalação de gravações entre
+threads deste processo; não coordena processos distintos nem substitui
+mecanismos de armazenamento imutável ou sincronização durável em disco.
+"""
         event = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "session_id": self.session_id,
