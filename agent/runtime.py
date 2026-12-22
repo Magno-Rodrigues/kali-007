@@ -385,7 +385,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         if (
             required_tool == "nmap"
             and explicit_target is not None
-            and re.search(r"\\buse\\s+apenas\\s+nmap\\b", user_input, re.IGNORECASE)
+            and re.search(r"\buse\s+apenas\s+nmap\b", user_input, re.IGNORECASE)
         ):
             call = {
                 "function": {
