@@ -73,6 +73,18 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(self.runtime.client.chat.call_count, 2)
         tool_messages = [m for m in self.runtime.messages if m.get("role") == "tool"]
         self.assertEqual(len(tool_messages), 2)
+        first_tool_result = __import__("json").loads(tool_messages[0]["content"])
+        self.assertEqual(first_tool_result["stdout"], "HTTP/1.1 200 OK")
+        second_round_messages = self.runtime.client.chat.call_args_list[1].args[0]
+        self.assertEqual(second_round_messages[-2]["role"], "tool")
+        self.assertEqual(__import__("json").loads(second_round_messages[-2]["content"])["stdout"],
+                         "HTTP/1.1 200 OK")
+        received_events = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                           if call.args and call.args[0] == "tool_call_received"]
+        self.assertEqual(len(received_events), 2)
+        self.assertTrue(received_events[0]["accepted_for_execution"])
+        self.assertFalse(received_events[1]["accepted_for_execution"])
+        self.assertEqual(received_events[1]["arguments"]["tool"], "whatweb")
 
     def test_history_keeps_system_prompt_and_latest_complete_user_turns(self):
         self.runtime.messages = [{"role": "system", "content": "system"}]
