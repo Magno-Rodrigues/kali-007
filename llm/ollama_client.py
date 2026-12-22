@@ -1,4 +1,9 @@
-"""Cliente mínimo para a API nativa de chat do Ollama."""
+"""Cliente HTTP mínimo para a API nativa de chat do Ollama.
+
+Este módulo transporta mensagens e definições de ferramentas. Não decide
+se uma operação é autorizada; essa responsabilidade pertence ao runtime e
+à política local.
+"""
 
 import json
 from urllib.error import HTTPError, URLError
@@ -18,7 +23,12 @@ class OllamaClient:
         self.timeout_seconds = timeout_seconds
 
     def chat(self, messages: list[dict], tools: list[dict]) -> dict:
-        """Executa uma rodada não streaming e retorna a mensagem do assistente."""
+        """Envia uma rodada de chat e valida a estrutura básica da resposta.
+
+A resposta do modelo é devolvida ao runtime como dado não confiável. A
+validação de chamadas estruturadas e a autorização acontecem fora deste
+cliente, antes de qualquer execução de ferramenta.
+"""
 
         payload = {"model": self.model, "messages": messages, "tools": tools, "stream": False}
         request = Request(
