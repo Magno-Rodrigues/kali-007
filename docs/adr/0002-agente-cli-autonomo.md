@@ -10,6 +10,8 @@ O kali-007 deve oferecer uma experiência de agente conversacional diretamente n
 
 A autonomia do modelo não pode se confundir com autoridade para executar. A aplicação mantém o controle de escopo, autorização, execução e auditoria fora do modelo.
 
+Os alvos são ativos externos ao agente. Podem estar na rede local ou em redes remotas, desde que tenham sido explicitamente autorizados e incluídos no escopo. A OWASP Broken Web Applications (OWASPBWA) é apenas um possível alvo de laboratório; não é componente, dependência nem destino fixo do kali-007.
+
 ## 2. Decisão
 
 Adotar uma CLI conversacional local, com ciclo de agente baseado em chamadas estruturadas de ferramentas pela API nativa do Ollama.
@@ -25,6 +27,14 @@ O fluxo de cada rodada é:
 8. Devolver o resultado ao modelo para análise e eventual próxima etapa.
 
 O agente executa no máximo uma ferramenta por rodada. O modelo deve analisar o resultado antes de solicitar outra operação. Chamadas múltiplas na mesma resposta não podem resultar em execuções paralelas ou sequenciais implícitas: somente a primeira é processada e as excedentes recebem resposta de rejeição auditada.
+
+### 2.1 Modelo de alvos
+
+O agente não incorpora alvos específicos. O operador informa/seleciona o alvo da solicitação, e a aplicação verifica se ele pertence à allowlist configurada. A allowlist pode conter IPs, redes CIDR e hostnames autorizados.
+
+Um alvo local, como uma instância da OWASPBWA, utiliza exatamente o mesmo fluxo de seleção, validação, autorização, execução e auditoria de qualquer alvo remoto. A diferença de localização é exclusivamente de conectividade e roteamento de rede; não cria uma regra especial nem uma dependência arquitetural.
+
+A configuração inicial pode conter um endereço IP de laboratório conhecido para facilitar os testes, mas esse valor é somente uma entrada de escopo configurável. Não deve ser tratado como destino obrigatório, nem como identificação permanente de um produto ou aplicação vulnerável.
 
 ## 3. Modos operacionais
 
@@ -72,8 +82,11 @@ A implementação estará conforme quando:
 7. Os quatro modos respeitarem a política independente.
 8. Eventos de intenção, autorização, execução e resultado forem auditáveis.
 9. Testes automatizados cobrirem o ciclo do runtime, bloqueios e limites.
-10. A validação operacional ocorrer na Kali Guest e em alvos de laboratório autorizados.
+10. Alvos locais e remotos autorizados utilizarem o mesmo mecanismo de escopo e autorização.
+11. A validação operacional ocorrer na Kali Guest e em alvos de laboratório autorizados, sem exigir a disponibilidade de um alvo específico.
 
 ## 8. Consequências
 
 A arquitetura separa planejamento probabilístico de autoridade operacional determinística. Isso permite autonomia conversacional sem delegar ao modelo o controle de permissões, escopo ou execução. A CLI permanece leve e utiliza o Ollama já disponível, sem exigir MCP, dashboard ou serviços adicionais.
+
+A disponibilidade de um alvo específico não condiciona o funcionamento do agente. A OWASPBWA pode ser utilizada como alvo local quando estiver acessível, mas sua ausência não impede o desenvolvimento, os testes do runtime ou a validação dos controles independentes de alvo.
