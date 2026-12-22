@@ -425,10 +425,57 @@ class TestAgentRuntime(unittest.TestCase):
             reason="model_omitted_target_argument",
         )
 
-    def test_explicit_target_is_not_inferred_when_multiple_in_scope_ips_are_present(self):
-        self.assertIsNone(self.runtime._explicit_in_scope_target(
+    def test_explicit_target_is_extracted_even_when_out_of_scope(self):
+        self.assertEqual(
+            self.runtime._explicit_ipv4_target(
+                "Use apenas nmap no alvo 192.0.2.10 para identificar portas."
+            ),
+            "192.0.2.10",
+        )
+
+    def test_explicit_target_is_not_inferred_when_multiple_ips_are_present(self):
+        self.assertIsNone(self.runtime._explicit_ipv4_target(
             "Compare 192.168.56.102 com 192.168.56.103."
         ))
+
+    def test_invalid_explicit_ipv4_is_not_inferred(self):
+        self.assertIsNone(self.runtime._explicit_ipv4_target(
+            "Use nmap no alvo 999.999.999.999."
+        ))
+
+    def test_explicit_out_of_scope_nmap_target_reaches_scope_validation_without_execution(self):
+        self.runtime.set_mode(OperationMode.AUTO)
+        request = (
+            "Use apenas nmap no alvo 192.0.2.10 para identificar as portas abertas. "
+            "Não use outra ferramenta."
+        )
+
+        answer = self.runtime.handle_message(request)
+
+        self.assertIn("não foi executada", answer)
+        self.assertIn("escopo autorizado", answer)
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_received",
+            tool_call_index=0,
+            function="run_security_tool",
+            arguments={"tool": "nmap", "target": "192.0.2.10"},
+            accepted_for_execution=True,
+            source="explicit_operator_constraints",
+        )
+        self.runtime.audit.record.assert_any_call(
+            "authorization_denied",
+            tool="nmap",
+            target="192.0.2.10",
+            reason="O alvo solicitado não pertence ao escopo autorizado.",
+        )
+        event_names = [
+            call.args[0] for call in self.runtime.audit.record.call_args_list
+            if call.args
+        ]
+        self.assertNotIn("execution_started", event_names)
+        self.assertNotIn("execution_completed", event_names)
 
     def test_history_keeps_system_prompt_and_latest_complete_user_turns(self):
         self.runtime.messages = [{"role": "system", "content": "system"}]
