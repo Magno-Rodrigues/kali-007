@@ -260,8 +260,8 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertNotIn("<nmaprun>", result)
         self.assertIn("| PORTA | SERVIÇO", result)
         self.assertIn("| 22    | ssh", result)
-        self.assertIn("\\nStatus:", result)
-        self.assertNotIn("\\\\n", result)
+        self.assertIn("\nStatus:", result)
+        self.assertNotIn("\\n", result)
 
     def test_nmap_formatter_falls_back_to_raw_output_for_non_xml(self):
         raw = "resultado inesperado"
