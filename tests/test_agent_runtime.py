@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from agent.runtime import AgentRuntime
+from llm.ollama_client import OllamaError
 from config.settings import OperationMode, load_settings
 
 
@@ -114,6 +115,39 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.runtime.executor.execute.assert_not_called()
 
+
+    def test_ollama_failure_is_audited_and_returns_recoverable_message(self):
+        self.runtime.client.chat.side_effect = OllamaError("connection refused")
+        answer = self.runtime.handle_message("Resuma o escopo atual.")
+        self.assertIn("Verifique a conexão", answer)
+        self.assertEqual(self.runtime.messages[-1]["role"], "assistant")
+        events = [call for call in self.runtime.audit.record.call_args_list
+                  if call.args and call.args[0] == "model_request_failed"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].kwargs["turn"], 1)
+        self.assertEqual(events[0].kwargs["error"], "connection refused")
+
+    def test_malformed_tool_call_structure_is_rejected_and_audited(self):
+        result = self.runtime._execute_tool_call({"function": None})
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_invalid",
+            reason="Estrutura da chamada de ferramenta inválida.",
+        )
+
+    def test_non_list_tool_calls_are_reported_without_execution(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "", "tool_calls": "not-a-list"
+        }
+        answer = self.runtime.handle_message("Faça uma análise.")
+        self.assertIn("formato inválido", answer)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "model_response_invalid", turn=1,
+            reason="tool_calls não é uma lista.",
+        )
 
 if __name__ == "__main__":
     unittest.main()
