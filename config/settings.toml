@@ -30,6 +30,7 @@ max_output_chars = 20000
 directory = "audit/logs"
 
 [scope]
-# Host de laboratório inicial para OWASP BWA e Mutillidae II.
-# Inclua somente ativos controlados ou explicitamente autorizados.
+# Endereço local atualmente autorizado; substitua ou amplie conforme o escopo aprovado.
+# OWASPBWA é apenas um possível alvo nesse endereço, não uma dependência do agente.
+# A localização (local/remota) não altera as regras de autorização.
 allowed_targets = ["192.168.56.102"]
