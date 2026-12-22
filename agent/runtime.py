@@ -4,7 +4,7 @@ import json
 
 from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
-from llm.ollama_client import OllamaClient
+from llm.ollama_client import OllamaClient, OllamaError
 from security.policy import authorize_operation
 from tools.executor import ToolExecutor
 from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
@@ -52,7 +52,10 @@ class AgentRuntime:
 
     def _execute_tool_call(self, call: dict) -> dict:
         """Valida, autoriza e executa uma ferramenta registrada."""
-        function = call.get("function", {})
+        if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
+            self.audit.record("tool_call_invalid", reason="Estrutura da chamada de ferramenta inválida.")
+            return {"ok": False, "blocked": True, "error": "Chamada de ferramenta inválida."}
+        function = call["function"]
         if function.get("name") != "run_security_tool":
             self.audit.record("authorization_denied", tool=function.get("name"),
                               reason="Função desconhecida.")
@@ -132,9 +135,32 @@ class AgentRuntime:
         self.messages.append({"role": "user", "content": user_input})
         definitions = ollama_tool_definitions()
         for turn in range(self.configuration.max_turns):
-            response = self.client.chat(self.messages, definitions)
+            try:
+                response = self.client.chat(self.messages, definitions)
+            except OllamaError as exc:
+                self.audit.record("model_request_failed", turn=turn + 1, error=str(exc))
+                message = "Não foi possível obter uma resposta do Ollama. Verifique a conexão e tente novamente."
+                self.messages.append({"role": "assistant", "content": message})
+                self.audit.record("assistant_response", content=message, status="model_error")
+                return message
+
+            if not isinstance(response, dict) or response.get("role", "assistant") != "assistant":
+                self.audit.record("model_response_invalid", turn=turn + 1,
+                                  reason="A resposta não é uma mensagem assistant válida.")
+                message = "O Ollama retornou uma mensagem em formato inválido."
+                self.messages.append({"role": "assistant", "content": message})
+                self.audit.record("assistant_response", content=message, status="invalid_model_response")
+                return message
+
             self.messages.append(response)
             calls = response.get("tool_calls") or []
+            if not isinstance(calls, list):
+                self.audit.record("model_response_invalid", turn=turn + 1,
+                                  reason="tool_calls não é uma lista.")
+                message = "O Ollama retornou chamadas de ferramenta em formato inválido."
+                self.messages.append({"role": "assistant", "content": message})
+                self.audit.record("assistant_response", content=message, status="invalid_tool_calls")
+                return message
             self.audit.record("model_response", turn=turn + 1,
                               content=response.get("content", ""), tool_call_count=len(calls))
             if not calls:
