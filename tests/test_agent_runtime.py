@@ -106,6 +106,10 @@ class TestAgentRuntime(unittest.TestCase):
             requested_tool="nikto",
             required_tool="http_head",
         )
+        received = [call for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_received"]
+        self.assertEqual(len(received), 1)
+        self.assertFalse(received[0].kwargs["accepted_for_execution"])
 
     def test_explicit_tool_constraint_accepts_matching_tool(self):
         self.assertEqual(
