@@ -175,6 +175,43 @@ class TestAgentRuntime(unittest.TestCase):
             reason="model_omitted_tool_argument",
         )
 
+    @patch("agent.runtime.build_command")
+    def test_explicit_tool_constraint_fills_missing_tool_and_target_from_request(self, build):
+        from security.policy import RiskLevel
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+        )
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "", "tool_calls": [{
+                "function": {
+                    "name": "run_security_tool",
+                    "arguments": {},
+                }
+            }],
+        }
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
+        )
+        answer = self.runtime.handle_message(
+            "Verifique se o serviço HTTP do alvo 192.168.56.102 está respondendo. "
+            "Use apenas http_head. Não execute outras ferramentas."
+        )
+        self.assertIn("HTTP/1.1 200 OK", answer)
+        self.runtime.executor.execute.assert_called_once_with(
+            "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+        )
+        self.runtime.audit.record.assert_any_call(
+            "operator_target_constraint_applied",
+            target="192.168.56.102",
+            reason="model_omitted_target_argument",
+        )
+
+    def test_explicit_target_is_not_inferred_when_multiple_in_scope_ips_are_present(self):
+        self.assertIsNone(self.runtime._explicit_in_scope_target(
+            "Compare 192.168.56.102 com 192.168.56.103."
+        ))
+
     def test_history_keeps_system_prompt_and_latest_complete_user_turns(self):
         self.runtime.messages = [{"role": "system", "content": "system"}]
         for index in range(self.settings.max_history_turns + 2):
