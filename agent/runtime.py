@@ -43,6 +43,9 @@ class AgentRuntime:
         self.mode = configuration.default_mode
         self.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
         self.plan_steps = 0
+        # Restrições persistem somente para confirmações da ação imediatamente anterior.
+        self._last_operator_tool = None
+        self._last_operator_target = None
         self.audit.record("runtime_initialized", mode=self.mode.value,
                           model=configuration.ollama_model,
                           allowed_targets=list(configuration.allowed_targets))
@@ -59,15 +62,48 @@ class AgentRuntime:
 
     @staticmethod
     def _explicit_tool_constraint(user_input: str) -> str | None:
-        """Identifica a ferramenta única explicitamente exigida pelo operador."""
+        """Identifica uma ferramenta nomeada como parte da solicitação do operador."""
         pattern = re.compile(
-            r"\b(?:use|utilize|execute|rode|chame)\s+"
-            r"(?:apenas|somente|exclusivamente)\s+"
-            r"(?:a\s+ferramenta\s+)?(http_head|whatweb|nmap|nikto)\b",
+            r"\b(?:use|utilize|execute|rode|chame|usando|utilizando|com)\s+"
+            r"(?:(?:apenas|somente|exclusivamente)\s+)?"
+            r"(?:a\s+ferramenta\s+|a\s+|o\s+)?"
+            r"(http_head|whatweb|nmap|nikto)\b",
             re.IGNORECASE,
         )
         match = pattern.search(user_input)
         return match.group(1).lower() if match else None
+
+    @staticmethod
+    def _is_confirmation(user_input: str) -> bool:
+        """Reconhece confirmações curtas sem inferir novas instruções operacionais."""
+        normalized = re.sub(r"[.!?]+$", "", user_input.strip().lower())
+        return normalized in {
+            "ok", "okay", "sim", "pode", "pode fazer", "faça isso",
+            "faca isso", "ok faça isso", "ok faca isso", "pode seguir",
+            "pode executar", "prossiga", "confirmo",
+        }
+
+    @staticmethod
+    def _normalize_tool_arguments(arguments: dict) -> dict | None:
+        """Normaliza argumentos aninhados sem aceitar conflitos entre campos."""
+        if not isinstance(arguments, dict):
+            return None
+        normalized = dict(arguments)
+        nested_target = normalized.get("target")
+        if isinstance(nested_target, dict):
+            nested_tool = nested_target.get("tool")
+            top_level_tool = normalized.get("tool")
+            if nested_tool and top_level_tool and nested_tool != top_level_tool:
+                return None
+            target_value = nested_target.get("target")
+            if not isinstance(target_value, str) or not target_value.strip():
+                return None
+            normalized["target"] = target_value.strip()
+            if not top_level_tool and nested_tool:
+                normalized["tool"] = nested_tool
+        elif nested_target is not None and not isinstance(nested_target, str):
+            return None
+        return normalized
 
     def _explicit_in_scope_target(self, user_input: str) -> str | None:
         """Recupera um único IPv4 escrito pelo operador e já pertencente ao escopo."""
@@ -100,8 +136,14 @@ class AgentRuntime:
                 arguments = json.loads(arguments)
             except json.JSONDecodeError:
                 arguments = {}
-        if not isinstance(arguments, dict):
-            arguments = {}
+        arguments = self._normalize_tool_arguments(arguments)
+        if arguments is None:
+            self.audit.record(
+                "authorization_denied", tool=None,
+                reason="Argumentos de ferramenta ambíguos ou malformados.",
+            )
+            return {"ok": False, "blocked": True,
+                    "error": "Argumentos de ferramenta ambíguos ou malformados."}
         tool_name = arguments.get("tool")
         target = arguments.get("target", "")
         if tool_name not in TOOL_SPECS:
@@ -193,8 +235,28 @@ class AgentRuntime:
         self.plan_steps = 0
         required_tool = self._explicit_tool_constraint(user_input)
         explicit_target = self._explicit_in_scope_target(user_input)
+        inherited_constraint = False
+        if (required_tool is None and explicit_target is None
+                and self._is_confirmation(user_input)
+                and self._last_operator_tool is not None):
+            required_tool = self._last_operator_tool
+            explicit_target = self._last_operator_target
+            inherited_constraint = True
+            self.audit.record(
+                "operator_constraint_inherited",
+                required_tool=required_tool,
+                explicit_target=explicit_target,
+                reason="operator_confirmation_of_previous_request",
+            )
+        elif required_tool is not None or explicit_target is not None:
+            self._last_operator_tool = required_tool
+            self._last_operator_target = explicit_target
+        else:
+            self._last_operator_tool = None
+            self._last_operator_target = None
         self.audit.record("user_request", content=user_input,
-                          required_tool=required_tool, explicit_target=explicit_target)
+                          required_tool=required_tool, explicit_target=explicit_target,
+                          inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
         definitions = ollama_tool_definitions()
         required_tool_call_processed = False
@@ -262,6 +324,24 @@ class AgentRuntime:
                         proposed_arguments = {}
                 if not isinstance(proposed_arguments, dict):
                     proposed_arguments = {}
+                normalized_arguments = self._normalize_tool_arguments(proposed_arguments)
+                if normalized_arguments is None:
+                    reason = "Chamada rejeitada: argumentos aninhados ambíguos ou malformados."
+                    self.audit.record(
+                        "tool_call_rejected",
+                        reason="malformed_or_ambiguous_tool_arguments",
+                        tool_call_index=index,
+                        arguments=proposed_arguments,
+                    )
+                    self.audit.record("assistant_response", content=reason,
+                                      status="malformed_tool_arguments")
+                    self.messages.append({"role": "assistant", "content": reason})
+                    return reason
+                proposed_arguments = normalized_arguments
+                call = {
+                    **call,
+                    "function": {**function, "arguments": proposed_arguments},
+                }
                 # A escolha explícita do operador é a fonte autoritativa para o
                 # campo "tool". Se o modelo chamou a função registrada, mas omitiu
                 # esse campo, complete-o apenas com a ferramenta exigida pelo operador.
