@@ -6,7 +6,7 @@ import re
 from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
 from llm.ollama_client import OllamaClient, OllamaError
-from security.policy import authorize_operation
+from security.policy import authorize_operation, target_is_allowed
 from tools.executor import ToolExecutor
 from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
 
@@ -68,6 +68,20 @@ class AgentRuntime:
         )
         match = pattern.search(user_input)
         return match.group(1).lower() if match else None
+
+    def _explicit_in_scope_target(self, user_input: str) -> str | None:
+        """Recupera um único IPv4 escrito pelo operador e já pertencente ao escopo."""
+        candidates = list(dict.fromkeys(re.findall(
+            r"(?<![\\w.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\w.])", user_input
+        )))
+        allowed = []
+        for candidate in candidates:
+            try:
+                if target_is_allowed(candidate, self.configuration.allowed_targets):
+                    allowed.append(candidate)
+            except ValueError:
+                continue
+        return allowed[0] if len(allowed) == 1 else None
 
     def _execute_tool_call(self, call: dict) -> dict:
         """Valida, autoriza e executa uma ferramenta registrada."""
@@ -177,8 +191,9 @@ class AgentRuntime:
         self._trim_history()
         self.plan_steps = 0
         required_tool = self._explicit_tool_constraint(user_input)
+        explicit_target = self._explicit_in_scope_target(user_input)
         self.audit.record("user_request", content=user_input,
-                          required_tool=required_tool)
+                          required_tool=required_tool, explicit_target=explicit_target)
         self.messages.append({"role": "user", "content": user_input})
         definitions = ollama_tool_definitions()
         required_tool_call_processed = False
@@ -267,6 +282,26 @@ class AgentRuntime:
                         "operator_tool_constraint_applied",
                         required_tool=required_tool,
                         reason="model_omitted_tool_argument",
+                    )
+                if (
+                    index == 0
+                    and required_tool is not None
+                    and function.get("name") == "run_security_tool"
+                    and not proposed_arguments.get("target")
+                    and explicit_target is not None
+                ):
+                    proposed_arguments = {**proposed_arguments, "target": explicit_target}
+                    call = {
+                        **call,
+                        "function": {
+                            **function,
+                            "arguments": proposed_arguments,
+                        },
+                    }
+                    self.audit.record(
+                        "operator_target_constraint_applied",
+                        target=explicit_target,
+                        reason="model_omitted_target_argument",
                     )
                 proposed_tool = proposed_arguments.get("tool")
                 accepted_for_execution = (
