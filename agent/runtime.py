@@ -74,14 +74,15 @@ class AgentRuntime:
         candidates = list(dict.fromkeys(re.findall(
             r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])", user_input
         )))
-        allowed = []
-        for candidate in candidates:
-            try:
-                if target_is_allowed(candidate, self.configuration.allowed_targets):
-                    allowed.append(candidate)
-            except ValueError:
-                continue
-        return allowed[0] if len(allowed) == 1 else None
+        if len(candidates) != 1:
+            return None
+        candidate = candidates[0]
+        try:
+            return candidate if target_is_allowed(
+                candidate, self.configuration.allowed_targets
+            ) else None
+        except ValueError:
+            return None
 
     def _execute_tool_call(self, call: dict) -> dict:
         """Valida, autoriza e executa uma ferramenta registrada."""
