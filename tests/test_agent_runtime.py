@@ -194,7 +194,7 @@ class TestAgentRuntime(unittest.TestCase):
             mode="manual",
             risk="medium",
             allowed=False,
-            reason="Operação não aprovada pelo operador.",
+            reason="Operação recusada pelo usuário.",
         )
 
     def test_nested_target_arguments_are_normalized_before_authorization(self):
