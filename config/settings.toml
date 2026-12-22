@@ -4,26 +4,30 @@
 [ollama]
 # Endereço do servidor Ollama no Ubuntu Host.
 base_url = "http://192.168.56.1:11435"
-
 # Modelo local utilizado pelo agente.
-# Pode ser alterado sem modificar o código Python.
 model = "qwen2.5:3b"
-
-# Tempo máximo de espera por resposta do modelo, em segundos.
+# Tempo máximo de espera por resposta, em segundos.
 timeout_seconds = 120
 
 [agent]
-# Modo operacional padrão.
-# Valores: manual, auto_safe, auto, max_autonomy.
+# manual, auto_safe, auto ou max_autonomy.
 default_mode = "manual"
+# Máximo de ciclos do modelo por solicitação.
+max_turns = 8
 
 [execution]
-# Tempo máximo de execução de uma operação individual, em segundos.
+# Tempo máximo de execução de uma operação, em segundos.
 max_command_timeout_seconds = 300
-
-# Quantidade máxima de etapas permitidas em um plano.
+# Máximo de etapas por solicitação.
 max_plan_steps = 20
+# Máximo de caracteres de saída por execução.
+max_output_chars = 20000
 
 [audit]
-# Diretório onde serão armazenados os registros de auditoria.
+# Diretório dos registros JSONL.
 directory = "audit/logs"
+
+[scope]
+# Host de laboratório inicial para OWASP BWA e Mutillidae II.
+# Inclua somente ativos controlados ou explicitamente autorizados.
+allowed_targets = ["192.168.56.102"]
