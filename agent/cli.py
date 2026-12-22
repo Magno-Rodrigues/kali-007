@@ -46,9 +46,9 @@ def _paint(enabled: bool, color: str, value: str) -> str:
 def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> None:
     """Desenha o mascote e os metadados em três linhas compactas."""
     print()
-    mascot_top = "\\__( o)>"
-    mascot_middle = " (___)"
-    mascot_bottom = "  / \\\\"
+    mascot_top = r" /\_/\ "
+    mascot_middle = r"( o.o )"
+    mascot_bottom = r" > ^ < "
     print(
         f"  {_paint(color, BRIGHT_RED, mascot_top)}  "
         f"{_paint(color, GREEN, '●')} {_paint(color, WHITE, 'new session')} "
@@ -63,7 +63,7 @@ def _show_session(mode: OperationMode, model: str, target: str, color: bool) -> 
     )
     print(
         f"  {_paint(color, BRIGHT_RED, mascot_bottom)}   "
-        f"{_paint(color, GREEN, '●')} {_paint(color, MUTED, 'kali-007 is ready')}"
+        f"{_paint(color, GREEN, '✓')} {_paint(color, MUTED, 'kali-007 is ready')}"
     )
     print()
 
