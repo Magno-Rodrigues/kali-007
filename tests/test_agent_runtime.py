@@ -652,7 +652,7 @@ class TestAgentRuntime(unittest.TestCase):
         )
 
     @patch("agent.runtime.build_command")
-    def test_explicit_tool_constraint_fills_missing_tool_and_target_from_request(self, build):
+    def test_explicit_tool_and_target_constraints_execute_without_model_call(self, build):
         from security.policy import RiskLevel
         build.return_value = (
             ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
@@ -677,10 +677,14 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor.execute.assert_called_once_with(
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
         )
+        self.runtime.client.chat.assert_not_called()
         self.runtime.audit.record.assert_any_call(
-            "operator_target_constraint_applied",
-            target="192.168.56.102",
-            reason="model_omitted_target_argument",
+            "tool_call_received",
+            tool_call_index=0,
+            function="run_security_tool",
+            arguments={"tool": "http_head", "target": "192.168.56.102"},
+            accepted_for_execution=True,
+            source="explicit_operator_constraints",
         )
 
     def test_explicit_target_is_extracted_even_when_out_of_scope(self):
