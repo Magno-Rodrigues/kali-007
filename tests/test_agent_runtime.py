@@ -609,7 +609,7 @@ class TestAgentRuntime(unittest.TestCase):
             "role": "assistant", "content": "Não consegui chamar a ferramenta."
         }
         answer = self.runtime.handle_message(
-            "Verifique HTTP em 192.168.56.102. Use apenas http_head."
+            "Verifique HTTP. Use apenas http_head."
         )
         self.assertIn("não produziu uma chamada estruturada", answer)
         self.assertIn("Nenhuma ferramenta foi executada", answer)
