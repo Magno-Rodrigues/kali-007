@@ -1,8 +1,8 @@
 """Cliente HTTP mínimo para a API nativa do Ollama.
 
 O cliente transporta mensagens e consulta metadados de modelos. Não decide
-se uma operação é autorizada; essa responsabilidade pertence ao runtime e
-à política local.
+se uma operação é autorizada; essa responsabilidade pertence ao runtime
+e à política local.
 """
 
 import json
@@ -17,11 +17,13 @@ class OllamaError(RuntimeError):
 class OllamaClient:
     """Envia histórico ao endpoint /api/chat e consulta /api/tags."""
 
-    def __init__(self, base_url: str, model: str, timeout_seconds: int):
+    def __init__(self, base_url: str, model: str, timeout_seconds: int,
+                 think: bool = False):
         self.base_url = base_url.rstrip("/")
         self.endpoint = f"{self.base_url}/api/chat"
         self.model = model
         self.timeout_seconds = timeout_seconds
+        self.think = think
 
     def list_models(self) -> list[str]:
         """Retorna os nomes dos modelos instalados informados pelo Ollama."""
@@ -52,7 +54,13 @@ class OllamaClient:
         A validação de chamadas estruturadas e a autorização acontecem fora
         deste cliente, antes de qualquer execução de ferramenta.
         """
-        payload = {"model": self.model, "messages": messages, "tools": tools, "stream": False}
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "tools": tools,
+            "think": self.think,
+            "stream": False,
+        }
         request = Request(
             self.endpoint,
             data=json.dumps(payload).encode("utf-8"),
