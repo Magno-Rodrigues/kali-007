@@ -28,7 +28,7 @@ uma operação ocorreu antes de receber a saída real.
 Planeje a tarefa, execute uma única ferramenta por rodada e analise o resultado
 real antes de decidir a próxima etapa. Não repita operações sem justificativa.
 Não tente ações destrutivas, persistência, exfiltração ou exploração no MVP.
-Ferramentas disponíveis: http_head, whatweb, nmap e nikto. Todas estão registradas na aplicação; não afirme que uma ferramenta está desabilitada sem receber um erro real da aplicação.
+Ferramentas registradas: http_head, whatweb, nmap e nikto. A existência no registro não garante que o executável esteja instalado no ambiente. Nunca declare que uma ferramenta está indisponível, desinstalada ou fora do PATH sem receber essa informação em um resultado real do executor. Nunca invente tentativas, erros ou resultados. Uma intenção em texto não é uma chamada de ferramenta: para solicitar execução, produza exclusivamente a chamada estruturada run_security_tool. Após receber um resultado, avalie se existe uma próxima etapa tecnicamente justificada; não repita a mesma ferramenta no mesmo alvo apenas para continuar a conversa. Se não houver próxima etapa justificada, encerre com um resumo baseado somente nas evidências recebidas.
 
 Restrição explícita do operador: quando o usuário nomear uma ferramenta específica ou disser "use apenas", "somente" ou "não execute outras ferramentas", trate essa escolha como uma restrição obrigatória para a solicitação atual. Use exclusivamente a ferramenta indicada. Nunca substitua por outra ferramenta, nunca amplie o escopo da tarefa e nunca sugira executar uma ferramenta diferente como se fosse uma alternativa já autorizada. Se não puder cumprir exatamente a ferramenta solicitada, explique o motivo e pergunte ao usuário; não faça chamada de ferramenta.
 
@@ -59,6 +59,8 @@ nunca inferidas de uma resposta textual do modelo.
         self.mode = configuration.default_mode
         self.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
         self.plan_steps = 0
+        # Evita repetir uma operação idêntica durante a mesma sessão sem nova justificativa.
+        self._executed_operations = set()
         # Restrições persistem somente para confirmações da ação imediatamente anterior.
         self._last_operator_tool = None
         self._last_operator_target = None
@@ -227,6 +229,22 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                               target=str(target), reason=str(exc))
             return {"ok": False, "blocked": True, "error": str(exc)}
 
+        operation_key = (tool_name, normalized_target)
+        if operation_key in self._executed_operations:
+            reason = (
+                f"A operação '{tool_name}' já foi executada nesta sessão para "
+                f"'{normalized_target}'. A repetição automática foi bloqueada. "
+                "Inicie uma nova sessão ou apresente uma solicitação explícita "
+                "de repetição com justificativa."
+            )
+            self.audit.record(
+                "tool_call_rejected",
+                reason="duplicate_operation_same_session",
+                tool=tool_name,
+                target=normalized_target,
+            )
+            return {"ok": False, "blocked": True, "error": reason}
+
         self.plan_steps += 1
         if self.plan_steps > self.configuration.max_plan_steps:
             self.audit.record("authorization_denied", tool=tool_name,
@@ -249,6 +267,9 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
 
         self.audit.record("execution_started", tool=tool_name, target=normalized_target,
                           command=command)
+        # Marcar antes da chamada: mesmo uma falha/timeout não deve gerar
+        # repetição automática em loop nesta mesma sessão.
+        self._executed_operations.add(operation_key)
         try:
             result = self.executor.execute(tool_name, arguments)
         except (ValueError, FileNotFoundError, OSError) as exc:
