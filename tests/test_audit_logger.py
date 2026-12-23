@@ -15,7 +15,7 @@ class TestAuditLogger(unittest.TestCase):
 
     def test_creates_session_file_and_records_session_started(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            directory = Path(temporary_directory)
+            directory = Path(temporary_directory) / "logs"
             logger = AuditLogger(directory)
 
             self.assertTrue(logger.path.is_file())
@@ -30,7 +30,7 @@ class TestAuditLogger(unittest.TestCase):
 
     def test_record_appends_independent_json_lines(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            logger = AuditLogger(Path(temporary_directory))
+            logger = AuditLogger(Path(temporary_directory) / "logs")
             logger.record("authorization_decision", allowed=False, reason="Recusada")
             logger.record("execution_completed", return_code=0, stdout="resultado")
 
