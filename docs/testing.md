@@ -22,6 +22,19 @@ python3 -m unittest discover -s tests -v
 | Runtime | Chamadas estruturadas, restrições, bloqueios, limites e replanejamento |
 | Auditoria | Arquivo JSONL, envelope, serialização e persistência |
 
+## Apresentação dos resultados das ferramentas
+
+Os resultados executados devem ser apresentados pela aplicação em blocos estruturados, sem depender da capacidade de formatação do modelo:
+
+- Cabeçalho comum com ferramenta, alvo, risco, status e duração real do processo.
+- Nmap: resumo do host, contagem de portas e tabela de portas, serviços e produtos/versões.
+- HTTP HEAD: status HTTP e tabela de cabeçalhos e valores.
+- WhatWeb: status HTTP e tabela de tecnologias e detalhes reportados.
+- Nikto: tabela das linhas reportadas pela ferramenta, sem reinterpretar ou elevar automaticamente uma observação a vulnerabilidade confirmada.
+- Saídas não reconhecidas devem ser preservadas como texto original; erros e timeouts devem permanecer distintos de uma execução bem-sucedida.
+
+Em solicitações genéricas, o resultado estruturado deve continuar visível mesmo quando a análise posterior do modelo falhar. A interpretação do agente deve aparecer separada dos dados observados.
+
 ## Validação operacional no modo manual
 
 1. Operação de baixo risco aprovada.
