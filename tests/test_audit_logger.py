@@ -48,7 +48,7 @@ class TestAuditLogger(unittest.TestCase):
 
     def test_record_serializes_non_json_values_as_text(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            logger = AuditLogger(Path(temporary_directory))
+            logger = AuditLogger(Path(temporary_directory) / "logs")
             logger.record("diagnostic", path=Path("/tmp/example"))
 
             events = [json.loads(line) for line in logger.path.read_text(encoding="utf-8").splitlines()]
