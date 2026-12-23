@@ -426,7 +426,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             return "Saída original:\n" + raw_output.strip()
         table = AgentRuntime._render_table(("TIPO", "ACHADO REPORTADO"), findings)
         return "\n".join([
-            f"Itens reportados pelo Nikto: {len(findings)}",
+            f"Linhas reportadas pelo Nikto: {len(findings)}",
             "", table,
         ])
 
@@ -647,12 +647,23 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         definitions = ollama_tool_definitions()
         required_tool_call_processed = False
         formatted_tool_results = []
+
+        def include_tool_results(message: str) -> str:
+            """Preserva resultados reais mesmo se a análise posterior do modelo falhar."""
+            if not formatted_tool_results:
+                return message
+            return "\n\n".join(
+                formatted_tool_results + [f"Análise do agente:\n{message}"]
+            )
+
         for turn in range(self.configuration.max_turns):
             try:
                 response = self.client.chat(self.messages, definitions)
             except OllamaError as exc:
                 self.audit.record("model_request_failed", turn=turn + 1, error=str(exc))
-                message = "Não foi possível obter uma resposta do Ollama. Verifique a conexão e tente novamente."
+                message = include_tool_results(
+                    "Não foi possível obter uma resposta do Ollama. Verifique a conexão e tente novamente."
+                )
                 self.messages.append({"role": "assistant", "content": message})
                 self.audit.record("assistant_response", content=message, status="model_error")
                 return message
@@ -660,7 +671,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             if not isinstance(response, dict) or response.get("role", "assistant") != "assistant":
                 self.audit.record("model_response_invalid", turn=turn + 1,
                                   reason="A resposta não é uma mensagem assistant válida.")
-                message = "O Ollama retornou uma mensagem em formato inválido."
+                message = include_tool_results("O Ollama retornou uma mensagem em formato inválido.")
                 self.messages.append({"role": "assistant", "content": message})
                 self.audit.record("assistant_response", content=message, status="invalid_model_response")
                 return message
@@ -670,7 +681,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             if not isinstance(calls, list):
                 self.audit.record("model_response_invalid", turn=turn + 1,
                                   reason="tool_calls não é uma lista.")
-                message = "O Ollama retornou chamadas de ferramenta em formato inválido."
+                message = include_tool_results("O Ollama retornou chamadas de ferramenta em formato inválido.")
                 self.messages.append({"role": "assistant", "content": message})
                 self.audit.record("assistant_response", content=message, status="invalid_tool_calls")
                 return message
@@ -687,7 +698,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                                       model_content, re.IGNORECASE)
                     )
                 ):
-                    answer = (
+                    answer = include_tool_results(
                         "O modelo descreveu uma possível operação ou afirmou uma "
                         "indisponibilidade, mas não apresentou evidência válida do "
                         "executor nem uma chamada estruturada correspondente. "
@@ -927,4 +938,6 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                                       status="operator_tool_constraint_completed")
                     return answer
         self.audit.record("agent_limit_reached", limit=self.configuration.max_turns)
-        return "Limite de ciclos do agente atingido. Revise os resultados e envie outra solicitação."
+        return include_tool_results(
+            "Limite de ciclos do agente atingido. Revise os resultados e envie outra solicitação."
+        )
