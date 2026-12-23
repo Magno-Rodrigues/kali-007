@@ -103,14 +103,14 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
     def _is_generic_security_analysis(user_input: str) -> bool:
         """Identifica pedidos iniciais genéricos de análise sem impor escolha de ferramenta."""
         starts_as_request = re.search(
-            r"^\\s*(?:comece|inicie|fa[cç]a|realize|execute|iniciar|começar|"
-            r"vamos\\s+começar|quero|preciso)\\b",
+            r"^\s*(?:comece|inicie|fa[cç]a|realize|execute|iniciar|começar|"
+            r"vamos\s+começar|quero|preciso)\b",
             user_input,
             re.IGNORECASE,
         )
         describes_security_analysis = re.search(
-            r"\\b(?:an[aá]lise|avalia[cç][aã]o|reconhecimento|varredura|scan)"
-            r"(?:\\s+inicial)?\\s+(?:de\\s+)?seguran[cç]a\\b",
+            r"\b(?:an[aá]lise|avalia[cç][aã]o|reconhecimento|varredura|scan)"
+            r"(?:\s+inicial)?\s+(?:de\s+)?seguran[cç]a\b",
             user_input,
             re.IGNORECASE,
         )
@@ -122,9 +122,9 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
         if AgentRuntime._explicit_ipv4_target(user_input) is not None:
             return True
         return bool(re.search(
-            r"(?:https?://|\\bwww\\.)[^\\s]+|"
-            r"(?<![@\\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+"
-            r"[a-z]{2,}(?::\\d{1,5})?(?:/[^\\s]*)?",
+            r"(?:https?://|\bwww\.)[^\s]+|"
+            r"(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+            r"[a-z]{2,}(?::\d{1,5})?(?:/[^\s]*)?",
             user_input,
             re.IGNORECASE,
         ))
