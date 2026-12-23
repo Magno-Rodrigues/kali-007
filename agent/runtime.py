@@ -602,16 +602,12 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             )
             return answer
 
-        # Quando o operador define explicitamente ferramenta e alvo em uma
-        # solicitação executável, a aplicação já possui os dados necessários.
-        # Não dependa do modelo para reconstruir essa chamada estruturada.
-        # _execute_tool_call continua responsável por escopo, risco, aprovação
-        # manual, autorização, execução e auditoria.
-        if (
-            required_tool == "nmap"
-            and explicit_target is not None
-            and re.search(r"\buse\s+apenas\s+nmap\b", user_input, re.IGNORECASE)
-        ):
+        # Quando o operador define explicitamente uma ferramenta registrada
+        # e um alvo na mesma solicitação, a aplicação já possui os dados
+        # necessários. Não dependa do modelo para reconstruir a chamada
+        # estruturada. A execução continua passando por _execute_tool_call,
+        # que valida escopo, risco, aprovação manual, autorização e auditoria.
+        if required_tool is not None and explicit_target is not None:
             call = {
                 "function": {
                     "name": "run_security_tool",
