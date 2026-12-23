@@ -46,3 +46,7 @@ A URL do Ollama deve usar HTTP ou HTTPS e conter host válido; o modelo deve ser
 ## Segurança
 
 Mantenha a allowlist restrita a ativos controlados ou explicitamente autorizados. Não armazene segredos em arquivos versionados. Proteja os logs, que podem conter informações técnicas sobre os alvos. Consulte security-policy.md.
+
+## Serviço Ollama no Ubuntu Host
+
+O agente consome o Ollama hospedado no Ubuntu Host pela rede host-only. Consulte [Ollama no Ubuntu Host](ollama-host.md) para publicação restrita da porta, persistência do volume, reinicialização automática e recuperação operacional. A decisão arquitetural está registrada na [ADR 0003](adr/0003-ollama-no-ubuntu-host.md).
