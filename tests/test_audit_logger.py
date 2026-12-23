@@ -55,10 +55,27 @@ class TestAuditLogger(unittest.TestCase):
             self.assertEqual(events[-1]["path"], "/tmp/example")
 
     @unittest.skipUnless(os.name == "posix", "Permissões POSIX não se aplicam neste sistema.")
-    def test_session_file_is_created_with_restricted_permissions(self):
+    def test_session_directory_and_file_have_restricted_permissions(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            logger = AuditLogger(Path(temporary_directory))
+            directory = Path(temporary_directory) / "logs"
+            directory.mkdir(mode=0o775)
+            os.chmod(directory, 0o775)
+            logger = AuditLogger(directory)
+            self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
             self.assertEqual(logger.path.stat().st_mode & 0o777, 0o600)
+
+    @unittest.skipUnless(os.name == "posix", "Permissões POSIX não se aplicam neste sistema.")
+    def test_rejects_parent_directory_writable_by_group_or_others(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            parent = Path(temporary_directory) / "audit"
+            parent.mkdir()
+            os.chmod(parent, 0o775)
+            directory = parent / "logs"
+            try:
+                with self.assertRaisesRegex(PermissionError, "diretório pai da auditoria"):
+                    AuditLogger(directory)
+            finally:
+                os.chmod(parent, 0o700)
 
 
 if __name__ == "__main__":
