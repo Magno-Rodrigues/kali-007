@@ -5,6 +5,7 @@ construção de argv permanece centralizada no registro de ferramentas.
 """
 
 import subprocess
+import time
 from dataclasses import dataclass
 
 from config.settings import Settings
@@ -19,6 +20,7 @@ class ExecutionResult:
     stdout: str
     stderr: str
     timed_out: bool
+    duration_seconds: float
 
 
 class ToolExecutor:
@@ -34,6 +36,7 @@ timeout retorna timed_out=True e return_code=None; isso não equivale a
 uma conclusão normal do processo.
 """
         command, _, _ = build_command(tool_name, arguments, self.configuration.allowed_targets)
+        started = time.perf_counter()
         try:
             result = subprocess.run(
                 command, shell=False, capture_output=True, text=True, errors="replace",
@@ -43,6 +46,7 @@ uma conclusão normal do processo.
                 tuple(command), result.returncode,
                 result.stdout[-self.configuration.max_output_chars:],
                 result.stderr[-self.configuration.max_output_chars:], False,
+                time.perf_counter() - started,
             )
         except subprocess.TimeoutExpired as exc:
             stdout = exc.stdout or ""
@@ -55,4 +59,5 @@ uma conclusão normal do processo.
                 tuple(command), None,
                 stdout[-self.configuration.max_output_chars:],
                 stderr[-self.configuration.max_output_chars:], True,
+                time.perf_counter() - started,
             )
