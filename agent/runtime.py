@@ -116,10 +116,9 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
         )
         return bool(starts_as_request and describes_security_analysis)
 
-    @staticmethod
-    def _contains_explicit_target(user_input: str) -> bool:
+    def _contains_explicit_target(self, user_input: str) -> bool:
         """Reconhece IP, URL ou hostname explícito para não solicitar alvo já informado."""
-        if AgentRuntime._explicit_ipv4_target(user_input) is not None:
+        if self._explicit_ipv4_target(user_input) is not None:
             return True
         return bool(re.search(
             r"(?:https?://|\bwww\.)[^\s]+|"
