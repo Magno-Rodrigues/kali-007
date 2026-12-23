@@ -131,6 +131,45 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
         ))
 
     @staticmethod
+    def _is_unstructured_tool_claim(content: str) -> bool:
+        """Detecta anúncio de operação ou indisponibilidade sem evidência do executor."""
+        if not isinstance(content, str):
+            return False
+        announces_action = re.search(
+            r"\\b(?:vou|vamos|usarei|utilizarei|tentarei|iremos)\\s+"
+            r"(?:agora\\s+)?(?:usar|executar|rodar|chamar)\\b.{0,80}"
+            r"\\b(?:http_head|whatweb|nmap|nikto)\\b",
+            content,
+            re.IGNORECASE,
+        )
+        claims_unavailable = re.search(
+            r"\\b(?:http_head|whatweb|nmap|nikto)\\b.{0,100}"
+            r"\\b(?:indispon[ií]vel|não\\s+está\\s+disponível|"
+            r"não\\s+está\\s+instalad[ao]|fora\\s+do\\s+path)\\b|"
+            r"\\bferramenta\\s+['\"]?(?:http_head|whatweb|nmap|nikto)['\"]?"
+            r".{0,80}\\b(?:indispon[ií]vel|não\\s+está\\s+disponível|"
+            r"não\\s+está\\s+instalad[ao]|fora\\s+do\\s+path)\\b",
+            content,
+            re.IGNORECASE,
+        )
+        return bool(announces_action or claims_unavailable)
+
+    def _has_executor_availability_error(self) -> bool:
+        """Confirma indisponibilidade somente quando o executor a reportou."""
+        for message in reversed(self.messages):
+            if message.get("role") != "tool":
+                continue
+            try:
+                result = json.loads(message.get("content", ""))
+            except (TypeError, json.JSONDecodeError):
+                return False
+            error = result.get("error", "") if isinstance(result, dict) else ""
+            return isinstance(error, str) and (
+                "não está instalada ou fora do PATH" in error
+            )
+        return False
+
+    @staticmethod
     def _is_confirmation(user_input: str) -> bool:
         """Reconhece confirmações curtas sem inferir novas instruções operacionais."""
         normalized = re.sub(r"[.!?]+$", "", user_input.strip().lower())
@@ -529,6 +568,34 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             self.audit.record("model_response", turn=turn + 1,
                               content=response.get("content", ""), tool_call_count=len(calls))
             if not calls:
+                model_content = response.get("content", "").strip()
+                if (
+                    self._is_unstructured_tool_claim(model_content)
+                    and not (
+                        self._has_executor_availability_error()
+                        and re.search(r"indispon[ií]vel|não\\s+está\\s+disponível|"
+                                      r"não\\s+está\\s+instalad[ao]|fora\\s+do\\s+path",
+                                      model_content, re.IGNORECASE)
+                    )
+                ):
+                    answer = (
+                        "O modelo descreveu uma possível operação ou afirmou uma "
+                        "indisponibilidade, mas não apresentou evidência válida do "
+                        "executor nem uma chamada estruturada correspondente. "
+                        "Nenhuma nova ferramenta foi executada."
+                    )
+                    self.audit.record(
+                        "tool_call_rejected",
+                        reason="unstructured_tool_claim",
+                        model_content=model_content,
+                    )
+                    self.messages.append({"role": "assistant", "content": answer})
+                    self.audit.record(
+                        "assistant_response",
+                        content=answer,
+                        status="unstructured_tool_claim",
+                    )
+                    return answer
                 if required_tool is not None and not required_tool_call_processed:
                     answer = (
                         f"Não foi possível executar a solicitação: o modelo não produziu "
