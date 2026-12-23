@@ -142,7 +142,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.audit.record.assert_any_call(
             "assistant_response",
             content=answer,
-            status="explicit_operator_tool_execution",
+            status="explicit_operator_tool_blocked",
         )
 
     def test_explicit_tool_constraint_accepts_matching_tool(self):
@@ -542,7 +542,7 @@ class TestAgentRuntime(unittest.TestCase):
             return_code=0,
             timed_out=False,
             partial=True,
-            duration_seconds=None,
+            duration_seconds=123.38,
             stdout=(
                 "+ Server: Apache/2.2.14\n"
                 "+ Scan terminated: 1 error and 39 items reported on the remote host\n"
