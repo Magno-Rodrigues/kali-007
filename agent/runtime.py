@@ -48,8 +48,12 @@ nunca inferidas de uma resposta textual do modelo.
 
     def __init__(self, configuration: Settings):
         self.configuration = configuration
-        self.client = OllamaClient(configuration.ollama_base_url, configuration.ollama_model,
-                                   configuration.ollama_timeout_seconds)
+        self.client = OllamaClient(
+            configuration.ollama_base_url,
+            configuration.ollama_model,
+            configuration.ollama_timeout_seconds,
+            think=configuration.ollama_think,
+        )
         self.executor = ToolExecutor(configuration)
         self.audit = AuditLogger(configuration.audit_directory)
         self.mode = configuration.default_mode
