@@ -476,6 +476,56 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("| TIPO", result)
         self.assertIn("X-Frame-Options header is not present", result)
 
+    def test_execute_tool_call_marks_nikto_as_partial_on_tool_reported_limit(self):
+        from tools.executor import ExecutionResult
+        self.runtime.executor.execute.return_value = ExecutionResult(
+            command=("/usr/bin/nikto", "-host", "http://192.168.56.102"),
+            return_code=0,
+            stdout=(
+                "+ Server: Apache/2.2.14\\n"
+                "+ Scan terminated: 1 error and 39 items reported on the remote host\\n"
+                "+ ERROR: Host maximum execution time of 120 seconds reached"
+            ),
+            stderr="",
+            timed_out=False,
+            duration_seconds=123.38,
+        )
+        with patch("agent.runtime.build_command") as build:
+            from security.policy import RiskLevel
+            build.return_value = (
+                ["/usr/bin/nikto", "-host", "http://192.168.56.102"],
+                "192.168.56.102",
+                RiskLevel.MEDIUM,
+            )
+            result = self.runtime._execute_tool_call({
+                "function": {
+                    "name": "run_security_tool",
+                    "arguments": {
+                        "tool": "nikto",
+                        "target": "192.168.56.102",
+                    },
+                },
+            })
+
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["partial"])
+        self.assertEqual(result["return_code"], 0)
+        self.runtime.audit.record.assert_any_call(
+            "execution_completed",
+            tool="nikto",
+            target="192.168.56.102",
+            command=["/usr/bin/nikto", "-host", "http://192.168.56.102"],
+            return_code=0,
+            timed_out=False,
+            partial=True,
+            stdout=(
+                "+ Server: Apache/2.2.14\\n"
+                "+ Scan terminated: 1 error and 39 items reported on the remote host\\n"
+                "+ ERROR: Host maximum execution time of 120 seconds reached"
+            ),
+            stderr="",
+        )
+
     def test_nikto_timeout_marker_is_reported_as_partial_even_with_zero_exit_code(self):
         raw = (
             "+ Server: Apache/2.2.14\n"
