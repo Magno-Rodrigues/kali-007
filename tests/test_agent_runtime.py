@@ -482,8 +482,8 @@ class TestAgentRuntime(unittest.TestCase):
             command=("/usr/bin/nikto", "-host", "http://192.168.56.102"),
             return_code=0,
             stdout=(
-                "+ Server: Apache/2.2.14\\n"
-                "+ Scan terminated: 1 error and 39 items reported on the remote host\\n"
+                "+ Server: Apache/2.2.14\n"
+                "+ Scan terminated: 1 error and 39 items reported on the remote host\n"
                 "+ ERROR: Host maximum execution time of 120 seconds reached"
             ),
             stderr="",
@@ -519,8 +519,8 @@ class TestAgentRuntime(unittest.TestCase):
             timed_out=False,
             partial=True,
             stdout=(
-                "+ Server: Apache/2.2.14\\n"
-                "+ Scan terminated: 1 error and 39 items reported on the remote host\\n"
+                "+ Server: Apache/2.2.14\n"
+                "+ Scan terminated: 1 error and 39 items reported on the remote host\n"
                 "+ ERROR: Host maximum execution time of 120 seconds reached"
             ),
             stderr="",
