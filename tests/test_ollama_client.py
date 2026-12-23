@@ -42,8 +42,26 @@ class TestOllamaClient(unittest.TestCase):
         self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
         self.assertEqual(payload["messages"], messages)
         self.assertEqual(payload["tools"], tools)
+        self.assertFalse(payload["think"])
         self.assertFalse(payload["stream"])
         self.assertEqual(result["content"], "Host respondeu.")
+
+    @patch("llm.ollama_client.urlopen")
+    def test_chat_can_enable_thinking_explicitly(self, urlopen):
+        client = OllamaClient("http://127.0.0.1:11434", "qwen3:8b", 30, think=True)
+        response = Mock()
+        response.read.return_value = json.dumps({
+            "message": {"role": "assistant", "content": "Resposta."}
+        }).encode("utf-8")
+        context = Mock()
+        context.__enter__ = Mock(return_value=response)
+        context.__exit__ = Mock(return_value=False)
+        urlopen.return_value = context
+
+        client.chat([], [])
+
+        payload = json.loads(urlopen.call_args.args[0].data.decode("utf-8"))
+        self.assertTrue(payload["think"])
 
     @patch("llm.ollama_client.urlopen")
     def test_chat_rejects_response_without_message_object(self, urlopen):
@@ -68,7 +86,6 @@ class TestOllamaClient(unittest.TestCase):
 
         with self.assertRaises(OllamaError):
             self.client.chat([], [])
-
 
     @patch("llm.ollama_client.urlopen")
     def test_list_models_returns_sorted_unique_names(self, urlopen):
