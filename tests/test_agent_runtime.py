@@ -497,6 +497,45 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.runtime.executor.execute.assert_not_called()
 
+    def test_generic_security_analysis_without_target_requests_only_target(self):
+        answer = self.runtime.handle_message("Comece uma análise de segurança.")
+
+        self.assertIn("informe o endereço IP, hostname ou URL", answer)
+        self.assertIn("nenhuma ferramenta", answer.lower())
+        self.assertEqual(self.runtime.client.chat.call_count, 0)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="target_required",
+        )
+
+    def test_generic_security_analysis_with_explicit_ip_reaches_model_for_tool_selection(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [self._call(tool="nmap")],
+        }
+
+        self.runtime.handle_message(
+            "Comece uma análise de segurança em 192.168.56.102."
+        )
+
+        self.runtime.client.chat.assert_called_once()
+        self.runtime.executor.execute.assert_not_called()
+
+    def test_generic_security_analysis_with_url_does_not_request_target(self):
+        self.assertTrue(
+            AgentRuntime._contains_explicit_target(
+                "Analise https://example.com"
+            )
+        )
+        self.assertFalse(
+            AgentRuntime._contains_explicit_target(
+                "Comece uma análise de segurança."
+            )
+        )
+
     def test_missing_target_tool_call_stops_agent_loop_and_requests_target(self):
         self.runtime.client.chat.return_value = {
             "role": "assistant",
