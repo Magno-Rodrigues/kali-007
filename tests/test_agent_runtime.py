@@ -341,14 +341,15 @@ class TestAgentRuntime(unittest.TestCase):
         )
 
     def test_confirmation_inherits_last_explicit_tool_and_target(self):
+        from security.policy import RiskLevel
         self.runtime.set_mode(OperationMode.MANUAL)
-        self.runtime.executor.execute.return_value = SimpleNamespace(
-            command=("/usr/bin/nmap", "-sT", "-sV"), return_code=0,
-            timed_out=False,
-            stdout="<nmaprun><host><status state='up'/></host></nmaprun>",
-            stderr=""
-        )
-        with patch("builtins.input", return_value="n") as prompt:
+        with patch("agent.runtime.build_command") as build, \
+             patch("builtins.input", return_value="n") as prompt:
+            build.return_value = (
+                ["/usr/bin/nmap", "-sT", "-sV"],
+                "192.168.56.102",
+                RiskLevel.MEDIUM,
+            )
             first = self.runtime.handle_message(
                 "Descubra as portas de 192.168.56.102 usando o Nmap"
             )
