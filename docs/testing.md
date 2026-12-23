@@ -45,7 +45,7 @@ Em solicitações genéricas, o resultado estruturado deve continuar visível me
 6. Argumentos inválidos ou ambíguos rejeitados sem execução.
 7. Chamadas múltiplas na mesma rodada tratadas conforme o limite de uma execução.
 
-Em sistemas POSIX, o diretório de logs é restringido a 0700 e os arquivos de sessão são criados com 0600. A inicialização é recusada quando o diretório pai permite escrita por grupo ou outros, pois isso permitiria remover ou substituir a pasta de logs. O proprietário e processos com os mesmos privilégios ainda podem alterar os registros; essas permissões não constituem armazenamento imutável.
+Em sistemas POSIX, o diretório de logs é restringido a 0700 e os arquivos de sessão são criados com 0600. A inicialização é recusada quando o diretório pai imediato permite escrita por grupo ou outros, pois isso permitiria remover ou substituir a pasta de logs. Em testes com diretórios temporários, crie o diretório de auditoria como subdiretório do diretório temporário privado (por exemplo, `tmp/audit`); não use diretamente `/tmp` como diretório pai da auditoria. O proprietário e processos com os mesmos privilégios ainda podem alterar os registros; essas permissões não constituem armazenamento imutável.
 
 A recusa deve gerar decisão auditada e não deve gerar início ou conclusão de execução para aquela operação. O evento `tool_call_received` usa `accepted_for_validation` para indicar que a chamada foi recebida para validação, sem antecipar autorização. O evento `execution_completed` registra também `duration_seconds`; `assistant_response.status` distingue execução, bloqueio, falha e resultado parcial.
 
