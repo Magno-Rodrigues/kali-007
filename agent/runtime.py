@@ -563,7 +563,38 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         target=explicit_target,
                         reason="model_omitted_target_argument",
                     )
+                # Uma chamada válida sem alvo não deve voltar ao modelo:
+                # isso cria um ciclo de tentativas repetidas sem possibilidade de execução.
                 proposed_tool = proposed_arguments.get("tool")
+                proposed_target = proposed_arguments.get("target")
+                if (
+                    index == 0
+                    and function.get("name") == "run_security_tool"
+                    and proposed_tool in TOOL_SPECS
+                    and (not isinstance(proposed_target, str) or not proposed_target.strip())
+                ):
+                    answer = (
+                        "Nenhuma ferramenta foi executada porque o alvo não foi informado. "
+                        "Forneça o endereço IP, hostname ou URL que deseja analisar."
+                    )
+                    result = {"ok": False, "blocked": True, "error": answer}
+                    self.audit.record(
+                        "tool_call_rejected",
+                        reason="missing_target",
+                        tool=proposed_tool,
+                    )
+                    self.messages.append({
+                        "role": "tool",
+                        "tool_name": "run_security_tool",
+                        "content": json.dumps(result, ensure_ascii=False),
+                    })
+                    self.messages.append({"role": "assistant", "content": answer})
+                    self.audit.record(
+                        "assistant_response",
+                        content=answer,
+                        status="target_required",
+                    )
+                    return answer
                 accepted_for_execution = (
                     index == 0 and
                     (required_tool is None or proposed_tool == required_tool)
