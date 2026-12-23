@@ -154,8 +154,16 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
         )
         return bool(announces_action or claims_unavailable)
 
-    def _has_executor_availability_error(self) -> bool:
-        """Confirma indisponibilidade somente quando o executor a reportou."""
+    def _has_executor_availability_error(self, model_content: str) -> bool:
+        """Confirma indisponibilidade da ferramenta citada usando erro real do executor."""
+        match = re.search(
+            r"\\b(http_head|whatweb|nmap|nikto)\\b",
+            model_content,
+            re.IGNORECASE,
+        )
+        if not match:
+            return False
+        claimed_tool = match.group(1).lower()
         for message in reversed(self.messages):
             if message.get("role") != "tool":
                 continue
@@ -165,7 +173,8 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
                 return False
             error = result.get("error", "") if isinstance(result, dict) else ""
             return isinstance(error, str) and (
-                "não está instalada ou fora do PATH" in error
+                f"'{claimed_tool}'" in error
+                and "não está instalada ou fora do PATH" in error
             )
         return False
 
@@ -572,7 +581,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 if (
                     self._is_unstructured_tool_claim(model_content)
                     and not (
-                        self._has_executor_availability_error()
+                        self._has_executor_availability_error(model_content)
                         and re.search(r"indispon[ií]vel|não\s+está\s+disponível|"
                                       r"não\s+está\s+instalad[ao]|fora\s+do\s+path",
                                       model_content, re.IGNORECASE)
