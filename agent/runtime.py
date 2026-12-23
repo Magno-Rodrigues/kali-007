@@ -573,8 +573,8 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     self._is_unstructured_tool_claim(model_content)
                     and not (
                         self._has_executor_availability_error()
-                        and re.search(r"indispon[ií]vel|não\\s+está\\s+disponível|"
-                                      r"não\\s+está\\s+instalad[ao]|fora\\s+do\\s+path",
+                        and re.search(r"indispon[ií]vel|não\s+está\s+disponível|"
+                                      r"não\s+está\s+instalad[ao]|fora\s+do\s+path",
                                       model_content, re.IGNORECASE)
                     )
                 ):
