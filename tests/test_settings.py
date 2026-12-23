@@ -13,6 +13,8 @@ class TestSettings(unittest.TestCase):
             result = load_settings(Path(directory) / "missing.toml", environ={})
         self.assertEqual(result.default_mode, OperationMode.MANUAL)
         self.assertEqual(result.ollama_model, "qwen2.5:3b")
+        self.assertEqual(result.ollama_timeout_seconds, 300)
+        self.assertFalse(result.ollama_think)
         self.assertEqual(result.allowed_targets, ("192.168.56.102",))
         self.assertEqual(result.max_history_turns, 6)
 
@@ -30,9 +32,11 @@ class TestTomlConfiguration(unittest.TestCase):
     def test_toml_values_are_loaded(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
-            path.write_text('[ollama]\nmodel="qwen3:8b"\n[agent]\nmax_turns=4\n[scope]\nallowed_targets=["192.168.56.0/24"]\n', encoding="utf-8")
+            path.write_text('[ollama]\nmodel="qwen3:8b"\nthink=true\ntimeout_seconds=240\n[agent]\nmax_turns=4\n[scope]\nallowed_targets=["192.168.56.0/24"]\n', encoding="utf-8")
             result = load_settings(path, environ={})
         self.assertEqual(result.ollama_model, "qwen3:8b")
+        self.assertTrue(result.ollama_think)
+        self.assertEqual(result.ollama_timeout_seconds, 240)
         self.assertEqual(result.max_turns, 4)
         self.assertEqual(result.max_history_turns, 6)
         self.assertEqual(result.allowed_targets, ("192.168.56.0/24",))
@@ -61,6 +65,10 @@ class TestConfigurationPrecedence(unittest.TestCase):
             result = load_settings(path, environ={"KALI_OLLAMA_MODEL": "qwen3:8b"})
         self.assertEqual(result.ollama_model, "qwen3:8b")
 
+    def test_environment_can_enable_thinking(self):
+        result = load_settings(environ={"KALI_OLLAMA_THINK": "true"})
+        self.assertTrue(result.ollama_think)
+
     def test_explicit_override_has_highest_precedence(self):
         result = load_settings(environ={"KALI_OLLAMA_MODEL": "qwen3:8b"},
                                overrides={"ollama_model": "gpt-oss:20b"})
@@ -84,6 +92,14 @@ class TestConfigurationValidation(unittest.TestCase):
     def test_invalid_integer_environment_is_rejected(self):
         with self.assertRaises(ConfigurationError):
             load_settings(environ={"KALI_MAX_PLAN_STEPS": "abc"})
+
+    def test_invalid_thinking_environment_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(environ={"KALI_OLLAMA_THINK": "sometimes"})
+
+    def test_non_boolean_thinking_override_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(overrides={"ollama_think": "false"})
 
     def test_zero_timeout_is_rejected(self):
         with self.assertRaises(ConfigurationError):
@@ -119,7 +135,7 @@ class TestConfigurationValidation(unittest.TestCase):
             load_settings(overrides={"max_history_turns": -1})
 
     def test_boolean_history_limit_is_rejected(self):
-        with self.assertRaises(ConfigurationError):
+        with self.subTest(value=True), self.assertRaises(ConfigurationError):
             load_settings(overrides={"max_history_turns": True})
 
     def test_boolean_is_not_an_integer(self):
