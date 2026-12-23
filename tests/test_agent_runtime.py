@@ -394,7 +394,7 @@ class TestAgentRuntime(unittest.TestCase):
             "stdout": "+ Server: Apache/2.2.14\n+ /: X-Frame-Options header is not present.\n- Nikto v2.5.0",
             "stderr": "",
         })
-        self.assertIn("Itens reportados pelo Nikto: 3", result)
+        self.assertIn("Linhas reportadas pelo Nikto: 3", result)
         self.assertIn("| TIPO", result)
         self.assertIn("X-Frame-Options header is not present", result)
 
@@ -407,6 +407,30 @@ class TestAgentRuntime(unittest.TestCase):
         })
         self.assertIn("Saída original:", result)
         self.assertIn(raw, result)
+
+    def test_tool_output_remains_visible_when_followup_model_request_fails(self):
+        self.runtime.client.chat.side_effect = [
+            {
+                "role": "assistant", "content": "",
+                "tool_calls": [self._call(tool="http_head")],
+            },
+            OllamaError("connection refused"),
+        ]
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK\nServer: Apache/2.2.14",
+            stderr="", duration_seconds=0.25,
+        )
+        with patch("agent.runtime.build_command") as build:
+            from security.policy import RiskLevel
+            build.return_value = (
+                ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+            )
+            answer = self.runtime.handle_message("Verifique HTTP no alvo autorizado.")
+
+        self.assertIn("Status HTTP: HTTP/1.1 200 OK", answer)
+        self.assertIn("Apache/2.2.14", answer)
+        self.assertIn("Não foi possível obter uma resposta do Ollama", answer)
 
     def test_nmap_formatter_falls_back_to_raw_output_for_non_xml(self):
         raw = "resultado inesperado"
