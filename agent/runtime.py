@@ -793,6 +793,25 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                               "error": "Execute uma única ferramenta por rodada."}
                 self.messages.append({"role": "tool", "tool_name": "run_security_tool",
                                       "content": json.dumps(result, ensure_ascii=False)})
+                # Um bloqueio ou falha real do executor encerra esta solicitação.
+                # Não devolva o erro ao modelo para que ele repita a mesma chamada
+                # indefinidamente ou tente contornar a indisponibilidade observada.
+                if not result.get("ok", False) and not required_tool_call_processed:
+                    answer = self._format_constrained_tool_result(
+                        proposed_tool or "ferramenta solicitada", result
+                    )
+                    status = (
+                        "tool_execution_blocked"
+                        if result.get("blocked")
+                        else "tool_execution_failed"
+                    )
+                    self.messages.append({"role": "assistant", "content": answer})
+                    self.audit.record(
+                        "assistant_response",
+                        content=answer,
+                        status=status,
+                    )
+                    return answer
                 if required_tool_call_processed:
                     answer = self._format_constrained_tool_result(required_tool, result)
                     self.messages.append({"role": "assistant", "content": answer})
