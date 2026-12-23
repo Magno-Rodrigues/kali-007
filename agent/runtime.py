@@ -327,7 +327,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         self.audit.record("execution_completed", tool=tool_name, target=normalized_target,
                           command=list(result.command), return_code=result.return_code,
                           timed_out=result.timed_out, partial=partial,
-                          duration_seconds=result.duration_seconds,
+                          duration_seconds=getattr(result, "duration_seconds", None),
                           stdout=result.stdout, stderr=result.stderr)
         return {
             "ok": result.return_code == 0 and not result.timed_out and not partial,
@@ -887,7 +887,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     tool_call_index=index,
                     function=function.get("name"),
                     arguments=proposed_arguments,
-                    accepted_for_execution=accepted_for_execution,
+                    accepted_for_validation=accepted_for_execution,
                 )
                 if index == 0 and required_tool is not None:
                     if proposed_tool != required_tool:
