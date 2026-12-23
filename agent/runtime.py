@@ -506,11 +506,11 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         """Detecta encerramento incompleto explicitamente reportado pela ferramenta."""
         if tool_name != "nikto":
             return False
-        combined = "\\n".join((stdout or "", stderr or ""))
+        combined = "\n".join((stdout or "", stderr or ""))
         return bool(
-            re.search(r"\\bHost maximum execution time of \\d+ seconds reached\\b",
+            re.search(r"\bHost maximum execution time of \d+ seconds reached\b",
                       combined, re.IGNORECASE)
-            or re.search(r"\\bScan terminated:\\s*\\d+\\s+error\\b",
+            or re.search(r"\bScan terminated:\s*\d+\s+error\b",
                          combined, re.IGNORECASE)
         )
 
