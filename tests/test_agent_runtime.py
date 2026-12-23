@@ -438,7 +438,9 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("| PORTA | SERVIÇO", result)
         self.assertIn("| 22    | ssh", result)
         self.assertIn("\nStatus:", result)
-        self.assertNotIn("\n", result)
+        self.assertIn("\n+-------+---------+", result)
+        self.assertIn("\n| 22    | ssh", result)
+        self.assertIn("\n| 8080  | http", result)
 
     def test_http_head_output_is_formatted_as_status_and_header_table(self):
         result = AgentRuntime._format_constrained_tool_result("http_head", {
@@ -633,7 +635,9 @@ class TestAgentRuntime(unittest.TestCase):
         )
         self.assertIn("HTTP/1.1 200 OK", answer)
         self.assertNotIn("alternativas", answer.lower())
-        self.assertEqual(self.runtime.client.chat.call_count, 1)
+        # Ferramenta e alvo explícitos são convertidos em chamada pela aplicação;
+        # o modelo não precisa reconstruir a chamada estruturada.
+        self.runtime.client.chat.assert_not_called()
         self.runtime.executor.execute.assert_called_once_with(
             "http_head",
             {"target": "192.168.56.102", "tool": "http_head"},
