@@ -655,10 +655,10 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 status=(
                     "explicit_operator_tool_blocked"
                     if result.get("blocked")
-                    else "explicit_operator_tool_failed"
-                    if result.get("error") or not result.get("ok")
                     else "explicit_operator_tool_partial"
                     if result.get("partial")
+                    else "explicit_operator_tool_failed"
+                    if result.get("error") or not result.get("ok")
                     else "explicit_operator_tool_execution"
                 ),
             )
