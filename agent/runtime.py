@@ -157,7 +157,7 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
     def _has_executor_availability_error(self, model_content: str) -> bool:
         """Confirma indisponibilidade da ferramenta citada usando erro real do executor."""
         match = re.search(
-            r"\\b(http_head|whatweb|nmap|nikto)\\b",
+            r"\b(http_head|whatweb|nmap|nikto)\b",
             model_content,
             re.IGNORECASE,
         )
