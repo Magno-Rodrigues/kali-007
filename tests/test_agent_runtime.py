@@ -494,6 +494,7 @@ class TestAgentRuntime(unittest.TestCase):
 
     def test_execute_tool_call_marks_nikto_as_partial_on_tool_reported_limit(self):
         from tools.executor import ExecutionResult
+        self.runtime.set_mode(OperationMode.MANUAL)
         self.runtime.executor.execute.return_value = ExecutionResult(
             command=("/usr/bin/nikto", "-host", "http://192.168.56.102"),
             return_code=0,
@@ -513,15 +514,16 @@ class TestAgentRuntime(unittest.TestCase):
                 "192.168.56.102",
                 RiskLevel.MEDIUM,
             )
-            result = self.runtime._execute_tool_call({
-                "function": {
-                    "name": "run_security_tool",
-                    "arguments": {
-                        "tool": "nikto",
-                        "target": "192.168.56.102",
+            with patch("builtins.input", return_value="s"):
+                result = self.runtime._execute_tool_call({
+                    "function": {
+                        "name": "run_security_tool",
+                        "arguments": {
+                            "tool": "nikto",
+                            "target": "192.168.56.102",
+                        },
                     },
-                },
-            })
+                })
 
         self.assertFalse(result["ok"])
         self.assertTrue(result["partial"])
