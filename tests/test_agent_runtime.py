@@ -476,6 +476,30 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("| TIPO", result)
         self.assertIn("X-Frame-Options header is not present", result)
 
+    def test_nikto_timeout_marker_is_reported_as_partial_even_with_zero_exit_code(self):
+        raw = (
+            "+ Server: Apache/2.2.14\\n"
+            "+ /: Directory indexing found.\\n"
+            "+ Scan terminated: 1 error and 39 items reported on the remote host\\n"
+            "+ ERROR: Host maximum execution time of 120 seconds reached"
+        )
+        result = AgentRuntime._format_constrained_tool_result("nikto", {
+            "ok": False, "partial": True, "target": "192.168.56.102",
+            "risk": "medium", "return_code": 0, "timed_out": False,
+            "duration_seconds": 123.38, "stdout": raw, "stderr": "",
+        })
+
+        self.assertIn("PARCIAL", result)
+        self.assertNotIn("SUCESSO", result)
+        self.assertIn("Host maximum execution time", result)
+        self.assertTrue(AgentRuntime._tool_output_is_partial("nikto", raw, ""))
+        self.assertFalse(AgentRuntime._tool_output_is_partial(
+            "nikto", "+ Server: Apache/2.2.14\\n+ 1 host(s) tested", ""
+        ))
+        self.assertFalse(AgentRuntime._tool_output_is_partial(
+            "whatweb", "Host maximum execution time of 120 seconds reached", ""
+        ))
+
     def test_unrecognized_tool_output_is_preserved_verbatim(self):
         raw = "custom tool output"
         result = AgentRuntime._format_constrained_tool_result("whatweb", {
