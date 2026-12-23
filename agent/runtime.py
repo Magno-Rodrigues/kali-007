@@ -136,19 +136,19 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
         if not isinstance(content, str):
             return False
         announces_action = re.search(
-            r"\\b(?:vou|vamos|usarei|utilizarei|tentarei|iremos)\\s+"
-            r"(?:agora\\s+)?(?:usar|executar|rodar|chamar)\\b.{0,80}"
-            r"\\b(?:http_head|whatweb|nmap|nikto)\\b",
+            r"\b(?:vou|vamos|usarei|utilizarei|tentarei|iremos)\s+"
+            r"(?:agora\s+)?(?:usar|executar|rodar|chamar)\b.{0,80}"
+            r"\b(?:http_head|whatweb|nmap|nikto)\b",
             content,
             re.IGNORECASE,
         )
         claims_unavailable = re.search(
-            r"\\b(?:http_head|whatweb|nmap|nikto)\\b.{0,100}"
-            r"\\b(?:indispon[ií]vel|não\\s+está\\s+disponível|"
-            r"não\\s+está\\s+instalad[ao]|fora\\s+do\\s+path)\\b|"
-            r"\\bferramenta\\s+['\"]?(?:http_head|whatweb|nmap|nikto)['\"]?"
-            r".{0,80}\\b(?:indispon[ií]vel|não\\s+está\\s+disponível|"
-            r"não\\s+está\\s+instalad[ao]|fora\\s+do\\s+path)\\b",
+            r"\b(?:http_head|whatweb|nmap|nikto)\b.{0,100}"
+            r"\b(?:indispon[ií]vel|não\s+está\s+disponível|"
+            r"não\s+está\s+instalad[ao]|fora\s+do\s+path)\b|"
+            r"\bferramenta\s+['\"]?(?:http_head|whatweb|nmap|nikto)['\"]?"
+            r".{0,80}\b(?:indispon[ií]vel|não\s+está\s+disponível|"
+            r"não\s+está\s+instalad[ao]|fora\s+do\s+path)\b",
             content,
             re.IGNORECASE,
         )
