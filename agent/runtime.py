@@ -323,14 +323,14 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         except (ValueError, FileNotFoundError, OSError) as exc:
             self.audit.record("execution_failed", tool=tool_name, error=str(exc))
             return {"ok": False, "error": str(exc)}
+        partial = self._tool_output_is_partial(tool_name, result.stdout, result.stderr)
         self.audit.record("execution_completed", tool=tool_name, target=normalized_target,
                           command=list(result.command), return_code=result.return_code,
-                          timed_out=result.timed_out, stdout=result.stdout, stderr=result.stderr)
-        elapsed_status = "timed out" if result.timed_out else (
-            "completed" if result.return_code == 0 else f"exit code {result.return_code}"
-        )
+                          timed_out=result.timed_out, partial=partial,
+                          stdout=result.stdout, stderr=result.stderr)
         return {
-            "ok": result.return_code == 0 and not result.timed_out,
+            "ok": result.return_code == 0 and not result.timed_out and not partial,
+            "partial": partial,
             "tool": tool_name,
             "target": normalized_target,
             "risk": risk.value,
@@ -502,6 +502,19 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             return raw_output
 
     @staticmethod
+    def _tool_output_is_partial(tool_name: str, stdout: str, stderr: str) -> bool:
+        """Detecta encerramento incompleto explicitamente reportado pela ferramenta."""
+        if tool_name != "nikto":
+            return False
+        combined = "\\n".join((stdout or "", stderr or ""))
+        return bool(
+            re.search(r"\\bHost maximum execution time of \\d+ seconds reached\\b",
+                      combined, re.IGNORECASE)
+            or re.search(r"\\bScan terminated:\\s*\\d+\\s+error\\b",
+                         combined, re.IGNORECASE)
+        )
+
+    @staticmethod
     def _format_constrained_tool_result(tool_name: str, result: dict) -> str:
         """Gera resposta factual sem delegar ao modelo após ferramenta restrita."""
         if result.get("blocked"):
@@ -517,7 +530,9 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         duration = result.get("duration_seconds")
         duration_text = f"{duration:.2f}s" if isinstance(duration, (int, float)) else "não informada"
         if result.get("timed_out"):
-            status = "TIMEOUT"
+            status = "TIMEOUT · processo interrompido pelo limite de execução."
+        elif result.get("partial"):
+            status = f"PARCIAL · '{tool_name}' retornou resultados, mas informou interrupção ou erro."
         elif return_code == 0:
             status = f"SUCESSO · '{tool_name}' foi executada; código de saída: 0."
         else:
@@ -636,7 +651,11 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             self.audit.record(
                 "assistant_response",
                 content=answer,
-                status="explicit_operator_tool_execution",
+                status=(
+                    "explicit_operator_tool_partial"
+                    if result.get("partial")
+                    else "explicit_operator_tool_execution"
+                ),
             )
             return answer
 
@@ -918,6 +937,8 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     status = (
                         "tool_execution_blocked"
                         if result.get("blocked")
+                        else "tool_execution_partial"
+                        if result.get("partial")
                         else "tool_execution_failed"
                     )
                     self.messages.append({"role": "assistant", "content": answer})
@@ -930,8 +951,15 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 if required_tool_call_processed:
                     answer = self._format_constrained_tool_result(required_tool, result)
                     self.messages.append({"role": "assistant", "content": answer})
-                    self.audit.record("assistant_response", content=answer,
-                                      status="operator_tool_constraint_completed")
+                    self.audit.record(
+                        "assistant_response",
+                        content=answer,
+                        status=(
+                            "operator_tool_constraint_partial"
+                            if result.get("partial")
+                            else "operator_tool_constraint_completed"
+                        ),
+                    )
                     return answer
         self.audit.record("agent_limit_reached", limit=self.configuration.max_turns)
         return include_tool_results(
