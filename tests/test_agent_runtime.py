@@ -524,6 +524,44 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.runtime.executor.execute.assert_not_called()
 
+    def test_unstructured_tool_plan_is_not_presented_as_an_execution(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": "Vamos agora usar a ferramenta 'whatweb' para explorar tecnologias.",
+        }
+
+        answer = self.runtime.handle_message("Prossiga com a análise.")
+
+        self.assertIn("não apresentou evidência válida", answer)
+        self.assertIn("Nenhuma nova ferramenta foi executada", answer)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="unstructured_tool_claim",
+            model_content="Vamos agora usar a ferramenta 'whatweb' para explorar tecnologias.",
+        )
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="unstructured_tool_claim",
+        )
+
+    def test_unverified_tool_unavailability_claim_is_rejected(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": "A ferramenta nikto também não está disponível no momento.",
+        }
+
+        answer = self.runtime.handle_message("Pode continuar.")
+
+        self.assertIn("não apresentou evidência válida", answer)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="unstructured_tool_claim",
+            model_content="A ferramenta nikto também não está disponível no momento.",
+        )
+
     def test_generic_security_analysis_without_target_requests_only_target(self):
         answer = self.runtime.handle_message("Comece uma análise de segurança.")
 
