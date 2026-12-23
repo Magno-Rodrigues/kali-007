@@ -6,8 +6,10 @@
 base_url = "http://192.168.56.1:11435"
 # Modelo local utilizado pelo agente.
 model = "qwen2.5:3b"
+# Thinking fica desativado por padrão para evitar geração deliberativa excessiva.
+think = false
 # Tempo máximo de espera por resposta, em segundos.
-timeout_seconds = 120
+timeout_seconds = 300
 
 [agent]
 # manual, auto_safe, auto ou max_autonomy.
