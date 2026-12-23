@@ -30,8 +30,8 @@ Os resultados executados devem ser apresentados pela aplicação em blocos estru
 - Nmap: resumo do host, contagem de portas e tabela de portas, serviços e produtos/versões.
 - HTTP HEAD: status HTTP e tabela de cabeçalhos e valores.
 - WhatWeb: status HTTP e tabela de tecnologias e detalhes reportados.
-- Nikto: tabela das linhas reportadas pela ferramenta, sem reinterpretar ou elevar automaticamente uma observação a vulnerabilidade confirmada.
-- Saídas não reconhecidas devem ser preservadas como texto original; erros e timeouts devem permanecer distintos de uma execução bem-sucedida.
+- Nikto: tabela das linhas reportadas pela ferramenta, sem reinterpretar ou elevar automaticamente uma observação a vulnerabilidade confirmada. Marcadores explícitos como `Scan terminated: N error` ou `Host maximum execution time ... reached` classificam o relatório como parcial, mesmo quando o processo retorna código zero.
+- Saídas não reconhecidas devem ser preservadas como texto original; erros, timeouts e resultados parciais devem permanecer distintos de uma execução bem-sucedida.
 
 Em solicitações genéricas, o resultado estruturado deve continuar visível mesmo quando a análise posterior do modelo falhar. A interpretação do agente deve aparecer separada dos dados observados.
 
