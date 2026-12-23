@@ -526,12 +526,12 @@ class TestAgentRuntime(unittest.TestCase):
 
     def test_generic_security_analysis_with_url_does_not_request_target(self):
         self.assertTrue(
-            AgentRuntime._contains_explicit_target(
+            self.runtime._contains_explicit_target(
                 "Analise https://example.com"
             )
         )
         self.assertFalse(
-            AgentRuntime._contains_explicit_target(
+            self.runtime._contains_explicit_target(
                 "Comece uma análise de segurança."
             )
         )
