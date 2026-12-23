@@ -117,28 +117,33 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertFalse(received_events[1]["accepted_for_execution"])
         self.assertEqual(received_events[1]["arguments"]["tool"], "whatweb")
 
-    def test_explicit_tool_constraint_blocks_model_substitution_before_approval(self):
+    def test_explicit_tool_constraint_prevents_model_substitution(self):
         self.runtime.set_mode(OperationMode.MANUAL)
         self.runtime.client.chat.return_value = {
             "role": "assistant", "content": "", "tool_calls": [self._call(tool="nikto")]
         }
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
+        )
         request = ("Verifique HTTP em 192.168.56.102. Use apenas http_head. "
                    "Não execute outras ferramentas.")
-        with patch("builtins.input") as prompt:
+        with patch("builtins.input", return_value="n") as prompt:
             answer = self.runtime.handle_message(request)
-        self.assertIn("restringiu esta solicitação a 'http_head'", answer)
+        self.assertIn("Operação recusada pelo usuário", answer)
+        self.runtime.client.chat.assert_not_called()
         self.runtime.executor.execute.assert_not_called()
-        prompt.assert_not_called()
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_rejected",
-            reason="operator_tool_constraint_mismatch",
-            requested_tool="nikto",
-            required_tool="http_head",
-        )
+        prompt.assert_called_once()
         received = [call for call in self.runtime.audit.record.call_args_list
                     if call.args and call.args[0] == "tool_call_received"]
         self.assertEqual(len(received), 1)
-        self.assertFalse(received[0].kwargs["accepted_for_execution"])
+        self.assertEqual(received[0].kwargs["arguments"]["tool"], "http_head")
+        self.assertTrue(received[0].kwargs["accepted_for_execution"])
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="explicit_operator_tool_execution",
+        )
 
     def test_explicit_tool_constraint_accepts_matching_tool(self):
         self.assertEqual(
@@ -337,25 +342,29 @@ class TestAgentRuntime(unittest.TestCase):
 
     def test_confirmation_inherits_last_explicit_tool_and_target(self):
         self.runtime.set_mode(OperationMode.MANUAL)
-        self.runtime.client.chat.side_effect = [
-            {"role": "assistant", "content": "Solicitação recebida."},
-            {"role": "assistant", "content": "", "tool_calls": [self._call(tool="http_head")]},
-        ]
-        with patch("builtins.input") as prompt:
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/nmap", "-sT", "-sV"), return_code=0,
+            timed_out=False,
+            stdout="<nmaprun><host><status state='up'/></host></nmaprun>",
+            stderr=""
+        )
+        with patch("builtins.input", return_value="n") as prompt:
             first = self.runtime.handle_message(
                 "Descubra as portas de 192.168.56.102 usando o Nmap"
             )
             second = self.runtime.handle_message("ok faça isso")
-        self.assertIn("nmap", first.lower())
-        self.assertIn("restringiu esta solicitação a 'nmap'", second)
-        prompt.assert_not_called()
+        self.assertIn("Operação recusada pelo usuário", first)
+        self.assertIn("Operação recusada pelo usuário", second)
+        self.runtime.client.chat.assert_not_called()
         self.runtime.executor.execute.assert_not_called()
-        self.runtime.audit.record.assert_any_call(
-            "operator_constraint_inherited",
-            required_tool="nmap",
-            explicit_target="192.168.56.102",
-            reason="operator_confirmation_of_previous_request",
-        )
+        self.assertEqual(prompt.call_count, 2)
+        inherited = [
+            call for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] == "operator_constraint_inherited"
+        ]
+        self.assertEqual(len(inherited), 1)
+        self.assertEqual(inherited[0].kwargs["required_tool"], "nmap")
+        self.assertEqual(inherited[0].kwargs["explicit_target"], "192.168.56.102")
 
     def test_conflicting_nested_tool_arguments_are_rejected_before_manual_prompt(self):
         self.runtime.set_mode(OperationMode.MANUAL)
