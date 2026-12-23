@@ -209,7 +209,7 @@ class TestAgentRuntime(unittest.TestCase):
             stderr="",
             duration_seconds=0.8,
         )
-        with patch("agent.runtime.build_command") as build, \\
+        with patch("agent.runtime.build_command") as build, \
              patch("builtins.input", return_value="s") as prompt:
             build.return_value = (
                 ["/usr/bin/whatweb", "--color=never"],
@@ -244,11 +244,11 @@ class TestAgentRuntime(unittest.TestCase):
             command=("/usr/bin/nikto", "-host", "http://192.168.56.102"),
             return_code=0,
             timed_out=False,
-            stdout="+ Server: Apache/2.2.14\\n+ /: X-Frame-Options header is not present.",
+            stdout="+ Server: Apache/2.2.14\n+ /: X-Frame-Options header is not present.",
             stderr="",
             duration_seconds=2.1,
         )
-        with patch("agent.runtime.build_command") as build, \\
+        with patch("agent.runtime.build_command") as build, \
              patch("builtins.input", return_value="s") as prompt:
             build.return_value = (
                 ["/usr/bin/nikto", "-host", "http://192.168.56.102"],
