@@ -10,7 +10,8 @@ A configuração padrão está em config/settings.toml e é carregada por config
 |---|---|---|
 | ollama.base_url | URL base do Ollama | http://192.168.56.1:11435 |
 | ollama.model | Modelo local | qwen2.5:3b |
-| ollama.timeout_seconds | Timeout de comunicação | 120 |
+| ollama.timeout_seconds | Timeout de comunicação | 300 |
+| ollama.think | Habilita o thinking do modelo quando suportado | false |
 | agent.default_mode | Modo inicial | manual |
 | agent.max_turns | Ciclos do modelo por solicitação | 8 |
 | agent.max_history_turns | Solicitações anteriores mantidas | 6 |
@@ -29,6 +30,7 @@ Os padrões são conveniências do ambiente de desenvolvimento. Revise endpoint,
 | KALI_OLLAMA_BASE_URL | ollama.base_url |
 | KALI_OLLAMA_MODEL | ollama.model |
 | KALI_OLLAMA_TIMEOUT_SECONDS | ollama.timeout_seconds |
+| KALI_OLLAMA_THINK | ollama.think (true/false) |
 | KALI_AGENT_DEFAULT_MODE | agent.default_mode |
 | KALI_AUDIT_DIRECTORY | audit.directory |
 | KALI_MAX_COMMAND_TIMEOUT_SECONDS | execution.max_command_timeout_seconds |
@@ -49,4 +51,4 @@ Mantenha a allowlist restrita a ativos controlados ou explicitamente autorizados
 
 ## Serviço Ollama no Ubuntu Host
 
-O agente consome o Ollama hospedado no Ubuntu Host pela rede host-only. Consulte [Ollama no Ubuntu Host](ollama-host.md) para publicação restrita da porta, persistência do volume, reinicialização automática e recuperação operacional. A decisão arquitetural está registrada na [ADR 0003](adr/0003-ollama-no-ubuntu-host.md).
+O agente consome o Ollama hospedado no Ubuntu Host pela rede host-only. Por padrão, o thinking fica desativado para modelos compatíveis, reduzindo latência; habilite-o explicitamente quando necessário por `ollama.think = true` ou `KALI_OLLAMA_THINK=true`. O timeout padrão de 300 segundos acomoda a avaliação inicial do contexto em hardware local. Consulte [Ollama no Ubuntu Host](ollama-host.md) para publicação restrita da porta, persistência do volume, reinicialização automática e recuperação operacional. A decisão arquitetural está registrada na [ADR 0003](adr/0003-ollama-no-ubuntu-host.md).
