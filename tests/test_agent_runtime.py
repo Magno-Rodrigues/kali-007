@@ -391,10 +391,15 @@ class TestAgentRuntime(unittest.TestCase):
             }],
         }
         answer = self.runtime.handle_message(
-            "Verifique HTTP em 192.168.56.102. Use apenas http_head."
+            "Verifique HTTP. Use apenas http_head."
         )
         self.assertIn("formato inválido", answer)
         self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="malformed_tool_arguments",
+            tool_call_index=0,
+        )
 
     @patch("agent.runtime.build_command")
     def test_manual_mode_still_requires_explicit_approval(self, build):
