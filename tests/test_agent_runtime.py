@@ -97,7 +97,9 @@ class TestAgentRuntime(unittest.TestCase):
             from security.policy import RiskLevel
             build.return_value = (["/usr/bin/curl"], "192.168.56.102", RiskLevel.LOW)
             answer = self.runtime.handle_message("Faça reconhecimento do alvo autorizado.")
-        self.assertEqual(answer, "Análise concluída.")
+        self.assertIn("Análise do agente:\nAnálise concluída.", answer)
+        self.assertIn("http_head", answer)
+        self.assertIn("HTTP/1.1 200 OK", answer)
         self.runtime.executor.execute.assert_called_once()
         self.assertEqual(self.runtime.client.chat.call_count, 2)
         tool_messages = [m for m in self.runtime.messages if m.get("role") == "tool"]
@@ -359,6 +361,52 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("| 22    | ssh", result)
         self.assertIn("\nStatus:", result)
         self.assertNotIn("\\n", result)
+
+    def test_http_head_output_is_formatted_as_status_and_header_table(self):
+        result = AgentRuntime._format_constrained_tool_result("http_head", {
+            "ok": True, "target": "http://192.168.56.102/", "risk": "low",
+            "return_code": 0, "timed_out": False, "duration_seconds": 0.42,
+            "stdout": "HTTP/1.1 200 OK\r\nServer: Apache/2.2.14\r\nContent-Type: text/html",
+            "stderr": "",
+        })
+        self.assertIn("target:   http://192.168.56.102/", result)
+        self.assertIn("status:   SUCESSO", result)
+        self.assertIn("Status HTTP: HTTP/1.1 200 OK", result)
+        self.assertIn("| Server", result)
+        self.assertIn("Apache/2.2.14", result)
+
+    def test_whatweb_output_is_formatted_as_technology_table(self):
+        result = AgentRuntime._format_constrained_tool_result("whatweb", {
+            "ok": True, "target": "192.168.56.102", "risk": "low",
+            "return_code": 0, "timed_out": False, "duration_seconds": 1.2,
+            "stdout": "http://192.168.56.102 [200 OK] Apache[2.2.14], PHP[5.3.2]",
+            "stderr": "",
+        })
+        self.assertIn("Status HTTP: 200 OK", result)
+        self.assertIn("| Apache", result)
+        self.assertIn("2.2.14", result)
+        self.assertIn("| PHP", result)
+
+    def test_nikto_output_is_formatted_as_findings_table(self):
+        result = AgentRuntime._format_constrained_tool_result("nikto", {
+            "ok": True, "target": "http://192.168.56.102", "risk": "medium",
+            "return_code": 0, "timed_out": False, "duration_seconds": 2.4,
+            "stdout": "+ Server: Apache/2.2.14\n+ /: X-Frame-Options header is not present.\n- Nikto v2.5.0",
+            "stderr": "",
+        })
+        self.assertIn("Itens reportados pelo Nikto: 3", result)
+        self.assertIn("| TIPO", result)
+        self.assertIn("X-Frame-Options header is not present", result)
+
+    def test_unrecognized_tool_output_is_preserved_verbatim(self):
+        raw = "custom tool output"
+        result = AgentRuntime._format_constrained_tool_result("whatweb", {
+            "ok": True, "target": "192.168.56.102", "risk": "low",
+            "return_code": 0, "timed_out": False, "duration_seconds": 0.1,
+            "stdout": raw, "stderr": "",
+        })
+        self.assertIn("Saída original:", result)
+        self.assertIn(raw, result)
 
     def test_nmap_formatter_falls_back_to_raw_output_for_non_xml(self):
         raw = "resultado inesperado"
