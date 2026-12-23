@@ -438,7 +438,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("| PORTA | SERVIÇO", result)
         self.assertIn("| 22    | ssh", result)
         self.assertIn("\nStatus:", result)
-        self.assertNotIn("\\n", result)
+        self.assertNotIn("\n", result)
 
     def test_http_head_output_is_formatted_as_status_and_header_table(self):
         result = AgentRuntime._format_constrained_tool_result("http_head", {
@@ -478,9 +478,9 @@ class TestAgentRuntime(unittest.TestCase):
 
     def test_nikto_timeout_marker_is_reported_as_partial_even_with_zero_exit_code(self):
         raw = (
-            "+ Server: Apache/2.2.14\\n"
-            "+ /: Directory indexing found.\\n"
-            "+ Scan terminated: 1 error and 39 items reported on the remote host\\n"
+            "+ Server: Apache/2.2.14\n"
+            "+ /: Directory indexing found.\n"
+            "+ Scan terminated: 1 error and 39 items reported on the remote host\n"
             "+ ERROR: Host maximum execution time of 120 seconds reached"
         )
         result = AgentRuntime._format_constrained_tool_result("nikto", {
@@ -494,7 +494,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("Host maximum execution time", result)
         self.assertTrue(AgentRuntime._tool_output_is_partial("nikto", raw, ""))
         self.assertFalse(AgentRuntime._tool_output_is_partial(
-            "nikto", "+ Server: Apache/2.2.14\\n+ 1 host(s) tested", ""
+            "nikto", "+ Server: Apache/2.2.14\n+ 1 host(s) tested", ""
         ))
         self.assertFalse(AgentRuntime._tool_output_is_partial(
             "whatweb", "Host maximum execution time of 120 seconds reached", ""
