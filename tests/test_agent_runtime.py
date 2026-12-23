@@ -613,7 +613,7 @@ class TestAgentRuntime(unittest.TestCase):
             }],
         }
 
-        answer = self.runtime.handle_message("Comece uma análise de segurança.")
+        answer = self.runtime.handle_message("Use nmap para começar a análise de segurança.")
 
         self.assertIn("Nenhuma ferramenta foi executada", answer)
         self.assertIn("Forneça o endereço", answer)
