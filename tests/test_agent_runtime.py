@@ -21,7 +21,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.settings = load_settings(
             config_path=Path(self.temp_dir.name) / "missing.toml",
             environ={},
-            overrides={"audit_directory": Path(self.temp_dir.name),
+            overrides={"audit_directory": Path(self.temp_dir.name) / "audit",
                        "allowed_targets": ("192.168.56.102",),
                        "default_mode": OperationMode.AUTO_SAFE},
         )
