@@ -497,6 +497,35 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.runtime.executor.execute.assert_not_called()
 
+    def test_missing_target_tool_call_stops_agent_loop_and_requests_target(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": "Vou usar o nmap.",
+            "tool_calls": [{
+                "function": {
+                    "name": "run_security_tool",
+                    "arguments": {"tool": "nmap"},
+                }
+            }],
+        }
+
+        answer = self.runtime.handle_message("Comece uma análise de segurança.")
+
+        self.assertIn("Nenhuma ferramenta foi executada", answer)
+        self.assertIn("Forneça o endereço", answer)
+        self.assertEqual(self.runtime.client.chat.call_count, 1)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="missing_target",
+            tool="nmap",
+        )
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="target_required",
+        )
+
     def test_malformed_arguments_are_rejected_without_execution(self):
         result = self.runtime._execute_tool_call(
             {"function": {"name": "run_security_tool", "arguments": "{invalid"}}
