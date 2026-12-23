@@ -45,6 +45,33 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor.execute.assert_not_called()
 
     @patch("agent.runtime.build_command")
+    def test_duplicate_tool_target_operation_is_blocked_within_same_session(self, build):
+        from security.policy import RiskLevel
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+        )
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
+        )
+
+        first = self.runtime._execute_tool_call(self._call())
+        second = self.runtime._execute_tool_call(self._call())
+
+        self.assertTrue(first["ok"])
+        self.assertTrue(second["blocked"])
+        self.assertIn("já foi executada nesta sessão", second["error"])
+        self.runtime.executor.execute.assert_called_once_with(
+            "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+        )
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_rejected",
+            reason="duplicate_operation_same_session",
+            tool="http_head",
+            target="192.168.56.102",
+        )
+
+    @patch("agent.runtime.build_command")
     def test_approved_operation_executes_and_returns_observed_result(self, build):
         from security.policy import RiskLevel
         build.return_value = (["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW)
