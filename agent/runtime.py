@@ -796,7 +796,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 # Um bloqueio ou falha real do executor encerra esta solicitação.
                 # Não devolva o erro ao modelo para que ele repita a mesma chamada
                 # indefinidamente ou tente contornar a indisponibilidade observada.
-                if not result.get("ok", False) and not required_tool_call_processed:
+                if index == 0 and not result.get("ok", False) and not required_tool_call_processed:
                     answer = self._format_constrained_tool_result(
                         proposed_tool or "ferramenta solicitada", result
                     )
