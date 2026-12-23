@@ -81,6 +81,8 @@ Consulte a estratégia em [docs/testing.md](docs/testing.md).
 - [Auditoria, taxonomia de eventos e rastreabilidade](docs/audit.md)
 - [Política de segurança e autorização](docs/security-policy.md)
 - [Referência de configuração](docs/configuration.md)
+- [Ollama no Ubuntu Host: operação, persistência e recuperação](docs/ollama-host.md)
+- [ADR 0003 — Ollama no Ubuntu Host](docs/adr/0003-ollama-no-ubuntu-host.md)
 - [Estratégia de testes e validação](docs/testing.md)
 - [ADR 0001 — Configuração centralizada](docs/adr/0001-configuracao-centralizada.md)
 - [ADR 0002 — Agente CLI autônomo](docs/adr/0002-agente-cli-autonomo.md)
