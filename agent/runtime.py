@@ -570,6 +570,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 if (
                     index == 0
                     and function.get("name") == "run_security_tool"
+                    and isinstance(proposed_tool, str)
                     and proposed_tool in TOOL_SPECS
                     and (not isinstance(proposed_target, str) or not proposed_target.strip())
                 ):
