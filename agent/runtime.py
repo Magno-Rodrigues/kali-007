@@ -329,9 +329,17 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         elapsed_status = "timed out" if result.timed_out else (
             "completed" if result.return_code == 0 else f"exit code {result.return_code}"
         )
-        return {"ok": result.return_code == 0 and not result.timed_out,
-                "return_code": result.return_code, "timed_out": result.timed_out,
-                "stdout": result.stdout, "stderr": result.stderr}
+        return {
+            "ok": result.return_code == 0 and not result.timed_out,
+            "tool": tool_name,
+            "target": normalized_target,
+            "risk": risk.value,
+            "return_code": result.return_code,
+            "timed_out": result.timed_out,
+            "duration_seconds": getattr(result, "duration_seconds", None),
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+        }
 
     def _trim_history(self) -> None:
         """Limita o histórico sem remover o prompt de sistema.
@@ -347,6 +355,80 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         # O corte começa em uma mensagem do usuário para preservar pares de ferramenta.
         cutoff = user_turns[-limit]
         self.messages = [self.messages[0], *self.messages[cutoff:]]
+
+    @staticmethod
+    def _render_table(headers: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
+        """Renderiza tabelas de terminal com colunas alinhadas."""
+        if not rows:
+            return ""
+        widths = tuple(
+            max(len(headers[index]), *(len(str(row[index])) for row in rows))
+            for index in range(len(headers))
+        )
+        border = "+-" + "-+-".join("-" * width for width in widths) + "-+"
+
+        def render_row(values):
+            return "| " + " | ".join(
+                str(value).ljust(widths[index])
+                for index, value in enumerate(values)
+            ) + " |"
+
+        return "\n".join([
+            border, render_row(headers), border,
+            *(render_row(row) for row in rows), border,
+        ])
+
+    @staticmethod
+    def _format_http_head_output(raw_output: str) -> str:
+        """Resume status HTTP e cabeçalhos observados sem inferir tecnologias."""
+        lines = [line.strip() for line in raw_output.splitlines() if line.strip()]
+        status_lines = [line for line in lines if re.match(r"^HTTP/\S+\s+\d{3}\b", line, re.I)]
+        rows = []
+        if status_lines:
+            rows.append(("STATUS HTTP", status_lines[-1]))
+        for line in lines:
+            if re.match(r"^HTTP/\S+\s+\d{3}\b", line, re.I):
+                continue
+            if ":" in line:
+                name, value = line.split(":", 1)
+                rows.append((name.strip(), value.strip()))
+        if not rows:
+            return "Saída original:\n" + raw_output.strip()
+        table = AgentRuntime._render_table(("CAMPO", "VALOR"), rows)
+        return "\n".join([
+            f"Status HTTP: {status_lines[-1] if status_lines else 'não identificado'}",
+            "", table,
+        ])
+
+    @staticmethod
+    def _format_whatweb_output(raw_output: str) -> str:
+        """Organiza status e tecnologias explicitamente reportados pelo WhatWeb."""
+        status_match = re.search(r"\[(\d{3}\s+[^\]]+)\]", raw_output)
+        technologies = re.findall(
+            r"([A-Za-z][A-Za-z0-9_.+/-]*)\[([^\]]+)\]", raw_output
+        )
+        rows = [(name, detail) for name, detail in technologies]
+        if not rows:
+            return "Saída original:\n" + raw_output.strip()
+        status = status_match.group(1) if status_match else "não identificado"
+        table = AgentRuntime._render_table(("TECNOLOGIA", "DETALHE"), rows)
+        return "\n".join([f"Status HTTP: {status}", "", table])
+
+    @staticmethod
+    def _format_nikto_output(raw_output: str) -> str:
+        """Organiza as linhas de achados emitidas pelo Nikto, sem reclassificá-las."""
+        findings = []
+        for line in raw_output.splitlines():
+            stripped = line.strip()
+            if stripped.startswith(("+", "-")) and len(stripped) > 1:
+                findings.append((stripped[0], stripped[1:].strip()))
+        if not findings:
+            return "Saída original:\n" + raw_output.strip()
+        table = AgentRuntime._render_table(("TIPO", "ACHADO REPORTADO"), findings)
+        return "\n".join([
+            f"Itens reportados pelo Nikto: {len(findings)}",
+            "", table,
+        ])
 
     @staticmethod
     def _format_nmap_output(raw_output: str) -> str:
@@ -429,23 +511,40 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             return f"A execução de '{tool_name}' falhou: {result['error']}"
         stdout = str(result.get("stdout") or "").strip()
         stderr = str(result.get("stderr") or "").strip()
-        if tool_name == "nmap" and stdout:
-            stdout = AgentRuntime._format_nmap_output(stdout)
         return_code = result.get("return_code")
+        target = result.get("target") or "não informado"
+        risk = result.get("risk") or "não informado"
+        duration = result.get("duration_seconds")
+        duration_text = f"{duration:.2f}s" if isinstance(duration, (int, float)) else "não informada"
         if result.get("timed_out"):
-            status = "A execução expirou pelo limite de tempo."
+            status = "TIMEOUT"
         elif return_code == 0:
-            status = f"'{tool_name}' foi executada; código de saída: 0."
+            status = "SUCESSO"
         else:
-            status = f"'{tool_name}' terminou com código de saída {return_code}."
-        parts = [status]
-        if stdout:
-            parts.append(f"Saída observada:\n{stdout}")
+            status = f"FALHA · código {return_code}"
+        if tool_name == "nmap" and stdout:
+            details = AgentRuntime._format_nmap_output(stdout)
+        elif tool_name == "http_head" and stdout:
+            details = AgentRuntime._format_http_head_output(stdout)
+        elif tool_name == "whatweb" and stdout:
+            details = AgentRuntime._format_whatweb_output(stdout)
+        elif tool_name == "nikto" and stdout:
+            details = AgentRuntime._format_nikto_output(stdout)
+        else:
+            details = "A ferramenta não retornou saída textual."
+        header = [
+            "  ────────────────────────────────────────────────────────────",
+            f"  ▸ {tool_name}",
+            f"    target:   {target}",
+            f"    risk:     {risk}",
+            f"    status:   {status}",
+            f"    duration: {duration_text}",
+            "  ────────────────────────────────────────────────────────────",
+        ]
+        parts = ["\n".join(header), details]
         if stderr:
             parts.append(f"Erro observado:\n{stderr}")
-        if not stdout and not stderr:
-            parts.append("A ferramenta não retornou saída textual.")
-        return "\n".join(parts)
+        return "\n\n".join(part for part in parts if part)
 
     def handle_message(self, user_input: str) -> str:
         """Processa uma solicitação até resposta final, bloqueio ou limite de ciclos.
@@ -547,6 +646,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
 
         definitions = ollama_tool_definitions()
         required_tool_call_processed = False
+        formatted_tool_results = []
         for turn in range(self.configuration.max_turns):
             try:
                 response = self.client.chat(self.messages, definitions)
@@ -623,6 +723,10 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     )
                     return answer
                 answer = response.get("content", "").strip() or "O modelo não apresentou texto."
+                if formatted_tool_results:
+                    answer = "\n\n".join(
+                        formatted_tool_results + [f"Análise do agente:\n{answer}"]
+                    )
                 self.audit.record("assistant_response", content=answer)
                 return answer
 
@@ -793,6 +897,10 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                               "error": "Execute uma única ferramenta por rodada."}
                 self.messages.append({"role": "tool", "tool_name": "run_security_tool",
                                       "content": json.dumps(result, ensure_ascii=False)})
+                if index == 0 and result.get("ok", False):
+                    formatted_tool_results.append(
+                        self._format_constrained_tool_result(proposed_tool or "ferramenta", result)
+                    )
                 # Um bloqueio ou falha real do executor encerra esta solicitação.
                 # Não devolva o erro ao modelo para que ele repita a mesma chamada
                 # indefinidamente ou tente contornar a indisponibilidade observada.
