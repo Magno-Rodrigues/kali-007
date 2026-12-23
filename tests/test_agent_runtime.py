@@ -198,6 +198,84 @@ class TestAgentRuntime(unittest.TestCase):
             source="explicit_operator_constraints",
         )
 
+    def test_explicit_whatweb_and_target_execute_without_model_tool_call(self):
+        from security.policy import RiskLevel
+        self.runtime.set_mode(OperationMode.MANUAL)
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/whatweb", "--color=never"),
+            return_code=0,
+            timed_out=False,
+            stdout="http://192.168.56.102 [200 OK] Apache[2.2.14], PHP[5.3.2]",
+            stderr="",
+            duration_seconds=0.8,
+        )
+        with patch("agent.runtime.build_command") as build, \\
+             patch("builtins.input", return_value="s") as prompt:
+            build.return_value = (
+                ["/usr/bin/whatweb", "--color=never"],
+                "192.168.56.102",
+                RiskLevel.LOW,
+            )
+            answer = self.runtime.handle_message(
+                "Identifique as tecnologias web de 192.168.56.102 usando whatweb."
+            )
+
+        self.assertIn("foi executada; código de saída: 0.", answer)
+        self.assertIn("Apache", answer)
+        self.assertIn("PHP", answer)
+        self.runtime.client.chat.assert_not_called()
+        prompt.assert_called_once()
+        self.runtime.executor.execute.assert_called_once_with(
+            "whatweb", {"tool": "whatweb", "target": "192.168.56.102"}
+        )
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_received",
+            tool_call_index=0,
+            function="run_security_tool",
+            arguments={"tool": "whatweb", "target": "192.168.56.102"},
+            accepted_for_execution=True,
+            source="explicit_operator_constraints",
+        )
+
+    def test_explicit_nikto_and_target_execute_without_model_tool_call(self):
+        from security.policy import RiskLevel
+        self.runtime.set_mode(OperationMode.MANUAL)
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/nikto", "-host", "http://192.168.56.102"),
+            return_code=0,
+            timed_out=False,
+            stdout="+ Server: Apache/2.2.14\\n+ /: X-Frame-Options header is not present.",
+            stderr="",
+            duration_seconds=2.1,
+        )
+        with patch("agent.runtime.build_command") as build, \\
+             patch("builtins.input", return_value="s") as prompt:
+            build.return_value = (
+                ["/usr/bin/nikto", "-host", "http://192.168.56.102"],
+                "192.168.56.102",
+                RiskLevel.MEDIUM,
+            )
+            answer = self.runtime.handle_message(
+                "Faça uma avaliação de segurança do servidor web em "
+                "192.168.56.102 usando nikto."
+            )
+
+        self.assertIn("foi executada; código de saída: 0.", answer)
+        self.assertIn("X-Frame-Options header is not present", answer)
+        self.runtime.client.chat.assert_not_called()
+        prompt.assert_called_once()
+        self.runtime.executor.execute.assert_called_once_with(
+            "nikto", {"tool": "nikto", "target": "192.168.56.102"}
+        )
+        self.runtime.audit.record.assert_any_call(
+            "tool_call_received",
+            tool_call_index=0,
+            function="run_security_tool",
+            arguments={"tool": "nikto", "target": "192.168.56.102"},
+            accepted_for_execution=True,
+            source="explicit_operator_constraints",
+        )
+
     def test_explicit_tool_and_target_still_require_manual_approval(self):
         from security.policy import RiskLevel
         self.runtime.set_mode(OperationMode.MANUAL)
