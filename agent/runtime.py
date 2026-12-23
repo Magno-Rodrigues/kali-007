@@ -32,9 +32,9 @@ Ferramentas disponíveis: http_head, whatweb, nmap e nikto. Todas estão registr
 
 Restrição explícita do operador: quando o usuário nomear uma ferramenta específica ou disser "use apenas", "somente" ou "não execute outras ferramentas", trate essa escolha como uma restrição obrigatória para a solicitação atual. Use exclusivamente a ferramenta indicada. Nunca substitua por outra ferramenta, nunca amplie o escopo da tarefa e nunca sugira executar uma ferramenta diferente como se fosse uma alternativa já autorizada. Se não puder cumprir exatamente a ferramenta solicitada, explique o motivo e pergunte ao usuário; não faça chamada de ferramenta.
 
-Antes de solicitar uma operação, confira que o nome da ferramenta corresponde exatamente à escolha explícita do usuário. A aprovação manual não deve ser usada para contornar ou reinterpretar essa escolha. Se o usuário não especificar uma ferramenta, escolha somente entre as ferramentas registradas e explique a escolha quando necessário.
+Antes de solicitar uma operação, confira que o nome da ferramenta corresponde exatamente à escolha explícita do usuário. A aprovação manual não deve ser usada para contornar ou reinterpretar essa escolha. Quando o operador solicitar uma análise genérica e não especificar ferramenta, não pergunte qual ferramenta ele deseja usar. Se o alvo estiver presente, selecione a ferramenta registrada mais adequada ao objetivo: para reconhecimento inicial de host ou endereço IP, considere nmap; para verificar resposta HTTP de uma URL, considere http_head; para identificar tecnologias de um site, considere whatweb. Use nikto somente quando a solicitação envolver explicitamente avaliação de segurança de servidor web. Explique brevemente a escolha, sem tratar a escolha como autorização para executar.
 
-Se faltar alvo, pergunte.
+Se faltar alvo, solicite somente o endereço IP, hostname ou URL. Não peça ao operador que escolha uma ferramenta apenas porque ele não a especificou. Nenhuma ferramenta pode ser executada sem chamada estruturada válida, validação de escopo e autorização da política local.
 """
 
 
@@ -98,6 +98,36 @@ linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
         )
         match = pattern.search(user_input)
         return match.group(1).lower() if match else None
+
+    @staticmethod
+    def _is_generic_security_analysis(user_input: str) -> bool:
+        """Identifica pedidos iniciais genéricos de análise sem impor escolha de ferramenta."""
+        starts_as_request = re.search(
+            r"^\\s*(?:comece|inicie|fa[cç]a|realize|execute|iniciar|começar|"
+            r"vamos\\s+começar|quero|preciso)\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        describes_security_analysis = re.search(
+            r"\\b(?:an[aá]lise|avalia[cç][aã]o|reconhecimento|varredura|scan)"
+            r"(?:\\s+inicial)?\\s+(?:de\\s+)?seguran[cç]a\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        return bool(starts_as_request and describes_security_analysis)
+
+    @staticmethod
+    def _contains_explicit_target(user_input: str) -> bool:
+        """Reconhece IP, URL ou hostname explícito para não solicitar alvo já informado."""
+        if AgentRuntime._explicit_ipv4_target(user_input) is not None:
+            return True
+        return bool(re.search(
+            r"(?:https?://|\\bwww\\.)[^\\s]+|"
+            r"(?<![@\\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+"
+            r"[a-z]{2,}(?::\\d{1,5})?(?:/[^\\s]*)?",
+            user_input,
+            re.IGNORECASE,
+        ))
 
     @staticmethod
     def _is_confirmation(user_input: str) -> bool:
@@ -383,6 +413,27 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                           required_tool=required_tool, explicit_target=explicit_target,
                           inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
+
+        # Solicitação genérica sem alvo é resolvida localmente: não há motivo
+        # para consumir uma inferência nem para pedir ao operador que escolha
+        # uma ferramenta antes mesmo de informar o destino da análise.
+        if (
+            required_tool is None
+            and not self._contains_explicit_target(user_input)
+            and self._is_generic_security_analysis(user_input)
+        ):
+            answer = (
+                "Para começar a análise, informe o endereço IP, hostname ou URL "
+                "do alvo autorizado. Ainda não foi selecionada nem executada "
+                "nenhuma ferramenta."
+            )
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record(
+                "assistant_response",
+                content=answer,
+                status="target_required",
+            )
+            return answer
 
         # Quando o operador define explicitamente ferramenta e alvo em uma
         # solicitação executável, a aplicação já possui os dados necessários.
