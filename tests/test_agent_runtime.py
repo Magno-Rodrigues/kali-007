@@ -113,8 +113,8 @@ class TestAgentRuntime(unittest.TestCase):
         received_events = [call.kwargs for call in self.runtime.audit.record.call_args_list
                            if call.args and call.args[0] == "tool_call_received"]
         self.assertEqual(len(received_events), 2)
-        self.assertTrue(received_events[0]["accepted_for_execution"])
-        self.assertFalse(received_events[1]["accepted_for_execution"])
+        self.assertTrue(received_events[0]["accepted_for_validation"])
+        self.assertFalse(received_events[1]["accepted_for_validation"])
         self.assertEqual(received_events[1]["arguments"]["tool"], "whatweb")
 
     def test_explicit_tool_constraint_prevents_model_substitution(self):
@@ -138,7 +138,7 @@ class TestAgentRuntime(unittest.TestCase):
                     if call.args and call.args[0] == "tool_call_received"]
         self.assertEqual(len(received), 1)
         self.assertEqual(received[0].kwargs["arguments"]["tool"], "http_head")
-        self.assertTrue(received[0].kwargs["accepted_for_execution"])
+        self.assertTrue(received[0].kwargs["accepted_for_validation"])
         self.runtime.audit.record.assert_any_call(
             "assistant_response",
             content=answer,
@@ -307,6 +307,11 @@ class TestAgentRuntime(unittest.TestCase):
             risk="medium",
             allowed=False,
             reason="Operação recusada pelo usuário.",
+        )
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="explicit_operator_tool_blocked",
         )
 
     def test_nested_target_arguments_are_normalized_before_authorization(self):
@@ -537,11 +542,43 @@ class TestAgentRuntime(unittest.TestCase):
             return_code=0,
             timed_out=False,
             partial=True,
+            duration_seconds=None,
             stdout=(
                 "+ Server: Apache/2.2.14\n"
                 "+ Scan terminated: 1 error and 39 items reported on the remote host\n"
                 "+ ERROR: Host maximum execution time of 120 seconds reached"
             ),
+            stderr="",
+        )
+
+    @patch("agent.runtime.build_command")
+    def test_execution_duration_is_persisted_in_audit_event(self, build):
+        from security.policy import RiskLevel
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+        )
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"),
+            return_code=0,
+            timed_out=False,
+            stdout="HTTP/1.1 200 OK",
+            stderr="",
+            duration_seconds=0.25,
+        )
+
+        result = self.runtime._execute_tool_call(self._call())
+
+        self.assertTrue(result["ok"])
+        self.runtime.audit.record.assert_any_call(
+            "execution_completed",
+            tool="http_head",
+            target="192.168.56.102",
+            command=["/usr/bin/curl", "--head"],
+            return_code=0,
+            timed_out=False,
+            partial=False,
+            duration_seconds=0.25,
+            stdout="HTTP/1.1 200 OK",
             stderr="",
         )
 
