@@ -519,7 +519,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         if result.get("timed_out"):
             status = "TIMEOUT"
         elif return_code == 0:
-            status = "SUCESSO"
+            status = f"SUCESSO · '{tool_name}' foi executada; código de saída: 0."
         else:
             status = f"FALHA · código {return_code}"
         if tool_name == "nmap" and stdout:
