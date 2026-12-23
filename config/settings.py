@@ -29,6 +29,7 @@ class Settings:
     ollama_base_url: str
     ollama_model: str
     ollama_timeout_seconds: int
+    ollama_think: bool
     default_mode: OperationMode
     audit_directory: Path
     max_command_timeout_seconds: int
@@ -42,7 +43,8 @@ class Settings:
 DEFAULT_VALUES = {
     "ollama_base_url": "http://192.168.56.1:11435",
     "ollama_model": "qwen2.5:3b",
-    "ollama_timeout_seconds": 120,
+    "ollama_timeout_seconds": 300,
+    "ollama_think": False,
     "default_mode": OperationMode.MANUAL,
     "audit_directory": PROJECT_ROOT / "audit" / "logs",
     "max_command_timeout_seconds": 300,
@@ -56,6 +58,7 @@ ENVIRONMENT_VARIABLES = {
     "KALI_OLLAMA_BASE_URL": "ollama_base_url",
     "KALI_OLLAMA_MODEL": "ollama_model",
     "KALI_OLLAMA_TIMEOUT_SECONDS": "ollama_timeout_seconds",
+    "KALI_OLLAMA_THINK": "ollama_think",
     "KALI_AGENT_DEFAULT_MODE": "default_mode",
     "KALI_AUDIT_DIRECTORY": "audit_directory",
     "KALI_MAX_COMMAND_TIMEOUT_SECONDS": "max_command_timeout_seconds",
@@ -65,7 +68,12 @@ ENVIRONMENT_VARIABLES = {
     "KALI_AGENT_MAX_HISTORY_TURNS": "max_history_turns",
 }
 TOML_MAPPING = {
-    "ollama": {"base_url": "ollama_base_url", "model": "ollama_model", "timeout_seconds": "ollama_timeout_seconds"},
+    "ollama": {
+        "base_url": "ollama_base_url",
+        "model": "ollama_model",
+        "timeout_seconds": "ollama_timeout_seconds",
+        "think": "ollama_think",
+    },
     "agent": {"default_mode": "default_mode", "max_turns": "max_turns", "max_history_turns": "max_history_turns"},
     "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars"},
     "audit": {"directory": "audit_directory"},
@@ -105,6 +113,11 @@ def _parse_environment_value(field: str, value: str):
     """Converte tipos provenientes de variáveis de ambiente."""
     if not isinstance(value, str):
         raise ConfigurationError(f"O valor de ambiente de '{field}' deve ser texto.")
+    if field == "ollama_think":
+        normalized = value.strip().lower()
+        if normalized not in {"true", "false", "1", "0", "yes", "no"}:
+            raise ConfigurationError("A configuração 'ollama_think' deve ser booleana.")
+        return normalized in {"true", "1", "yes"}
     integer_fields = {"ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_turns", "max_history_turns"}
     if field in integer_fields:
         try:
@@ -141,6 +154,8 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
     model = values["ollama_model"]
     if not isinstance(model, str) or not model.strip():
         raise ConfigurationError("O nome do modelo deve ser uma string não vazia.")
+    if not isinstance(values["ollama_think"], bool):
+        raise ConfigurationError("A configuração 'ollama_think' deve ser booleana.")
     try:
         mode = OperationMode(values["default_mode"])
     except (ValueError, TypeError) as exc:
@@ -165,9 +180,11 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         normalized.append(target.strip())
     if len(set(normalized)) != len(normalized):
         raise ConfigurationError("A lista de alvos autorizados contém duplicatas.")
-    return Settings(url.rstrip("/"), model.strip(), values["ollama_timeout_seconds"], mode,
-                    audit.resolve(), values["max_command_timeout_seconds"], values["max_plan_steps"],
-                    values["max_output_chars"], values["max_turns"], values["max_history_turns"], tuple(normalized))
+    return Settings(url.rstrip("/"), model.strip(), values["ollama_timeout_seconds"],
+                    values["ollama_think"], mode, audit.resolve(),
+                    values["max_command_timeout_seconds"], values["max_plan_steps"],
+                    values["max_output_chars"], values["max_turns"],
+                    values["max_history_turns"], tuple(normalized))
 
 
 def load_settings(config_path: Path | str = DEFAULT_CONFIG_FILE, environ: dict | None = None,
@@ -188,7 +205,7 @@ def load_settings(config_path: Path | str = DEFAULT_CONFIG_FILE, environ: dict |
             raise ConfigurationError("As sobrescritas devem ser um dicionário.")
         unknown = set(overrides) - set(DEFAULT_VALUES)
         if unknown:
-            raise ConfigurationError(f"Sobrescritas desconhecidas: {sorted(unknown)}")
+            raise ConfigurationError(f"Sobreposições desconhecidas: {sorted(unknown)}")
         values.update(overrides)
     return _validate_settings(values)
 
