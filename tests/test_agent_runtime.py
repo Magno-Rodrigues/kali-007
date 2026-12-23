@@ -199,7 +199,7 @@ class TestAgentRuntime(unittest.TestCase):
             tool_call_index=0,
             function="run_security_tool",
             arguments={"tool": "nmap", "target": "192.168.56.102"},
-            accepted_for_execution=True,
+            accepted_for_validation=True,
             source="explicit_operator_constraints",
         )
 
@@ -238,7 +238,7 @@ class TestAgentRuntime(unittest.TestCase):
             tool_call_index=0,
             function="run_security_tool",
             arguments={"tool": "whatweb", "target": "192.168.56.102"},
-            accepted_for_execution=True,
+            accepted_for_validation=True,
             source="explicit_operator_constraints",
         )
 
@@ -277,7 +277,7 @@ class TestAgentRuntime(unittest.TestCase):
             tool_call_index=0,
             function="run_security_tool",
             arguments={"tool": "nikto", "target": "192.168.56.102"},
-            accepted_for_execution=True,
+            accepted_for_validation=True,
             source="explicit_operator_constraints",
         )
 
@@ -664,7 +664,7 @@ class TestAgentRuntime(unittest.TestCase):
             tool_call_index=0,
             function="run_security_tool",
             arguments={"tool": "http_head", "target": "192.168.56.102"},
-            accepted_for_execution=True,
+            accepted_for_validation=True,
             source="explicit_operator_constraints",
         )
 
@@ -700,7 +700,7 @@ class TestAgentRuntime(unittest.TestCase):
             tool_call_index=0,
             function="run_security_tool",
             arguments={"tool": "http_head", "target": "192.168.56.102"},
-            accepted_for_execution=True,
+            accepted_for_validation=True,
             source="explicit_operator_constraints",
         )
 
@@ -740,7 +740,7 @@ class TestAgentRuntime(unittest.TestCase):
             tool_call_index=0,
             function="run_security_tool",
             arguments={"tool": "nmap", "target": "192.0.2.10"},
-            accepted_for_execution=True,
+            accepted_for_validation=True,
             source="explicit_operator_constraints",
         )
         self.runtime.audit.record.assert_any_call(
