@@ -327,6 +327,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         self.audit.record("execution_completed", tool=tool_name, target=normalized_target,
                           command=list(result.command), return_code=result.return_code,
                           timed_out=result.timed_out, partial=partial,
+                          duration_seconds=result.duration_seconds,
                           stdout=result.stdout, stderr=result.stderr)
         return {
             "ok": result.return_code == 0 and not result.timed_out and not partial,
@@ -637,7 +638,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 tool_call_index=0,
                 function="run_security_tool",
                 arguments={"tool": required_tool, "target": explicit_target},
-                accepted_for_execution=True,
+                accepted_for_validation=True,
                 source="explicit_operator_constraints",
             )
             result = self._execute_tool_call(call)
@@ -652,7 +653,11 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 "assistant_response",
                 content=answer,
                 status=(
-                    "explicit_operator_tool_partial"
+                    "explicit_operator_tool_blocked"
+                    if result.get("blocked")
+                    else "explicit_operator_tool_failed"
+                    if result.get("error") or not result.get("ok")
+                    else "explicit_operator_tool_partial"
                     if result.get("partial")
                     else "explicit_operator_tool_execution"
                 ),
