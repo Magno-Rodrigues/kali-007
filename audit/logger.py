@@ -17,16 +17,28 @@ from uuid import uuid4
 class AuditLogger:
     """Cria o arquivo da sessão e registra o início da trilha de auditoria.
 
-O modo 0600 restringe as permissões solicitadas na criação em sistemas
-POSIX. Isso não torna o arquivo imutável nem protege contra adulteração por
-um usuário que já tenha permissão de escrita no diretório ou no arquivo.
+Em sistemas POSIX, o diretório da sessão é restringido a 0700 e os arquivos
+são criados com 0600. O diretório pai não pode permitir escrita por grupo ou
+outros, para impedir remoção ou substituição da pasta de logs. Essas medidas
+não tornam os registros imutáveis nem protegem contra adulteração pelo
+proprietário ou por processos executados com os mesmos privilégios.
 """
 
     def __init__(self, directory: Path):
         self.session_id = str(uuid4())
         self.path = directory / f"session-{self.session_id}.jsonl"
         self._lock = threading.Lock()
-        directory.mkdir(parents=True, exist_ok=True)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "posix":
+            # O diretório da sessão precisa ser privado. O diretório pai não pode
+            # permitir que grupo/outros removam ou substituam a pasta de logs.
+            parent_mode = directory.parent.stat().st_mode & 0o777
+            if parent_mode & 0o022:
+                raise PermissionError(
+                    "O diretório pai da auditoria permite escrita por grupo/outros; "
+                    "restrinja suas permissões antes de iniciar o agente."
+                )
+            os.chmod(directory, 0o700)
         descriptor = os.open(self.path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
         os.close(descriptor)
         self.record("session_started", session_id=self.session_id)
