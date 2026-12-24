@@ -153,6 +153,19 @@ class TestAgentRuntime(unittest.TestCase):
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
         )
 
+    def test_oversized_prompt_is_rejected_before_model_or_tool_execution(self):
+        from dataclasses import replace
+        self.runtime.configuration = replace(self.settings, max_input_chars=20)
+        answer = self.runtime.handle_message("x" * 21)
+        self.assertIn("limite configurado: 20", answer)
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_called_once_with(
+            "user_request_rejected",
+            reason="input_too_large",
+            input_chars=21,
+            max_input_chars=20,
+        )
     def test_multiple_tool_calls_execute_only_first(self):
         self.runtime.client.chat.side_effect = [
             {"role": "assistant", "content": "", "tool_calls": [
