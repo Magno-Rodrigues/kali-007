@@ -213,7 +213,12 @@ com tipos inesperados retornam None para impedir execução permissiva.
             # {"type": "string", "value": "..."} em vez de uma string JSON.
             # Aceita somente essa forma exata; chaves extras ou tipos divergentes
             # continuam sendo rejeitados como estrutura ambígua.
-            if set(nested_target) == {"type", "value"}:
+            if "type" in nested_target or "value" in nested_target:
+                # A presença de qualquer marcador de envelope tipado exige
+                # exatamente as duas chaves previstas. Não reinterpretar um
+                # envelope adulterado como o formato legado tool/target.
+                if set(nested_target) != {"type", "value"}:
+                    return None
                 if nested_target.get("type") != "string":
                     return None
                 target_value = nested_target.get("value")
