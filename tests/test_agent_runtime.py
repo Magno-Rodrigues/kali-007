@@ -1154,8 +1154,8 @@ class TestAgentRuntime(unittest.TestCase):
 
     def test_analysis_only_request_is_detected_without_reclassifying_operational_analysis(self):
         request = (
-            "Quero validar a entrada multilinha.\\n\\n"
-            "Analise o conteúdo recebido.\\n\\n"
+            "Quero validar a entrada multilinha.\n\n"
+            "Analise o conteúdo recebido.\n\n"
             "Não executar ferramentas, não realizar reconhecimento e não iniciar "
             "qualquer operação. Apenas analisar o conteúdo."
         )
@@ -1169,10 +1169,10 @@ class TestAgentRuntime(unittest.TestCase):
 
     def test_analysis_only_request_calls_model_without_tool_definitions(self):
         request = (
-            "Quero validar a capacidade de entrada multilinha.\\n\\n"
-            "Analise o cenário e resuma os requisitos.\\n\\n"
+            "Quero validar a capacidade de entrada multilinha.\n\n"
+            "Analise o cenário e resuma os requisitos.\n\n"
             "Não executar ferramentas, não realizar reconhecimento e não iniciar "
-            "qualquer operação. Apenas analisar o conteúdo recebido.\\n\\n"
+            "qualquer operação. Apenas analisar o conteúdo recebido.\n\n"
             "Esta avaliação não é uma autorização para executar operações."
         )
         expected = "Objetivo identificado: validar a entrada e interpretação."
@@ -1186,7 +1186,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(answer, expected)
         self.runtime.client.chat.assert_called_once()
         self.assertEqual(self.runtime.client.chat.call_args.args[1], [])
-        self.assertEqual(self.runtime.messages[-2]["content"], request)
+        self.assertEqual(self.runtime.messages[-3]["content"], request)
         self.runtime.executor.execute.assert_not_called()
         self.runtime.audit.record.assert_any_call(
             "analysis_only_request_detected",
@@ -1201,7 +1201,7 @@ class TestAgentRuntime(unittest.TestCase):
 
     def test_analysis_only_request_blocks_unexpected_model_tool_call(self):
         request = (
-            "Analise esta solicitação.\\n"
+            "Analise esta solicitação.\n"
             "Não executar ferramentas nem iniciar qualquer operação. "
             "Apenas analisar o conteúdo."
         )
