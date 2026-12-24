@@ -62,17 +62,25 @@ class _DuckDuckGoResultsParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.results = []
         self._active = None
+        self._result_depth = 0
         self._capture = None
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
         classes = set((attributes.get("class") or "").split())
+        if tag == "div" and "result" in classes and self._active is None:
+            self._active = {"url": "", "title": "", "snippet": ""}
+            self._result_depth = 1
+            return
+        if self._active is None:
+            return
+        if tag == "div":
+            self._result_depth += 1
         if tag == "a" and "result__a" in classes:
-            self._active = {"url": attributes.get("href", ""), "title": ""}
+            self._active["url"] = attributes.get("href", "")
             self._capture = "title"
-        elif self._active is not None and tag in {"a", "div", "td"} and "result__snippet" in classes:
+        elif tag in {"div", "td"} and "result__snippet" in classes:
             self._capture = "snippet"
-            self._active.setdefault("snippet", "")
 
     def handle_endtag(self, tag):
         if self._active is None:
@@ -81,15 +89,17 @@ class _DuckDuckGoResultsParser(HTMLParser):
             self._capture = None
         elif tag in {"div", "td"} and self._capture == "snippet":
             self._capture = None
-        if tag == "div" and self._active.get("title") and self._active.get("url"):
-            self.results.append(self._active)
-            self._active = None
-            self._capture = None
+        if tag == "div":
+            self._result_depth -= 1
+            if self._result_depth <= 0:
+                if self._active.get("title") and self._active.get("url"):
+                    self.results.append(self._active)
+                self._active = None
+                self._capture = None
 
     def handle_data(self, data):
         if self._active is not None and self._capture in {"title", "snippet"}:
             self._active[self._capture] = self._active.get(self._capture, "") + data
-
 
 def _normalize_result_url(raw_url: str) -> str | None:
     if not isinstance(raw_url, str) or not raw_url:
