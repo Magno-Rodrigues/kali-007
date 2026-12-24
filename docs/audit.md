@@ -20,7 +20,8 @@ Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_t
 | capability_discovery_completed | Inventário de capacidades descobertas no PATH e respectivas informações do adaptador |
 | web_search_started / web_search_completed / web_search_failed | Consulta enviada, resultados públicos retornados ou falha da pesquisa, correlacionados por operation_id |
 | web_page_fetch_started / web_page_fetch_completed / web_page_fetch_failed | Leitura de URL previamente retornada, tamanho/truncamento ou falha |
-| web_fetch_blocked | URL não retornada na sessão ou violação das restrições de leitura |\n| web_research_blocked | Pesquisa desabilitada pela configuração local ou chamada não permitida |
+| web_fetch_blocked | URL não retornada na sessão ou violação das restrições de leitura |
+| web_research_blocked | Pesquisa desabilitada pela configuração local ou chamada não permitida |
 | runtime_initialized | Runtime inicializado, com modo, modelo, escopo e identificadores de capacidades disponíveis |
 | mode_changed | Modo operacional alterado |
 | user_request | Solicitação recebida e restrições identificadas |
