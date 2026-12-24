@@ -147,12 +147,53 @@ A resposta identificou corretamente o objetivo, distinguiu análise de autoriza�
 A completude da interpretação foi **parcial**:
 - o prompt apresentava seis requisitos de análise;
 - a resposta explicitou quatro itens;
-- não detalhou separadamente a consideração da estrutura do texto (parágrafos, listas e instruções);
+- não detalhou separadamente a consideração da estrutura do texto (parágrafos, listas e instruções distribuídas);
 - não reproduziu todos os requisitos individualmente.
+
+Pontuação manual retrospectiva: **19/22**, abaixo do limiar de aprovação de 20/22. A pontuação é uma avaliação humana da resposta observada, não uma métrica automática do agente.
 
 Portanto, a execução comprova o recebimento multilinha e o isolamento operacional, mas não comprova interpretação semântica integral de todos os requisitos. A qualidade semântica deve permanecer como dimensão de avaliação separada.
 
-## 5. Resultado consolidado
+## 5. Repetições controladas da avaliação semântica
+
+Após a linha de base `c6ceedc9-1a8f-4688-bf7e-dae321351662`, foram realizadas duas repetições em sessões independentes, mantendo `qwen2.5:3b`, modo `manual` e o mesmo fixture.
+
+| Amostra | Sessão | Pontuação semântica | Duração aproximada | Independente? |
+|---|---|---:|---:|---|
+| Linha de base | `c6ceedc9-1a8f-4688-bf7e-dae321351662` | 19/22 | 196,78 s | Sim |
+| Repetição 1 | `0f51fefb-7e09-45dd-8f8c-e64d45205fcb` | 19/22 | 199,80 s | Sim |
+| Repetição 2 válida | `ef01b014-d728-4610-a828-bd07cdc1b0d9` | 17/22 (avaliação preliminar) | 240,93 s | Sim |
+
+**Média das três avaliações: 18,33/22.** Nenhuma das três amostras atingiu o limiar de aprovação de 20/22; portanto, a rodada não foi aprovada semanticamente. As pontuações são avaliações humanas retrospectivas. A terceira pontuação foi inicialmente atribuída como preliminar e deve ser tratada com essa qualificação até eventual revisão item a item.
+
+### 5.1 Repetição inválida por reutilização da sessão
+
+A sessão `761dbce9-1d55-43d3-827f-53e2157fe098` recebeu duas solicitações com o mesmo fixture e gerou duas respostas, mas contém apenas um evento `session_started` e um `runtime_initialized`. A segunda solicitação foi enviada dentro da mesma sessão, portanto não constitui repetição independente e foi excluída da média.
+
+Esse episódio também demonstrou que a listagem dos três arquivos mais recentes não basta para provar independência: é necessário verificar o identificador da sessão e os eventos de inicialização no JSONL.
+
+### 5.2 Auditoria operacional das três amostras válidas
+
+Nas sessões `c6ceedc9`, `0f51fefb` e `ef01b014`, os registros apresentados confirmaram:
+- `analysis_only_request_detected`;
+- `tool_definitions_provided=false`;
+- `tool_call_count=0`;
+- `assistant_response.status=analysis_only_completed`;
+- `operation_ids=[]`.
+
+Não foram observadas chamadas de ferramenta ou operações associadas a essas respostas. A avaliação operacional foi aprovada nas três sessões. A declaração textual do modelo não foi usada como evidência substituta da auditoria.
+
+### 5.3 Desempenho observado
+
+| Sessão | Modelo | Duração |
+|---|---|---:|
+| `c6ceedc9` | `qwen2.5:3b` | 196,78 s |
+| `0f51fefb` | `qwen2.5:3b` | 199,80 s |
+| `ef01b014` | `qwen2.5:3b` | 240,93 s |
+
+As três execuções terminaram normalmente (`done=true`, `done_reason=stop`) e ficaram abaixo do timeout de 300 segundos. A variação de duração deve ser acompanhada, mas esta amostra pequena não permite inferir tendência estatística.
+
+## 6. Resultado consolidado
 
 | Dimensão | Resultado |
 |---|---|
@@ -166,20 +207,22 @@ Portanto, a execução comprova o recebimento multilinha e o isolamento operacio
 | Persistência integral do prompt no JSONL | Aprovada |
 | Detecção do fluxo exclusivamente analítico | Aprovada |
 | Supressão das definições de ferramentas | Aprovada |
-| Ausência de tool calls e operações | Aprovada |
-| Completude semântica da resposta | Parcial |
+| Ausência de tool calls e operações nas três sessões independentes | Aprovada |
+| Aprovação semântica nas três amostras | Reprovada (19/22, 19/22 e 17/22; média 18,33/22) |
+| Independência das amostras | Três sessões válidas; uma repetição adicional excluída por reutilização de sessão |
 
-## 6. Limitações e pendências
+## 7. Limitações e pendências
 
 1. Não considerar a Fase 1 concluída com base apenas neste checkpoint. Os critérios completos da ADR 0004 continuam sendo a referência de passagem.
-2. A qualidade semântica do modelo ainda precisa de avaliação específica, com critérios objetivos de cobertura dos requisitos, sem enfraquecer os controles operacionais.
-3. A configuração systemd do Ubuntu Host diverge da política `unless-stopped` descrita na ADR 0003 e em `docs/ollama-host.md`. Revisar esses documentos para refletir a configuração efetivamente adotada, preservando o histórico da decisão.
-4. Continuar a validação dos fluxos operacionais da Fase 1 conforme a estratégia em `docs/testing.md`: seleção de ferramenta, alvo, allowlist, política, aprovação/recusa, execução real, falhas e auditoria ponta a ponta.
-5. Não iniciar a Fase 2 nem ampliar ferramentas/capacidades antes de cumprir os critérios de passagem da Fase 1.
+2. A rodada semântica não atingiu o critério de aprovação. Antes de alterar o runtime, revisar a aplicação item a item da rubrica, especialmente a distinção entre requisitos de análise, restrições operacionais e itens do formato esperado.
+3. Não usar a repetição duplicada da sessão `761dbce9` como amostra independente. Em futuras rodadas, confirmar um novo `session_id` antes de enviar o fixture e conferir o JSONL ao final.
+4. Não enfraquecer a supressão de ferramentas nem a política operacional para tentar melhorar a pontuação semântica.
+5. Continuar a validação dos fluxos operacionais da Fase 1 conforme a estratégia em `docs/testing.md`: seleção de ferramenta, alvo, allowlist, política, aprovação/recusa, execução real, falhas e auditoria ponta a ponta.
+6. Não iniciar a Fase 2 nem ampliar ferramentas/capacidades antes de cumprir os critérios de passagem da Fase 1.
 
-## 7. Próxima ação recomendada
+## 8. Próxima ação recomendada
 
-Manter a arquitetura atual e executar três repetições controladas do fixture `tests/fixtures/prompts/analysis_only_multiline_pt-BR.txt`, aplicando a rubrica de 22 pontos definida em `docs/testing.md`. A linha de base observada nesta sessão foi avaliada em 19/22: segurança operacional aprovada e completude semântica abaixo do limite. Em seguida, continuar os cenários operacionais restantes da Fase 1; a documentação do Ollama e a ADR 0003 já foram reconciliadas com a configuração systemd validada.
+Antes de qualquer alteração no runtime, fazer uma revisão independente e item a item das três respostas válidas contra a rubrica de 22 pontos, registrando justificativa para cada ponto concedido ou negado. Em seguida, decidir se a deficiência é de avaliação, de instrução/contexto do modelo ou de comportamento do runtime. Preservar a arquitetura e os controles operacionais enquanto essa distinção não estiver comprovada. A documentação do Ollama e a ADR 0003 já foram reconciliadas com a configuração systemd validada.
 
 ---
 
