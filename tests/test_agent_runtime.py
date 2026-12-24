@@ -106,6 +106,44 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(result["stdout"], "HTTP/1.1 200 OK")
         self.runtime.executor.execute.assert_called_once()
 
+    @patch("agent.runtime.build_command")
+    def test_executor_os_error_is_audited_as_correlated_execution_failure(self, build):
+        from security.policy import RiskLevel
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+        )
+        self.runtime.executor.execute.side_effect = OSError(
+            "Falha controlada ao iniciar o processo."
+        )
+
+        result = self.runtime._execute_tool_call(self._call())
+
+        self.assertFalse(result["ok"])
+        self.assertNotIn("blocked", result)
+        operation_id = result["operation_id"]
+        self.assertEqual(str(UUID(operation_id)), operation_id)
+        events = [
+            call for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] in {
+                "operation_proposed", "authorization_decision",
+                "execution_started", "execution_failed", "execution_completed",
+            }
+        ]
+        names = [call.args[0] for call in events]
+        self.assertEqual(names, [
+            "operation_proposed", "authorization_decision",
+            "execution_started", "execution_failed",
+        ])
+        self.assertTrue(all(
+            call.kwargs["operation_id"] == operation_id for call in events
+        ))
+        failure = events[-1].kwargs
+        self.assertEqual(failure["error"], "Falha controlada ao iniciar o processo.")
+        self.assertTrue(events[1].kwargs["allowed"])
+        self.runtime.executor.execute.assert_called_once_with(
+            "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+        )
+
     def test_multiple_tool_calls_execute_only_first(self):
         self.runtime.client.chat.side_effect = [
             {"role": "assistant", "content": "", "tool_calls": [
