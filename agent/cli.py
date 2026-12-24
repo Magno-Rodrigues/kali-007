@@ -138,7 +138,10 @@ def run_cli(configuration: Settings) -> None:
 
     while True:
         try:
-            user_input = _read_multiline_prompt()\n            if user_input is None or not user_input.strip():\n                continue\n            user_input = user_input.strip()
+            user_input = _read_multiline_prompt()
+            if user_input is None or not user_input.strip():
+                continue
+            user_input = user_input.strip()
         except (EOFError, KeyboardInterrupt):
             print("\nEncerrando sessão.")
             break
