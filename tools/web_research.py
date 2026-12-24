@@ -216,6 +216,97 @@ def _search_tavily(query: str, max_results: int, api_key: str) -> list[dict]:
     return _parse_search_results(raw_results, max_results)
 
 
+class _RejectRedirectHandler(HTTPRedirectHandler):
+    """Impede que o endpoint configurado redirecione a requisição para outro destino."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _validate_searxng_base_url(base_url: str) -> str:
+    """Valida endpoint explicitamente configurado pelo operador.
+
+    Endereços privados/locais são permitidos somente para este endpoint de
+    provedor configurado localmente. URLs retornadas pela pesquisa continuam
+    submetidas a _validate_public_url antes de qualquer leitura.
+    """
+    if not isinstance(base_url, str) or not base_url.strip():
+        raise WebResearchError("SEARXNG_URL não foi configurada.")
+    try:
+        parsed = urlsplit(base_url.strip().rstrip("/"))
+        valid = (
+            parsed.scheme in {"http", "https"}
+            and bool(parsed.hostname)
+            and parsed.username is None
+            and parsed.password is None
+            and not parsed.query
+            and not parsed.fragment
+            and parsed.path in {"", "/"}
+            and parsed.port != 0
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise WebResearchError(
+            "SEARXNG_URL inválida; informe somente esquema, host e porta, sem credenciais ou caminho."
+        )
+    return base_url.strip().rstrip("/")
+
+
+def _search_searxng(query: str, max_results: int, base_url: str) -> list[dict]:
+    """Consulta uma instância SearXNG configurada localmente via API JSON."""
+    base = _validate_searxng_base_url(base_url)
+    endpoint = base + "/search?" + urlencode({
+        "q": query.strip(),
+        "format": "json",
+        "pageno": 1,
+        "safesearch": 1,
+    })
+    request = Request(
+        endpoint,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    opener = build_opener(ProxyHandler({}), _RejectRedirectHandler())
+    try:
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+            status = response.getcode()
+            content_type = response.headers.get_content_type()
+            body = response.read(MAX_PAGE_BYTES + 1)
+    except HTTPError as exc:
+        if exc.code == 403:
+            raise WebResearchError(
+                "SearXNG respondeu HTTP 403. Verifique se o formato JSON está habilitado na instância."
+            ) from exc
+        if exc.code == 429:
+            raise WebResearchError("SearXNG respondeu HTTP 429; limite de requisições atingido.") from exc
+        raise WebResearchError(f"SearXNG respondeu HTTP {exc.code}.") from exc
+    except (URLError, TimeoutError, OSError) as exc:
+        raise WebResearchError(f"Falha na pesquisa SearXNG: {exc}") from exc
+    if status != 200:
+        raise WebResearchError(f"SearXNG respondeu HTTP {status}; a pesquisa não foi concluída.")
+    if len(body) > MAX_PAGE_BYTES:
+        raise WebResearchError("A resposta do motor de pesquisa excedeu o limite permitido.")
+    if content_type not in {"application/json", "application/problem+json"}:
+        raise WebResearchError(
+            f"SearXNG retornou Content-Type {content_type}, não JSON; confirme a configuração da instância."
+        )
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise WebResearchError("SearXNG retornou uma resposta JSON inválida.") from exc
+    raw_results = data.get("results") if isinstance(data, dict) else None
+    if not isinstance(raw_results, list):
+        raise WebResearchError("SearXNG retornou uma estrutura JSON de resultados inválida.")
+    results = _parse_search_results(raw_results, max_results)
+    if not results:
+        raise WebResearchError("SearXNG concluiu a consulta, mas não retornou resultados utilizáveis.")
+    return results
+
+
 def _search_duckduckgo_html(query: str, max_results: int) -> list[dict]:
     """Pesquisa por HTML público, sem chave de API ou SDK de fornecedor."""
     _validate_public_url(DUCKDUCKGO_HTML_ENDPOINT)
@@ -270,15 +361,24 @@ def _search_duckduckgo_html(query: str, max_results: int) -> list[dict]:
     return results
 
 
-def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None) -> list[dict]:
-    """Pesquisa via Tavily quando configurada; caso contrário, usa HTML público."""
+def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None,\n               provider: str = "auto", searxng_url: str | None = None) -> list[dict]:
+    """Pesquisa pelo provedor explicitamente selecionado ou pela política auto legada."""
     if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_CHARS:
         raise WebResearchError(f"A consulta deve conter de 1 a {MAX_QUERY_CHARS} caracteres.")
     if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= MAX_RESULTS:
         raise WebResearchError(f"max_results deve estar entre 1 e {MAX_RESULTS}.")
-    if isinstance(api_key, str) and api_key.strip():
+    selected = provider.strip().lower() if isinstance(provider, str) else ""
+    if selected == "auto":
+        selected = "tavily" if isinstance(api_key, str) and api_key.strip() else "duckduckgo_html"
+    if selected == "tavily":
+        if not isinstance(api_key, str) or not api_key.strip():
+            raise WebResearchError("O provedor Tavily exige TAVILY_API_KEY.")
         return _search_tavily(query, max_results, api_key)
-    return _search_duckduckgo_html(query, max_results)
+    if selected == "duckduckgo_html":
+        return _search_duckduckgo_html(query, max_results)
+    if selected == "searxng":
+        return _search_searxng(query, max_results, searxng_url)
+    raise WebResearchError("Provedor web inválido ou não suportado.")
 
 
 def fetch_web_page(url: str) -> dict:
