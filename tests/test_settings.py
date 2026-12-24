@@ -108,8 +108,6 @@ class TestSettings(unittest.TestCase):
             )
         self.assertTrue(result.burp_enabled)
         self.assertEqual(result.burp_port, 8081)
-        self.assertEqual(result.web_search_provider, "searxng")
-        self.assertEqual(result.searxng_url, "http://127.0.0.1:8080")
 
     def test_burp_proxy_cannot_bind_to_non_loopback_address(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -136,6 +134,8 @@ class TestTomlConfiguration(unittest.TestCase):
         self.assertEqual(result.allowed_targets, ("192.168.56.0/24",))
         self.assertTrue(result.burp_enabled)
         self.assertEqual(result.burp_port, 8081)
+        self.assertEqual(result.web_search_provider, "searxng")
+        self.assertEqual(result.searxng_url, "http://127.0.0.1:8080")
 
     def test_invalid_toml_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
