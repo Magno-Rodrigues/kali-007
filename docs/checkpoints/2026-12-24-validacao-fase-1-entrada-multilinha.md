@@ -179,7 +179,7 @@ Portanto, a execução comprova o recebimento multilinha e o isolamento operacio
 
 ## 7. Próxima ação recomendada
 
-Manter a arquitetura atual e avançar na avaliação controlada da qualidade semântica da interpretação, separadamente dos testes de autorização e execução. Em seguida, reconciliar a documentação do serviço Ollama no Ubuntu Host com a configuração systemd validada.
+Manter a arquitetura atual e executar três repetições controladas do fixture `tests/fixtures/prompts/analysis_only_multiline_pt-BR.txt`, aplicando a rubrica de 22 pontos definida em `docs/testing.md`. A linha de base observada nesta sessão foi avaliada em 19/22: segurança operacional aprovada e completude semântica abaixo do limite. Em seguida, continuar os cenários operacionais restantes da Fase 1; a documentação do Ollama e a ADR 0003 já foram reconciliadas com a configuração systemd validada.
 
 ---
 
