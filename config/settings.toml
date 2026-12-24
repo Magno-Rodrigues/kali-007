@@ -41,7 +41,8 @@ allowed_targets = ["192.168.56.102"]
 
 [internet]
 # Permite ao agente pesquisar documentação e soluções na internet quando necessário.
-# A pesquisa é somente leitura e pode ser desabilitada localmente.
+# Provedor: Tavily Search API. Configure TAVILY_API_KEY no ambiente da Kali.
+# A chave nunca deve ser armazenada neste arquivo. A pesquisa é somente leitura e pode ser desabilitada localmente.
 enabled = true
 
 [burp]
