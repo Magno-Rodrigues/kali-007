@@ -33,12 +33,13 @@ class TestTomlConfiguration(unittest.TestCase):
     def test_toml_values_are_loaded(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
-            path.write_text('[ollama]\nmodel="qwen3:8b"\nthink=true\ntimeout_seconds=240\n[agent]\nmax_turns=4\n[scope]\nallowed_targets=["192.168.56.0/24"]\n', encoding="utf-8")
+            path.write_text('[ollama]\nmodel="qwen3:8b"\nthink=true\ntimeout_seconds=240\n[agent]\nmax_turns=4\nmax_input_chars=120000\n[scope]\nallowed_targets=["192.168.56.0/24"]\n', encoding="utf-8")
             result = load_settings(path, environ={})
         self.assertEqual(result.ollama_model, "qwen3:8b")
         self.assertTrue(result.ollama_think)
         self.assertEqual(result.ollama_timeout_seconds, 240)
         self.assertEqual(result.max_turns, 4)
+        self.assertEqual(result.max_input_chars, 120000)
         self.assertEqual(result.max_history_turns, 6)
         self.assertEqual(result.allowed_targets, ("192.168.56.0/24",))
 
@@ -65,6 +66,9 @@ class TestConfigurationPrecedence(unittest.TestCase):
             path.write_text('[ollama]\nmodel="qwen2.5:3b"\n', encoding="utf-8")
             result = load_settings(path, environ={"KALI_OLLAMA_MODEL": "qwen3:8b"})
         self.assertEqual(result.ollama_model, "qwen3:8b")
+
+    def test_environment_configures_maximum_prompt_size(self):
+        self.assertEqual(load_settings(environ={"KALI_MAX_INPUT_CHARS": "80000"}).max_input_chars, 80000)
 
     def test_environment_can_enable_thinking(self):
         result = load_settings(environ={"KALI_OLLAMA_THINK": "true"})
