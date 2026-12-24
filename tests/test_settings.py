@@ -19,6 +19,19 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(result.max_history_turns, 6)
         self.assertEqual(result.max_input_chars, 100000)
 
+    def test_internet_research_is_enabled_by_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = load_settings(Path(directory) / "missing.toml", environ={})
+        self.assertTrue(result.internet_enabled)
+
+    def test_environment_can_disable_internet_research(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = load_settings(
+                Path(directory) / "missing.toml",
+                environ={"KALI_INTERNET_ENABLED": "false"},
+            )
+        self.assertFalse(result.internet_enabled)
+
     def test_settings_are_immutable(self):
         with self.assertRaises(AttributeError):
             settings.ollama_model = "changed"
