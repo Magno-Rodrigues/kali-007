@@ -40,7 +40,7 @@ directory = "audit/logs"
 allowed_targets = ["192.168.56.102"]
 
 [burp]
-# O agente inicia o Burp quando uma ferramenta HTTP precisa do proxy.
+# Habilita o modelo a solicitar o Burp por operação (use_burp=true); não força seu uso.
 enabled = true
 # O listener permanece restrito ao loopback da própria Kali.
 host = "127.0.0.1"
