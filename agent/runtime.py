@@ -730,9 +730,9 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         lines.append("O Burp é um proxy HTTP opcional; não é uma ferramenta independente de reconhecimento.")
         lines.append("")
         if self.internet_enabled:
-            lines.append("Pesquisa web: disponível via Tavily (web_search/web_fetch, somente leitura).")
+            lines.append("Pesquisa web: disponível via " + ("Tavily" if self.web_search_provider == "tavily" else "DuckDuckGo HTML (sem chave de API)") + " (web_search/web_fetch, somente leitura).")
         else:
-            lines.append("Pesquisa web: indisponível nesta sessão (configuração ou chave Tavily ausente).")
+            lines.append("Pesquisa web: indisponível nesta sessão (recurso desabilitado na configuração).")
         lines.append("A descoberta não executa ferramentas, não inicia o Burp e não acessa alvos.")
         return "\n".join(lines)
 
