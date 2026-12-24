@@ -2,13 +2,13 @@
 
 ## Visão geral
 
-O kali-007 é um agente CLI local para reconhecimento e análise de segurança em alvos autorizados. O modelo auxilia no planejamento e na interpretação; não é a autoridade de segurança nem executa comandos diretamente.
+O kali-007 é um agente CLI local orientado a objetivos para reconhecimento e análise de segurança em alvos autorizados. Na inicialização, descobre capacidades disponíveis no ambiente e apresenta ao modelo um catálogo construído dinamicamente. O agente planeja e seleciona recursos; a aplicação permanece a autoridade de segurança e não executa comandos livres do modelo.
 
 ## Componentes
 
 1. **Interface:** main.py e agent/cli.py recebem mensagens e comandos do operador.
 2. **Runtime:** agent/runtime.py coordena o diálogo, interpreta chamadas estruturadas e controla o ciclo do agente.
-3. **Cliente Ollama:** llm/ollama_client.py comunica-se com a API /api/chat.
+3. **Capability Discovery:** tools/discovery.py identifica executáveis presentes no PATH para os quais existem adaptadores internos suportados; o inventário é registrado por sessão.\n4. **Cliente Ollama:** llm/ollama_client.py comunica-se com a API /api/chat.
 4. **Política e registro:** security/policy.py e tools/registry.py validam alvo, ferramenta, argumentos e autorização; constroem argumentos permitidos.
 5. **Executor e integração Burp:** tools/executor.py executa processos sem shell. O modelo pode solicitar o Burp Proxy por operação (`use_burp=true`); a configuração local habilita ou desabilita essa capacidade. O executor inicia/verifica o listener somente quando solicitado e autorizado.
 6. **Auditoria:** audit/logger.py registra decisões e resultados.
@@ -43,7 +43,7 @@ flowchart TD
 ## Fronteiras de confiança
 
 - A resposta do modelo é entrada não confiável e não concede permissões.
-- Somente ferramentas registradas em tools/registry.py podem ser executadas.
+- Somente capacidades descobertas na sessão e cobertas por adaptadores com contratos e políticas locais podem ser executadas. A presença de um binário no PATH, isoladamente, não autoriza sua execução.
 - O alvo deve pertencer a allowed_targets; estar na rede local não significa autorização.
 - A política local decide se a operação pode prosseguir.
 - No modo manual, cada operação elegível exige aprovação explícita.
@@ -57,7 +57,7 @@ O runtime limita os ciclos do modelo e o histórico conversacional. No máximo u
 
 ## Dependências e escopo
 
-A configuração é carregada por config/settings.py. Ferramentas externas precisam estar instaladas e disponíveis no PATH. OWASP Broken Web Applications é um possível alvo, não uma dependência arquitetural. Alvos locais e remotos autorizados usam o mesmo mecanismo de escopo.
+A configuração é carregada por config/settings.py. Executáveis dos adaptadores internos precisam estar instalados e disponíveis no PATH para serem expostos ao modelo. A arquitetura prevê provedores de adaptadores extensíveis; ferramentas arbitrárias sem adaptador não podem ser executadas. OWASP Broken Web Applications é um possível alvo, não uma dependência arquitetural. Alvos locais e remotos autorizados usam o mesmo mecanismo de escopo.
 
 ## Limites do MVP
 
@@ -85,3 +85,14 @@ Não há shell arbitrária, exploração ativa, persistência, exfiltração ou 
 - [Configuração](configuration.md)
 - [Testes](testing.md)
 - [README](../README.md)
+
+
+## Descoberta dinâmica de capacidades
+
+O inventário é criado em tempo de inicialização por `tools/discovery.py`. A implementação inicial verifica a presença dos executáveis associados aos adaptadores internos (`curl`, `whatweb`, `nmap` e `nikto`). O runtime injeta no contexto do modelo somente as capacidades encontradas, filtra o schema Ollama pelo mesmo inventário e registra `capability_discovery_completed`.
+
+O inventário é uma fotografia da disponibilidade no início da sessão. O executor e a política continuam validando a capacidade no momento da operação, pois o executável pode desaparecer ou mudar após a descoberta.
+
+**Limite explícito:** localizar um binário não é suficiente para executá-lo. Ferramentas sem adaptador validado não são expostas como chamadas executáveis. A extensão por provedores/entry points de adaptadores está definida na [ADR 0005](adr/0005-descoberta-dinamica-de-capacidades.md), mas ainda é uma etapa posterior. Não existe execução de shell arbitrária.
+
+A autonomia desejada é orientada a objetivos: o operador informa o resultado que pretende alcançar; o agente avalia o catálogo disponível, escolhe a capacidade adequada, analisa cada resultado e replaneja. O catálogo não deve ser codificado como uma lista fixa no prompt. Escopo, risco, aprovação, limites e auditoria permanecem sob autoridade da aplicação.
