@@ -87,6 +87,7 @@ A leitura de páginas permanece no adaptador local `web_fetch`; o mecanismo de p
 ## Documentos relacionados
 
 - [ADR 0005 — Descoberta dinâmica de capacidades](adr/0005-descoberta-dinamica-de-capacidades.md)
+- [ADR 0006 — Pesquisa web independente de provedor](adr/0006-pesquisa-web-independente-de-provedor.md)
 
 - [Auditoria](audit.md)
 - [Política de segurança](security-policy.md)
