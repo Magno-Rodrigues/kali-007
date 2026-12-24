@@ -60,7 +60,10 @@ nunca inferidas de uma resposta textual do modelo.
         self.audit = AuditLogger(configuration.audit_directory)
         self.mode = configuration.default_mode
         self.available_tools = discover_available_tools()
-        self.internet_enabled = configuration.internet_enabled and bool(configuration.tavily_api_key)
+        self.internet_enabled = configuration.internet_enabled
+        self.web_search_provider = (
+            "tavily" if configuration.tavily_api_key else "duckduckgo_html"
+        )
         self._known_web_urls = set()
         capability_lines = [
             f"- {name}: {details['description']} (risco {details['risk']}; executável {details['executable']})"
@@ -72,12 +75,11 @@ nunca inferidas de uma resposta textual do modelo.
             else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
         internet_capability = (
-            "Pesquisa web disponível: sim, via Tavily Search API. Use web_search/web_fetch quando necessário.\n"
+            ("Pesquisa web disponível: sim, via Tavily Search API.\\n"
+             if self.web_search_provider == "tavily" else
+             "Pesquisa web disponível: sim, via DuckDuckGo HTML (sem chave de API).\\n")
             if self.internet_enabled else
-            "Pesquisa web disponível: não. "
-            + ("Configure TAVILY_API_KEY para habilitar o provedor Tavily.\n"
-               if configuration.internet_enabled else
-               "O recurso foi desabilitado pela configuração local.\n")
+            "Pesquisa web disponível: não. O recurso foi desabilitado pela configuração local.\\n"
         )
         if not configuration.burp_enabled:
             burp_state = "desabilitado na configuração"
@@ -104,7 +106,7 @@ nunca inferidas de uma resposta textual do modelo.
                           available_count=len(self.available_tools),
                           internet_research_enabled=self.internet_enabled,
                           internet_research_configured=configuration.internet_enabled,
-                          web_search_provider="tavily",
+                          web_search_provider=self.web_search_provider,
                           burp_discovery=self.burp_status)
         self.audit.record("runtime_initialized", mode=self.mode.value,
                           model=configuration.ollama_model,
@@ -944,7 +946,7 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
                                   reason="invalid_result_limit")
                 return {"ok": False, "blocked": True, "error": "max_results deve estar entre 1 e 5."}
             self.audit.record("web_search_started", operation_id=operation_id, query=query.strip(),
-                              max_results=max_results, read_only=True)
+                              max_results=max_results, provider=self.web_search_provider, read_only=True)
             try:
                 results = search_web(query, max_results=max_results,
                                      api_key=self.configuration.tavily_api_key)
@@ -954,7 +956,7 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
             for result in results:
                 self._known_web_urls.add(result["url"])
             self.audit.record("web_search_completed", operation_id=operation_id,
-                              result_count=len(results), results=results, read_only=True)
+                              provider=self.web_search_provider, result_count=len(results), results=results, read_only=True)
             return {"ok": True, "operation_id": operation_id, "query": query.strip(),
                     "results": results, "untrusted_external_content": True}
         if function_name == "web_fetch":
