@@ -35,6 +35,7 @@ class Settings:
     max_command_timeout_seconds: int
     max_plan_steps: int
     max_output_chars: int
+    max_input_chars: int
     max_turns: int
     max_history_turns: int
     allowed_targets: tuple[str, ...]
@@ -50,6 +51,7 @@ DEFAULT_VALUES = {
     "max_command_timeout_seconds": 300,
     "max_plan_steps": 20,
     "max_output_chars": 20000,
+    "max_input_chars": 100000,
     "max_turns": 8,
     "max_history_turns": 6,
     "allowed_targets": ("192.168.56.102",),
@@ -64,6 +66,7 @@ ENVIRONMENT_VARIABLES = {
     "KALI_MAX_COMMAND_TIMEOUT_SECONDS": "max_command_timeout_seconds",
     "KALI_MAX_PLAN_STEPS": "max_plan_steps",
     "KALI_MAX_OUTPUT_CHARS": "max_output_chars",
+    "KALI_MAX_INPUT_CHARS": "max_input_chars",
     "KALI_AGENT_MAX_TURNS": "max_turns",
     "KALI_AGENT_MAX_HISTORY_TURNS": "max_history_turns",
 }
@@ -75,7 +78,7 @@ TOML_MAPPING = {
         "think": "ollama_think",
     },
     "agent": {"default_mode": "default_mode", "max_turns": "max_turns", "max_history_turns": "max_history_turns"},
-    "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars"},
+    "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars", "max_input_chars": "max_input_chars"},
     "audit": {"directory": "audit_directory"},
     "scope": {"allowed_targets": "allowed_targets"},
 }
@@ -118,7 +121,7 @@ def _parse_environment_value(field: str, value: str):
         if normalized not in {"true", "false", "1", "0", "yes", "no"}:
             raise ConfigurationError("A configuração 'ollama_think' deve ser booleana.")
         return normalized in {"true", "1", "yes"}
-    integer_fields = {"ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_turns", "max_history_turns"}
+    integer_fields = {"ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_input_chars", "max_turns", "max_history_turns"}
     if field in integer_fields:
         try:
             return int(value)
@@ -183,7 +186,7 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
     return Settings(url.rstrip("/"), model.strip(), values["ollama_timeout_seconds"],
                     values["ollama_think"], mode, audit.resolve(),
                     values["max_command_timeout_seconds"], values["max_plan_steps"],
-                    values["max_output_chars"], values["max_turns"],
+                    values["max_output_chars"], values["max_input_chars"], values["max_turns"],
                     values["max_history_turns"], tuple(normalized))
 
 
