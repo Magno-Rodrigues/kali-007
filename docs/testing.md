@@ -20,7 +20,7 @@ python3 -m unittest discover -s tests -v
 | Executor | Execução sem shell, timeout, retorno e limite de saída |
 | Ollama | Respostas válidas, falhas HTTP, conexão e JSON inválido |
 | Runtime | Chamadas estruturadas, restrições, bloqueios, limites e replanejamento |
-| Auditoria | Arquivo JSONL, envelope, serialização, persistência e permissões POSIX |
+| Auditoria | Arquivo JSONL, envelope, serialização, persistência, permissões POSIX e correlação por operation_id entre recebimento, proposta, autorização e execução |
 
 ## Apresentação dos resultados das ferramentas
 
