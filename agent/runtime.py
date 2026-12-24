@@ -65,9 +65,9 @@ nunca inferidas de uma resposta textual do modelo.
             for name, details in self.available_tools.items()
         ]
         capability_context = (
-            "Capacidades descobertas nesta sessão:\\n" + "\\n".join(capability_lines) + "\\n"
+            "Capacidades descobertas nesta sessão:\n" + "\n".join(capability_lines) + "\n"
             if capability_lines
-            else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\\n"
+            else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
         burp_capability = (
             "Burp Proxy disponível: sim. Você pode selecionar use_burp=true "
@@ -76,7 +76,7 @@ nunca inferidas de uma resposta textual do modelo.
             if configuration.burp_enabled else
             "Burp Proxy disponível: não. Mantenha use_burp=false; a capacidade está desabilitada pela configuração local.\n"
         )
-        self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + burp_capability}]
+        self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + capability_context + burp_capability}]
         self.plan_steps = 0
         # Evita repetir uma operação idêntica durante a mesma sessão sem nova justificativa.
         self._executed_operations = set()
