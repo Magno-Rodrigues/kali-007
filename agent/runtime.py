@@ -582,7 +582,7 @@ execução. Menções a ferramentas ou alvos, isoladamente, não autorizam nem
 classificam uma solicitação como operacional.
 """
         analysis_intent = re.search(
-            r"\b(?:analise|analisar|interprete|interpretar|resuma|resumir|"
+            r"\b(?:analise|análise|analisar|interprete|interpretar|resuma|resumir|"
             r"avalie|avaliar|avaliação|avaliacao|validar|valide)\b",
             user_input,
             re.IGNORECASE,
