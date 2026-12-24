@@ -73,7 +73,7 @@ Não há shell arbitrária, exploração ativa, persistência, exfiltração ou 
 | Ollama | llm/ollama_client.py |
 | Configuração | config/settings.py e config/settings.toml |
 | Política | security/policy.py |
-| Ferramentas | tools/registry.py |
+| Descoberta de capacidades | tools/discovery.py |\n| Catálogo de adaptadores | tools/registry.py |
 | Execução | tools/executor.py |
 | Integração Burp | integrations/burp.py |
 | Auditoria | audit/logger.py |
