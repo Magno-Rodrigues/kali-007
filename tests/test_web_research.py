@@ -1,10 +1,11 @@
-"""Testes da pesquisa web controlada."""
+"""Testes da pesquisa web controlada via Tavily."""
 
+import json
 import unittest
 from unittest.mock import patch
 
 from tools.web_research import (
-    SEARCH_ENDPOINT,
+    TAVILY_SEARCH_ENDPOINT,
     WebResearchError,
     _normalize_result_url,
     _validate_public_url,
@@ -16,30 +17,49 @@ from tools.web_research import (
 class TestWebResearch(unittest.TestCase):
     def test_search_rejects_empty_or_oversized_query(self):
         with self.assertRaises(WebResearchError):
-            search_web(" ")
+            search_web(" ", api_key="tvly-test")
         with self.assertRaises(WebResearchError):
-            search_web("x" * 301)
+            search_web("x" * 301, api_key="tvly-test")
 
-    def test_search_parses_results_and_limits_count(self):
-        html = b"""
-        <div class='result'>
-          <a class='result__a' href='https://example.org/docs'>Official docs</a>
-          <a class='result__snippet'>Reference documentation</a>
-        </div>
-        <div class='result'>
-          <a class='result__a' href='https://example.net/guide'>Guide</a>
-          <div class='result__snippet'>Practical guide</div>
-        </div>
-        """
+    def test_search_requires_api_key(self):
+        with self.assertRaisesRegex(WebResearchError, "TAVILY_API_KEY"):
+            search_web("official documentation")
+
+    def test_search_parses_tavily_results_and_limits_count(self):
+        payload = {
+            "results": [
+                {"title": "Official docs", "url": "https://example.org/docs",
+                 "content": "Reference documentation", "score": 0.9},
+                {"title": "Guide", "url": "https://example.net/guide",
+                 "content": "Practical guide", "score": 0.8},
+            ]
+        }
         response = unittest.mock.MagicMock()
-        response.__enter__.return_value.read.return_value = html
-        with patch("tools.web_research._validate_public_url", return_value=SEARCH_ENDPOINT), patch("tools.web_research._opener") as opener:
+        response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+        with patch("tools.web_research._validate_public_url", return_value=TAVILY_SEARCH_ENDPOINT), \
+             patch("tools.web_research._opener") as opener:
             opener.return_value.open.return_value = response
-            results = search_web("security tool docs", max_results=1)
+            results = search_web("security tool docs", max_results=1, api_key="tvly-test")
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["title"], "Official docs")
         self.assertEqual(results[0]["url"], "https://example.org/docs")
         self.assertEqual(results[0]["snippet"], "Reference documentation")
+        request = opener.return_value.open.call_args.args[0]
+        self.assertEqual(request.full_url, TAVILY_SEARCH_ENDPOINT)
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(request.get_header("Authorization"), "Bearer tvly-test")
+        self.assertEqual(json.loads(request.data)["search_depth"], "basic")
+        self.assertFalse(json.loads(request.data)["include_raw_content"])
+        self.assertFalse(json.loads(request.data)["include_answer"])
+
+    def test_search_rejects_invalid_json_response(self):
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"not-json"
+        with patch("tools.web_research._validate_public_url", return_value=TAVILY_SEARCH_ENDPOINT), \
+             patch("tools.web_research._opener") as opener:
+            opener.return_value.open.return_value = response
+            with self.assertRaisesRegex(WebResearchError, "JSON inválida"):
+                search_web("documentation", api_key="tvly-test")
 
     def test_rejects_non_http_and_credentials(self):
         self.assertIsNone(_normalize_result_url("file:///etc/passwd"))
