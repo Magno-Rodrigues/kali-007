@@ -1,8 +1,7 @@
 """Testes do ciclo de vida controlado do Burp Proxy local."""
 
-import subprocess
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from integrations.burp import BurpProxyError, BurpProxyManager
 
@@ -44,10 +43,8 @@ class TestBurpProxyManager(unittest.TestCase):
         process.pid = 1234
         process.poll.return_value = None
         popen.return_value = process
-        connect.side_effect = [OSError("not ready"), Mock(), Mock()]
-        connect.side_effect[1].__enter__ = Mock()
-        connect.side_effect[1].__exit__ = Mock(return_value=False)
-        manager = BurpProxyManager(enabled=True, startup_timeout=2)
+        connect.side_effect = [OSError("not ready"), MagicMock(), MagicMock()]
+                manager = BurpProxyManager(enabled=True, startup_timeout=2)
 
         result = manager.ensure_running()
 
