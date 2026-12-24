@@ -8,10 +8,11 @@ O kali-007 é um agente CLI local orientado a objetivos para reconhecimento e an
 
 1. **Interface:** main.py e agent/cli.py recebem mensagens e comandos do operador.
 2. **Runtime:** agent/runtime.py coordena o diálogo, interpreta chamadas estruturadas e controla o ciclo do agente.
-3. **Capability Discovery:** tools/discovery.py identifica executáveis presentes no PATH para os quais existem adaptadores internos suportados; o inventário é registrado por sessão.\n4. **Cliente Ollama:** llm/ollama_client.py comunica-se com a API /api/chat.
+3. **Capability Discovery:** tools/discovery.py identifica executáveis presentes no PATH para os quais existem adaptadores internos suportados; o inventário é registrado por sessão.
+4. **Cliente Ollama:** llm/ollama_client.py comunica-se com a API /api/chat.
 5. **Catálogo e política:** tools/registry.py publica schemas filtrados pelo inventário; security/policy.py valida alvo, capacidade, argumentos e autorização.
 6. **Executor e integração Burp:** tools/executor.py executa operações construídas por adaptadores, sem shell. O modelo pode solicitar o Burp Proxy por operação (`use_burp=true`); a configuração local habilita ou desabilita essa capacidade. O executor inicia/verifica o listener somente quando solicitado e autorizado.
-6. **Auditoria:** audit/logger.py registra decisões e resultados.
+7. **Auditoria:** audit/logger.py registra decisões e resultados.
 
 ## Fluxo
 
