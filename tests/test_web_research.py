@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.web_research import (
+    SEARCH_ENDPOINT,
     WebResearchError,
     _normalize_result_url,
     _validate_public_url,
@@ -32,12 +33,14 @@ class TestWebResearch(unittest.TestCase):
         """
         response = unittest.mock.MagicMock()
         response.__enter__.return_value.read.return_value = html
-        with patch("tools.web_research._opener") as opener:
+        with patch("tools.web_research._validate_public_url", return_value=SEARCH_ENDPOINT), \\
+             patch("tools.web_research._opener") as opener:
             opener.return_value.open.return_value = response
             results = search_web("security tool docs", max_results=1)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["title"], "Official docs")
         self.assertEqual(results[0]["url"], "https://example.org/docs")
+        self.assertEqual(results[0]["snippet"], "Reference documentation")
 
     def test_rejects_non_http_and_credentials(self):
         self.assertIsNone(_normalize_result_url("file:///etc/passwd"))
