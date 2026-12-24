@@ -47,10 +47,15 @@ uma conclusão normal do processo.
         if self.configuration.burp_enabled and tool_name in {"http_head", "whatweb", "nikto"}:
             self.burp.ensure_running()
             proxy_url = f"http://{self.configuration.burp_host}:{self.configuration.burp_port}"
-        command, _, _ = build_command(
-            tool_name, arguments, self.configuration.allowed_targets,
-            proxy_url=proxy_url,
-        )
+        if proxy_url is None:
+            command, _, _ = build_command(
+                tool_name, arguments, self.configuration.allowed_targets
+            )
+        else:
+            command, _, _ = build_command(
+                tool_name, arguments, self.configuration.allowed_targets,
+                proxy_url=proxy_url,
+            )
         started = time.perf_counter()
         try:
             result = subprocess.run(
