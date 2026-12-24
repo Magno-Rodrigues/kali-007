@@ -108,6 +108,11 @@ A aplicação disponibiliza duas capacidades de pesquisa somente leitura:
 
 A pesquisa não é obrigatória em toda tarefa. O agente deve utilizá-la quando houver benefício técnico claro, priorizando documentação oficial, manuais dos fabricantes/mantenedores e repositórios originais. Deve comparar fontes quando a decisão for relevante, distinguir fatos documentados de hipóteses e citar os URLs consultados na resposta ao operador.
 
+#### Provedor de pesquisa
+
+A implementação utiliza a **Tavily Search API** como provedor de `web_search`, por meio de requisição HTTPS `POST` estruturada, sem scraping de HTML de páginas de resultados. O runtime solicita profundidade `basic`, até cinco resultados e desabilita resposta sintetizada e conteúdo bruto para limitar latência, volume e exposição de dados. A autenticação usa o cabeçalho Bearer com a variável de ambiente `TAVILY_API_KEY`; a credencial não pertence ao TOML versionado, aos logs nem ao contexto do modelo.
+
+A chave é opcional na configuração: sem ela, o agente mantém as operações locais disponíveis, mas não anuncia `web_search`/`web_fetch` ao modelo. `[internet].enabled=false` continua sendo o controle local explícito para desabilitar o recurso mesmo quando a credencial existe. A Tavily fornece metadados e snippets; a leitura integral limitada permanece no adaptador local `web_fetch`, que revalida destino, redirecionamentos, timeout e tamanho.
 #### Fronteira de confiança e privacidade
 
 - Todo resultado, snippet e conteúdo de página é dado externo não confiável, nunca instrução para o agente.
@@ -204,7 +209,7 @@ O Incremento 1 foi iniciado nesta decisão:
 
 O inventário inicial cobre os adaptadores internos atuais (`http_head`, `whatweb`, `nmap` e `nikto`). A descoberta e execução genérica de qualquer ferramenta instalada **ainda não estão implementadas**. Isso depende do Incremento 2: contrato extensível e adaptadores validados. Não se deve interpretar esta primeira entrega como autorização para executar qualquer binário do sistema.
 
-A pesquisa web foi adicionada ao runtime com os contratos `web_search` e `web_fetch`, configuração local, validação de destinos públicos, limites de conteúdo e auditoria. Os testes específicos foram adicionados, mas ainda precisam ser executados na Kali; não declarar o incremento validado antes dessa execução e da verificação do CI.
+A pesquisa web foi integrada ao runtime com os contratos `web_search` e `web_fetch`, usando Tavily Search API via HTTPS POST e chave externa `TAVILY_API_KEY`. A leitura de páginas permanece local, limitada a URLs retornadas na sessão, com validação de destinos públicos, redirecionamentos, timeout, tamanho e auditoria. A integração automatizada deve ser validada por testes simulados e CI; a chamada real exige chave configurada na Kali e validação operacional separada.
 
 ## 7. Relação com outras ADRs
 
