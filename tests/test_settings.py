@@ -108,6 +108,8 @@ class TestSettings(unittest.TestCase):
             )
         self.assertTrue(result.burp_enabled)
         self.assertEqual(result.burp_port, 8081)
+        self.assertEqual(result.web_search_provider, "searxng")
+        self.assertEqual(result.searxng_url, "http://127.0.0.1:8080")
 
     def test_burp_proxy_cannot_bind_to_non_loopback_address(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -123,7 +125,7 @@ class TestTomlConfiguration(unittest.TestCase):
     def test_toml_values_are_loaded(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
-            path.write_text('[ollama]\nmodel="qwen3:8b"\nthink=true\ntimeout_seconds=240\n[agent]\nmax_turns=4\nmax_input_chars=120000\n[scope]\nallowed_targets=["192.168.56.0/24"]\n[burp]\nenabled=true\nport=8081\n', encoding="utf-8")
+            path.write_text('[ollama]\nmodel="qwen3:8b"\nthink=true\ntimeout_seconds=240\n[agent]\nmax_turns=4\nmax_input_chars=120000\n[scope]\nallowed_targets=["192.168.56.0/24"]\n[burp]\nenabled=true\nport=8081\n[internet]\nprovider="searxng"\nsearxng_url="http://127.0.0.1:8080"\n', encoding="utf-8")
             result = load_settings(path, environ={})
         self.assertEqual(result.ollama_model, "qwen3:8b")
         self.assertTrue(result.ollama_think)
