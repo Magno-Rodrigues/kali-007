@@ -33,8 +33,7 @@ class TestWebResearch(unittest.TestCase):
         """
         response = unittest.mock.MagicMock()
         response.__enter__.return_value.read.return_value = html
-        with patch("tools.web_research._validate_public_url", return_value=SEARCH_ENDPOINT), \\
-             patch("tools.web_research._opener") as opener:
+        with patch("tools.web_research._validate_public_url", return_value=SEARCH_ENDPOINT), patch("tools.web_research._opener") as opener:
             opener.return_value.open.return_value = response
             results = search_web("security tool docs", max_results=1)
         self.assertEqual(len(results), 1)
