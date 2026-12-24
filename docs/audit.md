@@ -10,7 +10,7 @@ AuditLogger cria um UUID por sessão e grava em audit/logs/session-<session_id>.
 
 ## Envelope
 
-Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_type e campos específicos do evento. Valores não serializáveis são convertidos para texto pelo serializador.
+Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_type e campos específicos do evento. Cada chamada estruturada recebida recebe um operation_id (UUID), propagado pelos eventos de recebimento, proposta, decisão de autorização e execução. Valores não serializáveis são convertidos para texto pelo serializador.
 
 ## Taxonomia implementada
 
@@ -24,7 +24,8 @@ Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_t
 | model_response | Resposta do modelo e quantidade de chamadas propostas |
 | model_request_failed | Falha de comunicação com o modelo |
 | model_response_invalid | Resposta do modelo em formato inválido |
-| tool_call_received | Chamada estruturada recebida |
+| tool_call_received | Chamada estruturada recebida, com operation_id |
+| operation_proposed / authorization_decision / execution_started / execution_failed / execution_completed | Ciclo de vida da operação, correlacionado pelo mesmo operation_id |
 | tool_call_invalid | Estrutura da chamada inválida |
 | tool_call_rejected | Chamada rejeitada por restrição ou formato |
 | operator_tool_constraint_applied | Ferramenta exigida pelo operador completada na chamada |
@@ -40,7 +41,7 @@ Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_t
 
 ## Reconstrução de uma operação
 
-Uma execução aprovada normalmente apresenta user_request, model_response, tool_call_received, operation_proposed, authorization_decision com allowed=true, execution_started, execution_completed e assistant_response. Fluxos bloqueados ou com falha não apresentam necessariamente todos esses eventos. A ausência de execution_started e execution_completed ajuda a distinguir proposta de execução.
+Uma execução aprovada normalmente apresenta user_request, model_response, tool_call_received, operation_proposed, authorization_decision com allowed=true, execution_started, execution_completed e assistant_response. Os eventos tool_call_received, operation_proposed, authorization_decision, execution_started e execution_completed da mesma chamada compartilham o mesmo operation_id. O campo operation_id identifica uma tentativa de operação, inclusive quando ela é bloqueada após a chamada ser recebida; session_id continua identificando a sessão inteira. Fluxos bloqueados ou com falha não apresentam necessariamente todos esses eventos. A ausência de execution_started e execution_completed ajuda a distinguir proposta de execução.
 
 ## Campos de execução
 
@@ -48,7 +49,7 @@ execution_completed pode conter tool, target, command, return_code, timed_out, s
 
 ## Correlação
 
-Para reconstruir uma sessão, selecione o arquivo pelo UUID, leia as linhas em ordem, agrupe pelo session_id e correlacione ferramenta, alvo, modo, comando, decisão e resultado. A implementação atual não define identificador único por operação além da sessão e da ordem dos eventos. Se houver execução concorrente no futuro, deverá ser introduzido um identificador de operação explícito.
+Para reconstruir uma sessão, selecione o arquivo pelo session_id, leia as linhas em ordem e agrupe os eventos por operation_id. Use session_id para o contexto da sessão e operation_id para relacionar a chamada recebida, a proposta, a decisão de autorização e o resultado da execução. Chamadas excedentes ou bloqueadas antes da execução também recebem operation_id quando já foram reconhecidas como chamadas estruturadas. Eventos anteriores à criação de uma chamada estruturada, como user_request e model_response, permanecem no escopo da sessão. O identificador melhora a correlação, mas não constitui, por si só, uma garantia de integridade ou imutabilidade.
 
 ## Integridade e limitações
 
