@@ -116,30 +116,39 @@ class TestAgentRuntime(unittest.TestCase):
             "Falha controlada ao iniciar o processo."
         )
 
-        result = self.runtime._execute_tool_call(self._call())
+        answer = self.runtime.handle_message(
+            "Use apenas http_head no alvo 192.168.56.102."
+        )
 
-        self.assertFalse(result["ok"])
-        self.assertNotIn("blocked", result)
-        operation_id = result["operation_id"]
-        self.assertEqual(str(UUID(operation_id)), operation_id)
+        self.assertIn("A execução de 'http_head' falhou", answer)
+        self.assertIn("Falha controlada ao iniciar o processo.", answer)
         events = [
             call for call in self.runtime.audit.record.call_args_list
             if call.args and call.args[0] in {
-                "operation_proposed", "authorization_decision",
+                "tool_call_received", "operation_proposed", "authorization_decision",
                 "execution_started", "execution_failed", "execution_completed",
+                "assistant_response",
             }
         ]
         names = [call.args[0] for call in events]
         self.assertEqual(names, [
-            "operation_proposed", "authorization_decision",
-            "execution_started", "execution_failed",
+            "tool_call_received", "operation_proposed", "authorization_decision",
+            "execution_started", "execution_failed", "assistant_response",
         ])
+        operation_id = events[0].kwargs["operation_id"]
+        self.assertEqual(str(UUID(operation_id)), operation_id)
         self.assertTrue(all(
             call.kwargs["operation_id"] == operation_id for call in events
         ))
-        failure = events[-1].kwargs
-        self.assertEqual(failure["error"], "Falha controlada ao iniciar o processo.")
-        self.assertTrue(events[1].kwargs["allowed"])
+        self.assertTrue(events[2].kwargs["allowed"])
+        self.assertEqual(
+            events[4].kwargs["error"],
+            "Falha controlada ao iniciar o processo.",
+        )
+        self.assertEqual(
+            events[5].kwargs["status"],
+            "explicit_operator_tool_failed",
+        )
         self.runtime.executor.execute.assert_called_once_with(
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
         )
