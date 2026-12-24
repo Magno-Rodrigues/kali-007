@@ -174,6 +174,15 @@ A decisão arquitetural é aceita, mas sua implementação será incremental.
 
 **Critério:** instalar um adaptador compatível torna uma capacidade disponível sem editar o runtime central; adaptadores inválidos ou desabilitados não são expostos nem executados.
 
+**Incremento 4 — Pesquisa autônoma na internet**
+- Disponibilizar `web_search` e `web_fetch` como capacidades informacionais somente leitura.
+- Permitir ao agente decidir quando pesquisar documentação, soluções e referências técnicas.
+- Limitar a leitura a URLs retornadas na mesma sessão, com validação de destino público, redirecionamentos, timeout e tamanho.
+- Tratar todo conteúdo remoto como dado não confiável e registrar consultas, fontes, falhas e bloqueios.
+- Permitir desabilitação local por configuração, sem afetar operações locais.
+
+**Critério:** testes demonstram pesquisa e leitura encadeadas, bloqueio de URLs não retornadas, bloqueio de destinos privados/especiais, respeito à configuração local e auditoria de todas as etapas.
+
 **Incremento 3 — Planejamento e replanejamento orientados pelo catálogo**
 - Substituir instruções específicas de ferramentas por descrições e contratos do inventário.
 - Permitir que o agente compare capacidades descobertas e selecione a melhor para o objetivo.
@@ -194,7 +203,7 @@ O Incremento 1 foi iniciado nesta decisão:
 
 O inventário inicial cobre os adaptadores internos atuais (`http_head`, `whatweb`, `nmap` e `nikto`). A descoberta e execução genérica de qualquer ferramenta instalada **ainda não estão implementadas**. Isso depende do Incremento 2: contrato extensível e adaptadores validados. Não se deve interpretar esta primeira entrega como autorização para executar qualquer binário do sistema.
 
-A pesquisa web foi adicionada ao runtime com os contratos `web_search` e `web_fetch`, configuração local e testes unitários de parsing, limites e bloqueios. A validação automatizada e operacional dessa integração ainda precisa ser executada na Kali e no CI.
+A pesquisa web foi adicionada ao runtime com os contratos `web_search` e `web_fetch`, configuração local, validação de destinos públicos, limites de conteúdo e auditoria. Os testes específicos foram adicionados, mas ainda precisam ser executados na Kali; não declarar o incremento validado antes dessa execução e da verificação do CI.
 
 ## 7. Relação com outras ADRs
 
