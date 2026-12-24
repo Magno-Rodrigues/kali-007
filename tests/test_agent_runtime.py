@@ -108,6 +108,56 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertTrue(result["blocked"])
         search.assert_not_called()
 
+    @patch("agent.runtime.search_web", return_value=[
+        {"title": "Official docs", "url": "https://example.org/docs", "snippet": "Reference"}
+    ])
+    def test_agent_can_decide_to_search_web_and_continue_with_evidence(self, search):
+        self.runtime.client.chat.side_effect = [
+            {
+                "role": "assistant", "content": "", "tool_calls": [{
+                    "function": {"name": "web_search", "arguments": {
+                        "query": "official security tool documentation"
+                    }}
+                }]
+            },
+            {"role": "assistant", "content": "A documentação oficial confirma a solução.", "tool_calls": []},
+        ]
+
+        answer = self.runtime.handle_message("Investigue a solução para esse problema técnico.")
+
+        self.assertIn("documentação oficial", answer)
+        search.assert_called_once_with("official security tool documentation", max_results=5)
+        self.assertEqual(self.runtime.client.chat.call_count, 2)
+        tool_messages = [message for message in self.runtime.messages if message.get("role") == "tool"]
+        self.assertEqual(tool_messages[0]["tool_name"], "web_search")
+        self.assertIn("https://example.org/docs", tool_messages[0]["content"])
+
+    @patch("agent.runtime.fetch_web_page", return_value={
+        "url": "https://example.org/docs", "content": "Manual oficial", "truncated": False
+    })
+    @patch("agent.runtime.search_web", return_value=[
+        {"title": "Official docs", "url": "https://example.org/docs", "snippet": "Reference"}
+    ])
+    def test_agent_can_search_then_read_a_returned_public_source(self, search, fetch):
+        self.runtime.client.chat.side_effect = [
+            {"role": "assistant", "content": "", "tool_calls": [{
+                "function": {"name": "web_search", "arguments": {"query": "official manual"}}
+            }]},
+            {"role": "assistant", "content": "", "tool_calls": [{
+                "function": {"name": "web_fetch", "arguments": {"url": "https://example.org/docs"}}
+            }]},
+            {"role": "assistant", "content": "O manual oficial descreve a configuração.", "tool_calls": []},
+        ]
+
+        answer = self.runtime.handle_message("Encontre e consulte o manual oficial.")
+
+        self.assertIn("manual oficial", answer)
+        search.assert_called_once()
+        fetch.assert_called_once_with("https://example.org/docs")
+        self.assertEqual(self.runtime.client.chat.call_count, 3)
+        names = [message.get("tool_name") for message in self.runtime.messages if message.get("role") == "tool"]
+        self.assertEqual(names, ["web_search", "web_fetch"])
+
     def _call(self, tool="http_head", target="192.168.56.102", use_burp=None):
         arguments = {"tool": tool, "target": target}
         if use_burp is not None:
