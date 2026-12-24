@@ -11,6 +11,7 @@ from unittest.mock import ANY, Mock, patch
 from agent.runtime import AgentRuntime
 from llm.ollama_client import OllamaError
 from config.settings import OperationMode, load_settings
+from tools.registry import TOOL_SPECS
 
 
 class TestAgentRuntime(unittest.TestCase):
@@ -26,7 +27,16 @@ class TestAgentRuntime(unittest.TestCase):
                        "allowed_targets": ("192.168.56.102",),
                        "default_mode": OperationMode.AUTO_SAFE},
         )
-        self.runtime = AgentRuntime(self.settings)
+        discovered = {
+            name: {
+                "description": spec.description,
+                "risk": spec.risk.value,
+                "executable": f"/usr/bin/{'curl' if name == 'http_head' else name}",
+            }
+            for name, spec in TOOL_SPECS.items()
+        }
+        with patch("agent.runtime.discover_available_tools", return_value=discovered):
+            self.runtime = AgentRuntime(self.settings)
         self.runtime.client = Mock()
         self.runtime.executor = Mock()
         self.runtime.audit = Mock()
