@@ -174,10 +174,8 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         raise ConfigurationError("A configuração 'ollama_think' deve ser booleana.")
     if not isinstance(values["burp_enabled"], bool):
         raise ConfigurationError("A configuração 'burp_enabled' deve ser booleana.")
-    if not isinstance(values["burp_host"], str) or values["burp_host"] not in {"127.0.0.1", "localhost", "::1"}:
+    if not isinstance(values["burp_host"], str) or values["burp_host"] not in {"127.0.0.1"}:
         raise ConfigurationError("O listener Burp deve permanecer vinculado ao loopback.")
-    if values["burp_port"] > 65535:
-        raise ConfigurationError("A porta do Burp deve estar entre 1 e 65535.")
     try:
         mode = OperationMode(values["default_mode"])
     except (ValueError, TypeError) as exc:
@@ -186,6 +184,8 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         value = values[field]
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ConfigurationError(f"A configuração '{field}' deve ser um inteiro positivo.")
+    if values["burp_port"] > 65535:
+        raise ConfigurationError("A porta do Burp deve estar entre 1 e 65535.")
     audit = values["audit_directory"]
     if not isinstance(audit, (str, Path)) or not str(audit).strip():
         raise ConfigurationError("O diretório de auditoria não pode ser vazio.")
