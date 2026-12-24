@@ -99,7 +99,7 @@ def _select_model(runtime: AgentRuntime) -> str | None:
     print("Seleção inválida. Nenhuma alteração foi feita.")
     return None
 
-\n
+
 def _read_multiline_prompt(read_line=None, write_line=print) -> str | None:
     """Lê um prompt multilinha; :send conclui e Ctrl+C cancela.
 
@@ -113,14 +113,14 @@ def _read_multiline_prompt(read_line=None, write_line=print) -> str | None:
         try:
             line = reader("> " if not lines else "... ")
         except KeyboardInterrupt:
-            write_line("\\n  Entrada cancelada.")
+            write_line("\n  Entrada cancelada.")
             return None
         except EOFError:
             if lines:
-                return "\\n".join(lines).strip()
+                return "\n".join(lines).strip()
             raise
         if line == ":send":
-            return "\\n".join(lines).strip()
+            return "\n".join(lines).strip()
         if line == ":cancel":
             write_line("  Entrada cancelada.")
             return None
