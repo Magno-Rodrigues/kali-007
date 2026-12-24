@@ -47,6 +47,15 @@ class TestCommandRegistry(unittest.TestCase):
             ["tool", "target"],
         )
 
+    def test_model_schema_contains_only_discovered_capabilities(self):
+        definition = ollama_tool_definitions(["http_head", "nmap"])[0]["function"]
+        properties = definition["parameters"]["properties"]
+
+        self.assertEqual(properties["tool"]["enum"], ["http_head", "nmap"])
+
+    def test_empty_discovery_exposes_no_execution_tool(self):
+        self.assertEqual(ollama_tool_definitions([]), [])
+
     def test_missing_tool_is_reported(self):
         with patch("tools.registry.shutil.which", return_value=None):
             with self.assertRaises(FileNotFoundError):
