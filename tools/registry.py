@@ -42,7 +42,8 @@ def _web_url(target: str) -> str:
 
 
 def build_command(tool_name: str, arguments: dict,
-                  allowed_targets: tuple[str, ...]) -> tuple[list[str], str, RiskLevel]:
+                  allowed_targets: tuple[str, ...],
+                  proxy_url: str | None = None) -> tuple[list[str], str, RiskLevel]:
     """Valida ferramenta, alvo e escopo antes de construir os argumentos.
 
 Cada ramo define uma lista de argumentos fixa para a ferramenta. O alvo é
@@ -69,6 +70,18 @@ registro, não da resposta do modelo.
         command = ["nmap", "-sT", "-sV", "--top-ports", "100", "-T2", "-oX", "-", extract_host(target)]
     else:
         command = ["nikto", "-host", _web_url(target), "-nointeractive", "-maxtime", "120"]
+    if proxy_url is not None:
+        parsed_proxy = urlsplit(proxy_url)
+        if (parsed_proxy.scheme != "http" or parsed_proxy.hostname != "127.0.0.1"
+                or parsed_proxy.port is None or parsed_proxy.path not in {"", "/"}
+                or parsed_proxy.username or parsed_proxy.password):
+            raise ValueError("O proxy deve ser HTTP e estar vinculado a 127.0.0.1.")
+        if tool_name == "http_head":
+            command[1:1] = ["--proxy", proxy_url]
+        elif tool_name == "whatweb":
+            command[1:1] = ["--proxy", f"{parsed_proxy.hostname}:{parsed_proxy.port}"]
+        elif tool_name == "nikto":
+            command.extend(["-useproxy", proxy_url])
     executable = shutil.which(command[0])
     if executable is None:
         raise FileNotFoundError(f"Ferramenta '{command[0]}' não está instalada ou fora do PATH.")
