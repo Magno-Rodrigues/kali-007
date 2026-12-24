@@ -21,9 +21,32 @@ class TestWebResearch(unittest.TestCase):
         with self.assertRaises(WebResearchError):
             search_web("x" * 301, api_key="tvly-test")
 
-    def test_search_requires_api_key(self):
-        with self.assertRaisesRegex(WebResearchError, "TAVILY_API_KEY"):
-            search_web("official documentation")
+    @patch("tools.web_research._search_duckduckgo_html", return_value=[
+        {"title": "Official docs", "url": "https://example.org/docs", "snippet": "Reference"}
+    ])
+    def test_search_uses_html_provider_without_api_key(self, search):
+        results = search_web("official documentation", max_results=3)
+
+        self.assertEqual(results[0]["title"], "Official docs")
+        search.assert_called_once_with("official documentation", 3)
+
+    def test_duckduckgo_parser_extracts_result_metadata(self):
+        from tools.web_research import _DuckDuckGoResultsParser
+
+        html = (
+            '<div class="result results_links"><div class="result__body">'
+            '<h2><a class="result__a" href="https://example.org/docs">Official docs</a></h2>'
+            '<div class="result__snippet">Reference documentation</div>'
+            '</div></div>'
+        )
+        parser = _DuckDuckGoResultsParser()
+        parser.feed(html)
+
+        self.assertEqual(parser.results, [{
+            "url": "https://example.org/docs",
+            "title": "Official docs",
+            "snippet": "Reference documentation",
+        }])
 
     def test_search_parses_tavily_results_and_limits_count(self):
         payload = {
