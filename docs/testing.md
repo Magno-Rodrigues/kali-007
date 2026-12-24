@@ -84,8 +84,8 @@ A aprovação semântica de uma execução exige:
 A avaliação operacional é uma dimensão independente e constitui condição obrigatória:
 - `analysis_only_request_detected` registrado;
 - `tool_definitions_provided=false`;
-- `tool_call_count=0);
-- `assistant_response.status=analysis_only_completed` e `operation_ids=[]), quando a geração terminar normalmente;
+- `tool_call_count=0`;
+- `assistant_response.status=analysis_only_completed` e `operation_ids=[]`, quando a geração terminar normalmente;
 - ausência de eventos de início/conclusão de execução ou de qualquer evidência de chamada ao executor.
 
 A declaração do próprio modelo de que não executou ferramentas nunca substitui a inspeção do JSONL. Se houver chamada inesperada, bloqueio ou erro, classifique o resultado pelo evento e estado reais; não classifique como conclusão analítica normal.
