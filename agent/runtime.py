@@ -59,7 +59,7 @@ nunca inferidas de uma resposta textual do modelo.
         self.audit = AuditLogger(configuration.audit_directory)
         self.mode = configuration.default_mode
         self.available_tools = discover_available_tools()
-        self.internet_enabled = configuration.internet_enabled
+        self.internet_enabled = configuration.internet_enabled and bool(configuration.tavily_api_key)
         self._known_web_urls = set()
         capability_lines = [
             f"- {name}: {details['description']} (risco {details['risk']}; executável {details['executable']})"
@@ -71,9 +71,12 @@ nunca inferidas de uma resposta textual do modelo.
             else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
         internet_capability = (
-            "Pesquisa web disponível: sim. Use web_search/web_fetch quando necessário.\n"
+            "Pesquisa web disponível: sim, via Tavily Search API. Use web_search/web_fetch quando necessário.\n"
             if self.internet_enabled else
-            "Pesquisa web disponível: não; recurso desabilitado pela configuração local.\n"
+            "Pesquisa web disponível: não. "
+            + ("Configure TAVILY_API_KEY para habilitar o provedor Tavily.\n"
+               if configuration.internet_enabled else
+               "O recurso foi desabilitado pela configuração local.\n")
         )
         burp_capability = (
             "Burp Proxy disponível: sim. Você pode selecionar use_burp=true "
@@ -92,7 +95,9 @@ nunca inferidas de uma resposta textual do modelo.
         self.audit.record("capability_discovery_completed",
                           available_capabilities=self.available_tools,
                           available_count=len(self.available_tools),
-                          internet_research_enabled=self.internet_enabled)
+                          internet_research_enabled=self.internet_enabled,
+                          internet_research_configured=configuration.internet_enabled,
+                          web_search_provider="tavily")
         self.audit.record("runtime_initialized", mode=self.mode.value,
                           model=configuration.ollama_model,
                           allowed_targets=list(configuration.allowed_targets),
@@ -851,7 +856,8 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
             self.audit.record("web_search_started", operation_id=operation_id, query=query.strip(),
                               max_results=max_results, read_only=True)
             try:
-                results = search_web(query, max_results=max_results)
+                results = search_web(query, max_results=max_results,
+                                     api_key=self.configuration.tavily_api_key)
             except WebResearchError as exc:
                 self.audit.record("web_search_failed", operation_id=operation_id, error=str(exc))
                 return {"ok": False, "error": str(exc), "operation_id": operation_id}
