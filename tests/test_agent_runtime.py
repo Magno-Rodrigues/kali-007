@@ -25,7 +25,8 @@ class TestAgentRuntime(unittest.TestCase):
             environ={},
             overrides={"audit_directory": Path(self.temp_dir.name) / "audit",
                        "allowed_targets": ("192.168.56.102",),
-                       "default_mode": OperationMode.AUTO_SAFE},
+                       "default_mode": OperationMode.AUTO_SAFE,
+                       "tavily_api_key": "tvly-test-key"},
         )
         discovered = {
             name: {
@@ -70,7 +71,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["results"][0]["title"], "Official docs")
         self.assertIn("https://example.org/docs", self.runtime._known_web_urls)
-        search.assert_called_once_with("official documentation", max_results=5)
+        search.assert_called_once_with("official documentation", max_results=5, api_key="tvly-test-key")
         self.runtime.audit.record.assert_any_call(
             "web_search_completed", operation_id="search-op", result_count=1,
             results=result["results"], read_only=True,
@@ -126,7 +127,7 @@ class TestAgentRuntime(unittest.TestCase):
         answer = self.runtime.handle_message("Investigue a solução para esse problema técnico.")
 
         self.assertIn("documentação oficial", answer)
-        search.assert_called_once_with("official security tool documentation", max_results=5)
+        search.assert_called_once_with("official security tool documentation", max_results=5, api_key="tvly-test-key")
         self.assertEqual(self.runtime.client.chat.call_count, 2)
         tool_messages = [message for message in self.runtime.messages if message.get("role") == "tool"]
         self.assertEqual(tool_messages[0]["tool_name"], "web_search")
