@@ -23,7 +23,7 @@ A classificação é uma decisão operacional do MVP, não uma avaliação unive
 
 ## Integração Burp Proxy
 
-Quando `burp.enabled=true`, operações HTTP autorizadas usam o listener local configurado em `burp.host` e `burp.port`. O host aceito é restrito a loopback (`127.0.0.1`, `localhost` ou `::1`); o padrão é `127.0.0.1:8080`. O agente pode iniciar o executável `burpsuite`, sem shell, e aguarda o listener. Se o processo ou listener falhar, a operação é interrompida; não há fallback silencioso para conexão direta.
+Quando `burp.enabled=true`, operações HTTP autorizadas usam o listener local configurado em `burp.host` e `burp.port`. O host aceito é restrito a `127.0.0.1`; o padrão é `127.0.0.1:8080`. O agente pode iniciar o executável `burpsuite`, sem shell, e aguarda o listener. Se o processo ou listener falhar, a operação é interrompida; não há fallback silencioso para conexão direta.
 
 Somente `http_head`, `whatweb` e `nikto` usam o proxy HTTP. Nmap permanece direto. A integração não desativa validação TLS e não amplia a allowlist. O evento `burp_proxy_ready` registra a origem do processo e o endereço do listener. O processo iniciado pelo agente não é encerrado automaticamente.
 
