@@ -38,6 +38,38 @@ class TestAgentRuntime(unittest.TestCase):
         return {"function": {"name": "run_security_tool",
                              "arguments": arguments}}
 
+    def test_normalize_typed_string_target_from_model(self):
+        arguments = {
+            "tool": "http_head",
+            "target": {"type": "string", "value": "192.168.56.102"},
+            "use_burp": False,
+        }
+
+        normalized = self.runtime._normalize_tool_arguments(arguments)
+
+        self.assertEqual(normalized, {
+            "tool": "http_head",
+            "target": "192.168.56.102",
+            "use_burp": False,
+        })
+
+    def test_normalize_rejects_malformed_typed_string_target(self):
+        malformed_targets = [
+            {"type": "integer", "value": "192.168.56.102"},
+            {"type": "string", "value": ""},
+            {"type": "string", "value": 192},
+            {"type": "string", "value": "192.168.56.102", "target": "other"},
+        ]
+
+        for target in malformed_targets:
+            with self.subTest(target=target):
+                self.assertIsNone(self.runtime._normalize_tool_arguments({
+                    "tool": "http_head",
+                    "target": target,
+                    "use_burp": False,
+                }))
+
+
     @patch("agent.runtime.build_command")
     def test_model_selected_burp_is_forwarded_and_audited(self, build):
         from dataclasses import replace
