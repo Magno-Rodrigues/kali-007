@@ -179,6 +179,49 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(responses[0]["status"], "explicit_operator_tool_blocked")
         self.assertEqual(responses[0]["operation_id"], received[0].kwargs["operation_id"])
 
+    @patch("agent.runtime.build_command")
+    def test_generic_manual_tool_refusal_correlates_assistant_response(self, build):
+        from security.policy import RiskLevel
+        self.runtime.set_mode(OperationMode.MANUAL)
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW
+        )
+        self.runtime.client.chat.return_value = {
+            "role": "assistant", "content": "",
+            "tool_calls": [self._call()],
+        }
+
+        with patch("builtins.input", return_value="n"):
+            answer = self.runtime.handle_message(
+                "Faça uma verificação HTTP no alvo autorizado."
+            )
+
+        self.assertIn("Operação recusada pelo usuário", answer)
+        self.runtime.executor.execute.assert_not_called()
+        events = [
+            call for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] in {
+                "tool_call_received", "operation_proposed",
+                "authorization_decision", "execution_started",
+                "execution_completed", "assistant_response",
+            }
+        ]
+        received = next(call.kwargs for call in events
+                        if call.args[0] == "tool_call_received")
+        decision = next(call.kwargs for call in events
+                        if call.args[0] == "authorization_decision")
+        response = next(call.kwargs for call in events
+                        if call.args[0] == "assistant_response")
+        operation_id = received["operation_id"]
+        self.assertEqual(decision["operation_id"], operation_id)
+        self.assertFalse(decision["allowed"])
+        self.assertEqual(response["operation_id"], operation_id)
+        self.assertEqual(response["operation_ids"], [operation_id])
+        self.assertEqual(response["status"], "tool_execution_blocked")
+        event_names = [call.args[0] for call in events]
+        self.assertNotIn("execution_started", event_names)
+        self.assertNotIn("execution_completed", event_names)
+
     def test_explicit_tool_constraint_accepts_matching_tool(self):
         self.assertEqual(
             self.runtime._explicit_tool_constraint(
