@@ -17,6 +17,7 @@ class TestSettings(unittest.TestCase):
         self.assertFalse(result.ollama_think)
         self.assertEqual(result.allowed_targets, ("192.168.56.102",))
         self.assertEqual(result.max_history_turns, 6)
+        self.assertEqual(result.max_input_chars, 100000)
 
     def test_settings_are_immutable(self):
         with self.assertRaises(AttributeError):
@@ -125,6 +126,14 @@ class TestConfigurationValidation(unittest.TestCase):
     def test_empty_scope_is_rejected(self):
         with self.assertRaises(ConfigurationError):
             load_settings(overrides={"allowed_targets": []})
+
+    def test_zero_input_limit_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(overrides={"max_input_chars": 0})
+
+    def test_boolean_input_limit_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(overrides={"max_input_chars": True})
 
     def test_zero_history_limit_is_rejected(self):
         with self.assertRaises(ConfigurationError):
