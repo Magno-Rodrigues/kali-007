@@ -15,6 +15,7 @@ from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
 from llm.ollama_client import OllamaClient, OllamaError
 from security.policy import authorize_operation
+from tools.discovery import discover_available_tools
 from tools.executor import ToolExecutor
 from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
 
@@ -29,7 +30,7 @@ uma operação ocorreu antes de receber a saída real.
 Planeje a tarefa, execute uma única ferramenta por rodada e analise o resultado
 real antes de decidir a próxima etapa. Não repita operações sem justificativa.
 Não tente ações destrutivas, persistência, exfiltração ou exploração no MVP.
-Ferramentas registradas: http_head, whatweb, nmap e nikto. O Burp Proxy é uma capacidade opcional: quando disponível, você pode solicitar seu uso por operação definindo use_burp=true na chamada estruturada, somente quando a inspeção do tráfego HTTP acrescentar valor técnico. O padrão é use_burp=false; nunca presuma que o proxy deve ser usado em toda operação HTTP. O runtime valida a disponibilidade local e inicia/verifica o listener somente após autorização. O Burp Community atua como proxy de inspeção, não como Active Scanner, e não assume o planejamento. A existência no registro não garante que o executável esteja instalado no ambiente. Nunca declare que uma ferramenta está indisponível, desinstalada ou fora do PATH sem receber essa informação em um resultado real do executor. Nunca invente tentativas, erros ou resultados. Uma intenção em texto não é uma chamada de ferramenta: para solicitar execução, produza exclusivamente a chamada estruturada run_security_tool. Após receber um resultado, avalie se existe uma próxima etapa tecnicamente justificada; não repita a mesma ferramenta no mesmo alvo apenas para continuar a conversa. Se não houver próxima etapa justificada, encerre com um resumo baseado somente nas evidências recebidas.
+Use somente as capacidades que a aplicação informar como descobertas no ambiente. Não presuma que um executável está instalado. O Burp Proxy é uma capacidade opcional: quando disponível, você pode solicitar seu uso por operação definindo use_burp=true na chamada estruturada, somente quando a inspeção do tráfego HTTP acrescentar valor técnico. O padrão é use_burp=false; nunca presuma que o proxy deve ser usado em toda operação HTTP. O runtime valida a disponibilidade local e inicia/verifica o listener somente após autorização. O Burp Community atua como proxy de inspeção, não como Active Scanner, e não assume o planejamento. A existência no registro não garante que o executável esteja instalado no ambiente. Nunca declare que uma ferramenta está indisponível, desinstalada ou fora do PATH sem receber essa informação em um resultado real do executor. Nunca invente tentativas, erros ou resultados. Uma intenção em texto não é uma chamada de ferramenta: para solicitar execução, produza exclusivamente a chamada estruturada run_security_tool. Após receber um resultado, avalie se existe uma próxima etapa tecnicamente justificada; não repita a mesma ferramenta no mesmo alvo apenas para continuar a conversa. Se não houver próxima etapa justificada, encerre com um resumo baseado somente nas evidências recebidas.
 
 Restrição explícita do operador: quando o usuário nomear uma ferramenta específica ou disser "use apenas", "somente" ou "não execute outras ferramentas", trate essa escolha como uma restrição obrigatória para a solicitação atual. Use exclusivamente a ferramenta indicada. Nunca substitua por outra ferramenta, nunca amplie o escopo da tarefa e nunca sugira executar uma ferramenta diferente como se fosse uma alternativa já autorizada. Se não puder cumprir exatamente a ferramenta solicitada, explique o motivo e pergunte ao usuário; não faça chamada de ferramenta.
 
@@ -58,6 +59,16 @@ nunca inferidas de uma resposta textual do modelo.
         self.executor = ToolExecutor(configuration)
         self.audit = AuditLogger(configuration.audit_directory)
         self.mode = configuration.default_mode
+        self.available_tools = discover_available_tools()
+        capability_lines = [
+            f"- {name}: {details['description']} (risco {details['risk']}; executável {details['executable']})"
+            for name, details in self.available_tools.items()
+        ]
+        capability_context = (
+            "Capacidades descobertas nesta sessão:\\n" + "\\n".join(capability_lines) + "\\n"
+            if capability_lines
+            else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\\n"
+        )
         burp_capability = (
             "Burp Proxy disponível: sim. Você pode selecionar use_burp=true "
             "individualmente em uma operação HTTP quando houver justificativa técnica. "
@@ -72,9 +83,13 @@ nunca inferidas de uma resposta textual do modelo.
         # Restrições persistem somente para confirmações da ação imediatamente anterior.
         self._last_operator_tool = None
         self._last_operator_target = None
+        self.audit.record("capability_discovery_completed",
+                          available_capabilities=self.available_tools,
+                          available_count=len(self.available_tools))
         self.audit.record("runtime_initialized", mode=self.mode.value,
                           model=configuration.ollama_model,
-                          allowed_targets=list(configuration.allowed_targets))
+                          allowed_targets=list(configuration.allowed_targets),
+                          available_capabilities=list(self.available_tools))
 
     def set_mode(self, mode: OperationMode) -> None:
         """Altera o modo da sessão sem modificar a política de escopo."""
@@ -316,11 +331,12 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
             )
             return {"operation_id": operation_id, "ok": False, "blocked": True,
                     "error": "A ferramenta selecionada não oferece suporte ao Burp Proxy."}
-        if tool_name not in TOOL_SPECS:
+        if tool_name not in TOOL_SPECS or tool_name not in self.available_tools:
             self.audit.record("authorization_denied", operation_id=operation_id,
                               tool=tool_name,
-                              reason="Ferramenta desconhecida.")
-            return {"operation_id": operation_id, "ok": False, "error": "Ferramenta não habilitada."}
+                              reason="Ferramenta sem adaptador disponível ou não descoberta no ambiente.")
+            return {"operation_id": operation_id, "ok": False, "blocked": True,
+                    "error": "Ferramenta não descoberta ou sem adaptador disponível neste ambiente."}
         proxy_url = (
             f"http://{self.configuration.burp_host}:{self.configuration.burp_port}"
             if use_burp else None
@@ -933,7 +949,17 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             )
             return answer
 
-        definitions = ollama_tool_definitions()
+        definitions = ollama_tool_definitions(self.available_tools)
+        if not definitions:
+            answer = (
+                "Nenhuma ferramenta compatível foi descoberta no sistema. "
+                "Instale uma ferramenta suportada e reinicie a sessão. "
+                "Nenhuma operação foi executada."
+            )
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record("assistant_response", content=answer,
+                              status="no_capabilities_discovered")
+            return answer
         required_tool_call_processed = False
         formatted_tool_results = []
         operation_ids = []
