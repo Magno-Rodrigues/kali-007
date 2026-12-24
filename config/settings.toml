@@ -39,6 +39,11 @@ directory = "audit/logs"
 # A localização (local/remota) não altera as regras de autorização.
 allowed_targets = ["192.168.56.102"]
 
+[internet]
+# Permite ao agente pesquisar documentação e soluções na internet quando necessário.
+# A pesquisa é somente leitura e pode ser desabilitada localmente.
+enabled = true
+
 [burp]
 # Habilita o modelo a solicitar o Burp por operação (use_burp=true); não força seu uso.
 enabled = true
