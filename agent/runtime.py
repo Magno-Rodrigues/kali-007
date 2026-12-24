@@ -247,9 +247,10 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         operation_id = call.get("operation_id") or str(uuid4())
         function = call["function"]
         if function.get("name") != "run_security_tool":
-            self.audit.record("authorization_denied", tool=function.get("name"),
+            self.audit.record("authorization_denied", operation_id=operation_id,
+                              tool=function.get("name"),
                               reason="Função desconhecida.")
-            return {"ok": False, "error": "Função não habilitada."}
+            return {"operation_id": operation_id, "ok": False, "error": "Função não habilitada."}
         arguments = function.get("arguments", {})
         if isinstance(arguments, str):
             try:
@@ -259,17 +260,18 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         arguments = self._normalize_tool_arguments(arguments)
         if arguments is None:
             self.audit.record(
-                "authorization_denied", tool=None,
+                "authorization_denied", operation_id=operation_id, tool=None,
                 reason="Argumentos de ferramenta ambíguos ou malformados.",
             )
-            return {"ok": False, "blocked": True,
+            return {"operation_id": operation_id, "ok": False, "blocked": True,
                     "error": "Argumentos de ferramenta ambíguos ou malformados."}
         tool_name = arguments.get("tool")
         target = arguments.get("target", "")
         if tool_name not in TOOL_SPECS:
-            self.audit.record("authorization_denied", tool=tool_name,
+            self.audit.record("authorization_denied", operation_id=operation_id,
+                              tool=tool_name,
                               reason="Ferramenta desconhecida.")
-            return {"ok": False, "error": "Ferramenta não habilitada."}
+            return {"operation_id": operation_id, "ok": False, "error": "Ferramenta não habilitada."}
         try:
             command, normalized_target, risk = build_command(
                 tool_name, arguments, self.configuration.allowed_targets
@@ -277,7 +279,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         except (ValueError, FileNotFoundError) as exc:
             self.audit.record("authorization_denied", tool=tool_name,
                               target=str(target), reason=str(exc))
-            return {"ok": False, "blocked": True, "error": str(exc)}
+            return {"operation_id": operation_id, "ok": False, "blocked": True, "error": str(exc)}
 
         operation_key = (tool_name, normalized_target)
         if operation_key in self._executed_operations:
@@ -289,17 +291,18 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
             )
             self.audit.record(
                 "tool_call_rejected",
+                operation_id=operation_id,
                 reason="duplicate_operation_same_session",
                 tool=tool_name,
                 target=normalized_target,
             )
-            return {"ok": False, "blocked": True, "error": reason}
+            return {"operation_id": operation_id, "ok": False, "blocked": True, "error": reason}
 
         self.plan_steps += 1
         if self.plan_steps > self.configuration.max_plan_steps:
             self.audit.record("authorization_denied", tool=tool_name,
                               reason="Limite de etapas atingido.")
-            return {"ok": False, "blocked": True,
+            return {"operation_id": operation_id, "ok": False, "blocked": True,
                     "error": "Limite de etapas desta solicitação atingido."}
 
         self.audit.record("operation_proposed", operation_id=operation_id,
@@ -328,7 +331,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         except (ValueError, FileNotFoundError, OSError) as exc:
             self.audit.record("execution_failed", operation_id=operation_id,
                               tool=tool_name, target=normalized_target, error=str(exc))
-            return {"ok": False, "error": str(exc)}
+            return {"operation_id": operation_id, "ok": False, "error": str(exc)}
         partial = self._tool_output_is_partial(tool_name, result.stdout, result.stderr)
         self.audit.record("execution_completed", operation_id=operation_id,
                           tool=tool_name, target=normalized_target,
