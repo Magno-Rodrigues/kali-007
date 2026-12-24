@@ -738,15 +738,15 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
     def _is_web_research_only_request(user_input: str) -> bool:
         """Permite pesquisa externa, suprimindo ferramentas locais quando o operador assim restringe."""
         research_intent = re.search(
-            r"\\b(?:pesquise|pesquisar|pesquisa|consulte|consultar|busque|buscar|"
-            r"documenta[cç][aã]o|fontes\\s+oficiais|p[aá]gina\\s+oficial|pesquisa\\s+web)\\b",
+            r"\b(?:pesquise|pesquisar|pesquisa|consulte|consultar|busque|buscar|"
+            r"documenta[cç][aã]o|fontes\s+oficiais|p[aá]gina\s+oficial|pesquisa\s+web)\b",
             user_input,
             re.IGNORECASE,
         )
         local_prohibition = re.search(
-            r"\\b(?:não|nao)\\s+(?:execute|executar|rode|rodar|use|utilize|chame|chamar)\\s+"
-            r"(?:nenhuma\\s+)?ferramentas?\\s+locais?\\b|"
-            r"\\b(?:não|nao)\\s+(?:faça|faca|realize|realizar)\\s+varreduras?\\b",
+            r"\b(?:não|nao)\s+(?:execute|executar|rode|rodar|use|utilize|chame|chamar)\s+"
+            r"(?:nenhuma\s+)?ferramentas?\s+locais?\b|"
+            r"\b(?:não|nao)\s+(?:faça|faca|realize|realizar)\s+varreduras?\b",
             user_input,
             re.IGNORECASE,
         )
