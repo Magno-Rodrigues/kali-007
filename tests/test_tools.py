@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from tools.registry import build_command
+from tools.registry import build_command, ollama_tool_definitions
 
 
 class TestCommandRegistry(unittest.TestCase):
@@ -35,6 +35,17 @@ class TestCommandRegistry(unittest.TestCase):
             )
         self.assertNotIn("--script", command)
         self.assertNotIn("id", command)
+
+    def test_tool_schema_exposes_optional_burp_selection(self):
+        definition = ollama_tool_definitions()[0]["function"]
+        properties = definition["parameters"]["properties"]
+
+        self.assertIn("use_burp", properties)
+        self.assertEqual(properties["use_burp"]["type"], "boolean")
+        self.assertEqual(
+            definition["parameters"]["required"],
+            ["tool", "target"],
+        )
 
     def test_missing_tool_is_reported(self):
         with patch("tools.registry.shutil.which", return_value=None):
