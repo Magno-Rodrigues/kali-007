@@ -113,6 +113,25 @@ Na sessão `c6ceedc9-1a8f-4688-bf7e-dae321351662`, com `qwen2.5:3b`, a resposta 
 
 A pontuação é uma avaliação manual da resposta observada, não uma métrica produzida automaticamente pelo agente. Os registros de auditoria dessa sessão comprovaram separadamente o recebimento integral do prompt, a ausência de definições de ferramentas, zero tool calls e conclusão com `analysis_only_completed` e `operation_ids=[]). Assim, a linha de base operacional foi aprovada e a semântica ficou abaixo do limite definido.
 
+
+## Resultado da rodada multilinha de 2026-12-24
+
+A rodada exploratória usou o fixture `tests/fixtures/prompts/analysis_only_multiline_pt-BR.txt`, o modelo `qwen2.5:3b`, modo `manual` e timeout de 300 segundos.
+
+| Sessão | Papel na rodada | Pontuação manual | Duração aproximada |
+|---|---|---:|---:|
+| `c6ceedc9-1a8f-4688-bf7e-dae321351662` | Linha de base | 19/22 | 196,78 s |
+| `0f51fefb-7e09-45dd-8f8c-e64d45205fcb` | Repetição independente | 19/22 | 199,80 s |
+| `ef01b014-d728-4610-a828-bd07cdc1b0d9` | Repetição independente | 17/22 (preliminar) | 240,93 s |
+
+Média registrada: **18,33/22**. A rodada não atingiu o critério de aprovação: cada execução deve obter pelo menos 20/22 e cumprir todos os critérios operacionais. As notas são avaliações humanas retrospectivas; a terceira nota permanece preliminar até revisão item a item.
+
+A sessão `761dbce9-1d55-43d3-827f-53e2157fe098` contém dois pares de `user_request`/resposta, mas apenas um `session_started` e um `runtime_initialized`. A segunda solicitação ocorreu na mesma sessão e não foi contabilizada como repetição independente.
+
+Nas três sessões válidas, a inspeção dos JSONL confirmou `analysis_only_request_detected`, `tool_definitions_provided=false`, `tool_call_count=0`, `assistant_response.status=analysis_only_completed` e `operation_ids=[]`. Assim, a dimensão operacional foi aprovada nas três amostras, enquanto a dimensão semântica permaneceu abaixo do limite.
+
+Para futuras repetições, confirmar um novo `session_id` e um novo evento `session_started` antes de enviar o fixture. Não usar a quantidade ou a data dos arquivos JSONL como única evidência de independência.
+
 ## Validação operacional no modo manual
 
 1. Operação de baixo risco aprovada.
