@@ -174,6 +174,14 @@ A decisão arquitetural é aceita, mas sua implementação será incremental.
 
 **Critério:** instalar um adaptador compatível torna uma capacidade disponível sem editar o runtime central; adaptadores inválidos ou desabilitados não são expostos nem executados.
 
+**Incremento 3 — Planejamento e replanejamento orientados pelo catálogo**
+- Substituir instruções específicas de ferramentas por descrições e contratos do inventário.
+- Permitir que o agente compare capacidades descobertas e selecione a melhor para o objetivo.
+- Introduzir atualização explícita do inventário durante a sessão, quando necessário.
+- Preservar uma operação por vez, aprovação, limites e auditoria.
+
+**Critério:** cenários com inventários diferentes produzem seleção coerente com as capacidades presentes; nenhuma execução ocorre fora do catálogo, do escopo ou da política.
+
 **Incremento 4 — Pesquisa autônoma na internet**
 - Disponibilizar `web_search` e `web_fetch` como capacidades informacionais somente leitura.
 - Permitir ao agente decidir quando pesquisar documentação, soluções e referências técnicas.
@@ -183,13 +191,6 @@ A decisão arquitetural é aceita, mas sua implementação será incremental.
 
 **Critério:** testes demonstram pesquisa e leitura encadeadas, bloqueio de URLs não retornadas, bloqueio de destinos privados/especiais, respeito à configuração local e auditoria de todas as etapas.
 
-**Incremento 3 — Planejamento e replanejamento orientados pelo catálogo**
-- Substituir instruções específicas de ferramentas por descrições e contratos do inventário.
-- Permitir que o agente compare capacidades descobertas e selecione a melhor para o objetivo.
-- Introduzir atualização explícita do inventário durante a sessão, quando necessário.
-- Preservar uma operação por vez, aprovação, limites e auditoria.
-
-**Critério:** cenários com inventários diferentes produzem seleção coerente com as capacidades presentes; nenhuma execução ocorre fora do catálogo, do escopo ou da política.
 
 ## 6. Estado da implementação
 
