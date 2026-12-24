@@ -62,10 +62,6 @@ class TestCommandRegistry(unittest.TestCase):
                 build_command("whatweb", {"target": "192.168.56.102"},
                               ("192.168.56.102",))
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_web_research_tools_are_exposed_without_local_tools(self):
         definitions = ollama_tool_definitions([], internet_enabled=True)
         names = [item["function"]["name"] for item in definitions]
@@ -75,3 +71,7 @@ if __name__ == "__main__":
         definitions = ollama_tool_definitions(["http_head"], internet_enabled=False)
         self.assertEqual([item["function"]["name"] for item in definitions],
                          ["run_security_tool"])
+
+
+if __name__ == "__main__":
+    unittest.main()
