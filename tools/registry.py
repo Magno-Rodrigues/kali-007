@@ -91,8 +91,16 @@ registro, não da resposta do modelo.
     return command, target, risk
 
 
-def ollama_tool_definitions() -> list[dict]:
-    """Retorna schema de função compatível com a API nativa do Ollama."""
+def ollama_tool_definitions(available_tools=None) -> list[dict]:
+    """Gera schema limitado às capacidades descobertas no ambiente local.
+
+    Sem argumento, preserva o catálogo completo para compatibilidade dos
+    testes e consumidores legados. O runtime sempre fornece o inventário
+    descoberto na inicialização da sessão.
+    """
+    tool_names = list(TOOL_SPECS) if available_tools is None else list(available_tools)
+    if not tool_names:
+        return []
     return [{
         "type": "function",
         "function": {
@@ -101,7 +109,7 @@ def ollama_tool_definitions() -> list[dict]:
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "tool": {"type": "string", "enum": list(TOOL_SPECS)},
+                    "tool": {"type": "string", "enum": tool_names},
                     "target": {"type": "string", "description": "Host ou URL autorizada."},
                     "use_burp": {
                         "type": "boolean",
