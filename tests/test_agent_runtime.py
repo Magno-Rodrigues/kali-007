@@ -134,7 +134,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertTrue(second["blocked"])
         self.assertIn("já foi executada nesta sessão", second["error"])
         self.runtime.executor.execute.assert_called_once_with(
-            "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+            "http_head", {"tool": "http_head", "target": "192.168.56.102"},
             use_burp=False,
         )
         rejected = [call.kwargs for call in self.runtime.audit.record.call_args_list
@@ -222,7 +222,7 @@ class TestAgentRuntime(unittest.TestCase):
             "explicit_operator_tool_failed",
         )
         self.runtime.executor.execute.assert_called_once_with(
-            "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+            "http_head", {"tool": "http_head", "target": "192.168.56.102"},
             use_burp=False,
         )
 
@@ -402,7 +402,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.client.chat.assert_not_called()
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_called_once_with(
-            "nmap", {"tool": "nmap", "target": "192.168.56.102"}
+            "nmap", {"tool": "nmap", "target": "192.168.56.102"},
             use_burp=False,
         )
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
@@ -445,7 +445,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.client.chat.assert_not_called()
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_called_once_with(
-            "whatweb", {"tool": "whatweb", "target": "192.168.56.102"}
+            "whatweb", {"tool": "whatweb", "target": "192.168.56.102"},
             use_burp=False,
         )
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
@@ -488,7 +488,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.client.chat.assert_not_called()
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_called_once_with(
-            "nikto", {"tool": "nikto", "target": "192.168.56.102"}
+            "nikto", {"tool": "nikto", "target": "192.168.56.102"},
             use_burp=False,
         )
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
@@ -562,7 +562,7 @@ class TestAgentRuntime(unittest.TestCase):
             )
         self.assertIn("HTTP/1.1 200 OK", answer)
         self.runtime.executor.execute.assert_called_once_with(
-            "http_head", {"target": "192.168.56.102", "tool": "http_head"}
+            "http_head", {"target": "192.168.56.102", "tool": "http_head"},
             use_burp=False,
         )
 
@@ -993,7 +993,7 @@ class TestAgentRuntime(unittest.TestCase):
         )
         self.assertIn("HTTP/1.1 200 OK", answer)
         self.runtime.executor.execute.assert_called_once_with(
-            "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+            "http_head", {"tool": "http_head", "target": "192.168.56.102"},
             use_burp=False,
         )
         self.runtime.client.chat.assert_not_called()
