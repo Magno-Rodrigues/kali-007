@@ -61,8 +61,10 @@ nunca inferidas de uma resposta textual do modelo.
         self.mode = configuration.default_mode
         self.available_tools = discover_available_tools()
         self.internet_enabled = configuration.internet_enabled
+        configured_provider = configuration.web_search_provider
         self.web_search_provider = (
-            "tavily" if configuration.tavily_api_key else "duckduckgo_html"
+            ("tavily" if configuration.tavily_api_key else "duckduckgo_html")
+            if configured_provider == "auto" else configured_provider
         )
         self._known_web_urls = set()
         capability_lines = [
@@ -74,12 +76,15 @@ nunca inferidas de uma resposta textual do modelo.
             if capability_lines
             else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
+        provider_labels = {
+            "tavily": "Tavily Search API",
+            "duckduckgo_html": "DuckDuckGo HTML (sem chave de API)",
+            "searxng": "SearXNG JSON",
+        }
         internet_capability = (
-            ("Pesquisa web disponível: sim, via Tavily Search API.\n"
-             if self.web_search_provider == "tavily" else
-             "Pesquisa web disponível: sim, via DuckDuckGo HTML (sem chave de API).\n")
+            f"Pesquisa web disponível: sim, via {provider_labels[self.web_search_provider]}.\\n"
             if self.internet_enabled else
-            "Pesquisa web disponível: não. O recurso foi desabilitado pela configuração local.\n"
+            "Pesquisa web disponível: não. O recurso foi desabilitado pela configuração local.\\n"
         )
         if not configuration.burp_enabled:
             burp_state = "desabilitado na configuração"
@@ -730,7 +735,8 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         lines.append("O Burp é um proxy HTTP opcional; não é uma ferramenta independente de reconhecimento.")
         lines.append("")
         if self.internet_enabled:
-            lines.append("Pesquisa web: disponível via " + ("Tavily" if self.web_search_provider == "tavily" else "DuckDuckGo HTML (sem chave de API)") + " (web_search/web_fetch, somente leitura).")
+            labels = {"tavily": "Tavily", "duckduckgo_html": "DuckDuckGo HTML", "searxng": "SearXNG"}
+            lines.append("Pesquisa web: disponível via " + labels[self.web_search_provider] + " (web_search/web_fetch, somente leitura).")
         else:
             lines.append("Pesquisa web: indisponível nesta sessão (recurso desabilitado na configuração).")
         lines.append("A descoberta não executa ferramentas, não inicia o Burp e não acessa alvos.")
@@ -948,8 +954,13 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
             self.audit.record("web_search_started", operation_id=operation_id, query=query.strip(),
                               max_results=max_results, provider=self.web_search_provider, read_only=True)
             try:
-                results = search_web(query, max_results=max_results,
-                                     api_key=self.configuration.tavily_api_key)
+                results = search_web(
+                    query,
+                    max_results=max_results,
+                    api_key=self.configuration.tavily_api_key,
+                    provider=self.web_search_provider,
+                    searxng_url=self.configuration.searxng_url,
+                )
             except WebResearchError as exc:
                 self.audit.record("web_search_failed", operation_id=operation_id, error=str(exc))
                 return {"ok": False, "error": str(exc), "operation_id": operation_id}
