@@ -19,7 +19,7 @@ class TestBurpProxyArguments(unittest.TestCase):
             "http_head", {"target": "192.168.56.102"},
             self.allowed, proxy_url=self.proxy,
         )
-        self.assertEqual(command[1:3], ["--proxy", self.proxy])
+        self.assertEqual(command[1:5], ["--proxy", self.proxy, "--noproxy", ""])
         self.assertEqual(target, "192.168.56.102")
 
     @patch("tools.registry.shutil.which", side_effect=lambda name: f"/usr/bin/{name}")
