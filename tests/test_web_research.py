@@ -30,6 +30,30 @@ class TestWebResearch(unittest.TestCase):
         self.assertEqual(results[0]["title"], "Official docs")
         search.assert_called_once_with("official documentation", 3)
 
+    def test_duckduckgo_challenge_returns_explicit_error(self):
+        response = unittest.mock.MagicMock()
+        response.headers.get_content_type.return_value = "text/html"
+        response.getcode.return_value = 202
+        response.__enter__.return_value = response
+        response.read.return_value = b"<html><body>anomaly challenge</body></html>"
+        with patch("tools.web_research._validate_public_url", return_value="https://html.duckduckgo.com/html/"), \
+             patch("tools.web_research._opener") as opener:
+            opener.return_value.open.return_value = response
+            with self.assertRaisesRegex(WebResearchError, "HTTP 202"):
+                search_web("Nmap official documentation")
+
+    def test_duckduckgo_empty_unrecognized_html_returns_explicit_error(self):
+        response = unittest.mock.MagicMock()
+        response.headers.get_content_type.return_value = "text/html"
+        response.getcode.return_value = 200
+        response.__enter__.return_value = response
+        response.read.return_value = b"<html><body>Unexpected markup</body></html>"
+        with patch("tools.web_research._validate_public_url", return_value="https://html.duckduckgo.com/html/"), \
+             patch("tools.web_research._opener") as opener:
+            opener.return_value.open.return_value = response
+            with self.assertRaisesRegex(WebResearchError, "sem resultados reconhecíveis"):
+                search_web("Nmap official documentation")
+
     def test_duckduckgo_parser_extracts_result_metadata(self):
         from tools.web_research import _DuckDuckGoResultsParser
 
