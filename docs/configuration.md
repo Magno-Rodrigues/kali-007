@@ -20,6 +20,10 @@ A configuração padrão está em config/settings.toml e é carregada por config
 | execution.max_output_chars | Limite de caracteres por fluxo de saída | 20000 |
 | audit.directory | Diretório de logs JSONL | audit/logs |
 | scope.allowed_targets | IPs, CIDR ou hostnames autorizados | 192.168.56.102 |
+| burp.enabled | Inicia e exige proxy Burp para ferramentas HTTP | false no código; true no arquivo do projeto |
+| burp.host | Endereço loopback do listener | 127.0.0.1 |
+| burp.port | Porta do listener | 8080 |
+| burp.startup_timeout_seconds | Espera máxima pelo listener | 60 |
 
 Os padrões são conveniências do ambiente de desenvolvimento. Revise endpoint, modelo, limites e escopo antes de operar em outro ambiente.
 
@@ -38,12 +42,16 @@ Os padrões são conveniências do ambiente de desenvolvimento. Revise endpoint,
 | KALI_MAX_OUTPUT_CHARS | execution.max_output_chars |
 | KALI_AGENT_MAX_TURNS | agent.max_turns |
 | KALI_AGENT_MAX_HISTORY_TURNS | agent.max_history_turns |
+| KALI_BURP_ENABLED | burp.enabled (true/false) |
+| KALI_BURP_HOST | burp.host |
+| KALI_BURP_PORT | burp.port |
+| KALI_BURP_STARTUP_TIMEOUT_SECONDS | burp.startup_timeout_seconds |
 
 allowed_targets é definido no TOML ou por sobrescrita explícita do carregador; não há variável de ambiente dedicada implementada para esse campo.
 
 ## Validações
 
-A URL do Ollama deve usar HTTP ou HTTPS e conter host válido; o modelo deve ser não vazio; o modo deve pertencer a OperationMode; limites numéricos devem ser inteiros positivos; diretório de auditoria não pode ser vazio; a lista de alvos deve conter ao menos uma entrada, sem duplicatas ou espaços internos. A política também valida o alvo no momento da operação.
+A URL do Ollama deve usar HTTP ou HTTPS e conter host válido; o modelo deve ser não vazio; o modo deve pertencer a OperationMode; limites numéricos devem ser inteiros positivos; diretório de auditoria não pode ser vazio; a lista de alvos deve conter ao menos uma entrada, sem duplicatas ou espaços internos. O listener Burp aceita somente endereços de loopback e porta entre 1 e 65535. A política também valida o alvo no momento da operação.
 
 ## Segurança
 
