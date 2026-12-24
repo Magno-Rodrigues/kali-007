@@ -90,7 +90,7 @@ nunca inferidas de uma resposta textual do modelo.
         burp_capability = (
             f"Burp Proxy: {burp_state}. É um proxy opcional, não uma ferramenta de varredura. "
             "O agente pode selecioná-lo individualmente com use_burp=true em operações HTTP "
-            "quando houver justificativa técnica; nunca é iniciado durante a descoberta.\\n"
+            "quando houver justificativa técnica; nunca é iniciado durante a descoberta.\n"
         )
         self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + capability_context + internet_capability + burp_capability}]
         self.plan_steps = 0
@@ -685,11 +685,11 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
     def _is_capability_inventory_request(user_input: str) -> bool:
         """Reconhece perguntas diretas sobre o inventário da sessão."""
         return bool(re.search(
-            r"\\b(?:quais|que)\\s+(?:s[aã]o\\s+)?(?:as\\s+)?"
-            r"(?:ferramentas|capacidades)\\s+(?:est[aã]o\\s+)?"
-            r"(?:dispon[ií]veis|descobertas)\\b|"
-            r"\\b(?:invent[aá]rio|listar)\\s+(?:de\\s+)?"
-            r"(?:ferramentas|capacidades)\\b",
+            r"\b(?:quais|que)\s+(?:s[aã]o\s+)?(?:as\s+)?"
+            r"(?:ferramentas|capacidades)\s+(?:est[aã]o\s+)?"
+            r"(?:dispon[ií]veis|descobertas)\b|"
+            r"\b(?:invent[aá]rio|listar)\s+(?:de\s+)?"
+            r"(?:ferramentas|capacidades)\b",
             user_input,
             re.IGNORECASE,
         ))
@@ -732,7 +732,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         else:
             lines.append("Pesquisa web: indisponível nesta sessão (configuração ou chave Tavily ausente).")
         lines.append("A descoberta não executa ferramentas, não inicia o Burp e não acessa alvos.")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     @staticmethod
     def _is_analysis_only_request(user_input: str) -> bool:
@@ -743,9 +743,9 @@ execução. Menções a ferramentas ou alvos, isoladamente, não autorizam nem
 classificam uma solicitação como operacional.
 """
         research_intent = re.search(
-            r"\\b(?:pesquise|pesquisar|pesquisa|consulte|consultar|busque|buscar|"
-            r"documenta[cç][aã]o|fontes\\s+oficiais|p[aá]gina\\s+oficial|"
-            r"pesquisa\\s+web|internet)\\b",
+            r"\b(?:pesquise|pesquisar|pesquisa|consulte|consultar|busque|buscar|"
+            r"documenta[cç][aã]o|fontes\s+oficiais|p[aá]gina\s+oficial|"
+            r"pesquisa\s+web|internet)\b",
             user_input,
             re.IGNORECASE,
         )
@@ -753,17 +753,17 @@ classificam uma solicitação como operacional.
             return False
 
         analysis_intent = re.search(
-            r"\\b(?:analise|análise|analisar|interprete|interpretar|resuma|resumir|"
-            r"avalie|avaliar|avaliação|avaliacao|validar|valide)\\b",
+            r"\b(?:analise|análise|analisar|interprete|interpretar|resuma|resumir|"
+            r"avalie|avaliar|avaliação|avaliacao|validar|valide)\b",
             user_input,
             re.IGNORECASE,
         )
         execution_prohibition = re.search(
-            r"\\b(?:não|nao)\\s+(?:executar|execute|executem|rodar|rode|"
-            r"chamar|chame|iniciar|inicie|realizar|realize)\\s+"
-            r"(?:(?:nenhuma|qualquer)\\s+)?"
-            r"(?:ferramentas?|operações?|comandos?|reconhecimento|processos?)\\b"
-            r"(?!\\s+locais?\\b)",
+            r"\b(?:não|nao)\s+(?:executar|execute|executem|rodar|rode|"
+            r"chamar|chame|iniciar|inicie|realizar|realize)\s+"
+            r"(?:(?:nenhuma|qualquer)\s+)?"
+            r"(?:ferramentas?|operações?|comandos?|reconhecimento|processos?)\b"
+            r"(?!\s+locais?\b)",
             user_input,
             re.IGNORECASE,
         )
