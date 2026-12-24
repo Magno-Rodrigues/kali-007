@@ -682,6 +682,13 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("Status HTTP: HTTP/1.1 200 OK", answer)
         self.assertIn("Apache/2.2.14", answer)
         self.assertIn("Não foi possível obter uma resposta do Ollama", answer)
+        assistant_events = [
+            call.kwargs for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] == "assistant_response"
+        ]
+        self.assertEqual(len(assistant_events), 1)
+        self.assertEqual(len(assistant_events[0]["operation_ids"]), 1)
+        self.assertTrue(assistant_events[0]["operation_ids"][0])
 
     def test_nmap_formatter_falls_back_to_raw_output_for_non_xml(self):
         raw = "resultado inesperado"
