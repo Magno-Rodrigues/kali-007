@@ -97,11 +97,11 @@ class TestWebResearch(unittest.TestCase):
 
     def test_explicit_searxng_provider_does_not_fallback_to_duckduckgo(self):
         with patch("tools.web_research._search_searxng",
-                   side_effect=WebResearchError("SearXNG indisponível")) as searxng, \\
-             patch("tools.web_research._search_duckduckgo_html") as duckduckgo:
-            with self.assertRaisesRegex(WebResearchError, "SearXNG indisponível"):
-                search_web("documentation", provider="searxng",
-                           searxng_url="http://127.0.0.1:8080")
+                   side_effect=WebResearchError("SearXNG indisponível")) as searxng:
+            with patch("tools.web_research._search_duckduckgo_html") as duckduckgo:
+                with self.assertRaisesRegex(WebResearchError, "SearXNG indisponível"):
+                    search_web("documentation", provider="searxng",
+                               searxng_url="http://127.0.0.1:8080")
         searxng.assert_called_once()
         duckduckgo.assert_not_called()
 
