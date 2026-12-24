@@ -67,6 +67,8 @@ class TestTomlConfiguration(unittest.TestCase):
         self.assertEqual(result.max_input_chars, 120000)
         self.assertEqual(result.max_history_turns, 6)
         self.assertEqual(result.allowed_targets, ("192.168.56.0/24",))
+        self.assertTrue(result.burp_enabled)
+        self.assertEqual(result.burp_port, 8081)
 
     def test_invalid_toml_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
