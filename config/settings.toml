@@ -41,9 +41,14 @@ allowed_targets = ["192.168.56.102"]
 
 [internet]
 # Permite ao agente pesquisar documentação e soluções na internet quando necessário.
-# Provedor: Tavily Search API. Configure TAVILY_API_KEY no ambiente da Kali.
-# A chave nunca deve ser armazenada neste arquivo. A pesquisa é somente leitura e pode ser desabilitada localmente.
+# Provedor: auto (Tavily se houver chave; caso contrário DuckDuckGo HTML).
+# Opções: auto, tavily, duckduckgo_html ou searxng.
+# Para SearXNG, configure provider = "searxng" e searxng_url = "http://127.0.0.1:8080".
+# A instância SearXNG precisa habilitar search.formats: [html, json] em settings.yml.
+# TAVILY_API_KEY e SEARXNG_URL também podem ser fornecidas pelo ambiente.
+# Segredos não devem ser armazenados neste arquivo. A pesquisa é somente leitura.
 enabled = true
+provider = "auto"
 
 [burp]
 # Habilita o modelo a solicitar o Burp por operação (use_burp=true); não força seu uso.
