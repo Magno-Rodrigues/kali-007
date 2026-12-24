@@ -14,12 +14,12 @@ python3 -m unittest discover -s tests -v
 
 | Área | Verificações |
 |---|---|
-| Configuração | Defaults, precedência, tipos e rejeição de valores inválidos |
+| Configuração | Defaults, precedência, tipos, limite de entrada e rejeição de valores inválidos |
 | Política | Allowlist, CIDR, domínios, modos e aprovação/recusa manual |
 | Registro | Ferramentas permitidas, argumentos e construção segura de argv |
 | Executor | Execução sem shell, timeout, retorno e limite de saída |
 | Ollama | Respostas válidas, falhas HTTP, conexão e JSON inválido |
-| Runtime | Chamadas estruturadas, restrições, bloqueios, limites e replanejamento |
+| Runtime | Chamadas estruturadas, restrições, bloqueios, limites de entrada e replanejamento |
 | Auditoria | Arquivo JSONL, envelope, serialização, persistência, permissões POSIX e correlação por operation_id entre recebimento, proposta, autorização e execução |
 
 ## Apresentação dos resultados das ferramentas
@@ -34,6 +34,15 @@ Os resultados executados devem ser apresentados pela aplicação em blocos estru
 - Saídas não reconhecidas devem ser preservadas como texto original; erros, timeouts e resultados parciais devem permanecer distintos de uma execução bem-sucedida.
 
 Em solicitações genéricas, o resultado estruturado deve continuar visível mesmo quando a análise posterior do modelo falhar. A interpretação do agente deve aparecer separada dos dados observados.
+
+
+## Entrada de prompts na CLI
+
+A CLI aceita prompts multilinha. Pressione Enter para adicionar linhas, `:send` em uma linha isolada para enviar, `:cancel` para descartar ou Ctrl+C para cancelar. Ctrl+D conclui o prompt quando já existe conteúdo; Ctrl+D sem conteúdo encerra a entrada interativa.
+
+O limite padrão é de 100.000 caracteres por solicitação, configurado por `agent.max_input_chars` em `config/settings.toml` ou pela variável `KALI_MAX_INPUT_CHARS`. O runtime aplica a mesma validação, rejeitando entradas acima do limite antes de consultar o modelo ou executar ferramentas. O limite é medido em caracteres Unicode, não em tokens. Ele não garante que todo o histórico caiba na janela de contexto do modelo.
+
+Esse limite é independente de `execution.max_output_chars`, que controla a saída das ferramentas. Não há truncamento silencioso de prompts: entradas acima do limite são rejeitadas integralmente.
 
 ## Validação operacional no modo manual
 
