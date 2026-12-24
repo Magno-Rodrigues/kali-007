@@ -20,8 +20,7 @@ class TestBurpProxyManager(unittest.TestCase):
 
     @patch("integrations.burp.socket.create_connection")
     def test_existing_listener_is_reused(self, connect):
-        connect.return_value.__enter__ = Mock()
-        connect.return_value.__exit__ = Mock(return_value=False)
+        connect.return_value = MagicMock()
         manager = BurpProxyManager(enabled=True)
 
         with patch("integrations.burp.subprocess.Popen") as popen:
