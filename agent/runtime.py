@@ -280,10 +280,15 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                 f"{self.configuration.burp_port}"
             )
         try:
-            command, normalized_target, risk = build_command(
-                tool_name, arguments, self.configuration.allowed_targets,
-                proxy_url=proxy_url,
-            )
+            if proxy_url is None:
+                command, normalized_target, risk = build_command(
+                    tool_name, arguments, self.configuration.allowed_targets
+                )
+            else:
+                command, normalized_target, risk = build_command(
+                    tool_name, arguments, self.configuration.allowed_targets,
+                    proxy_url=proxy_url,
+                )
         except (ValueError, FileNotFoundError) as exc:
             self.audit.record("authorization_denied", operation_id=operation_id,
                               tool=tool_name, target=str(target), reason=str(exc))
