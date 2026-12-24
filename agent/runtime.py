@@ -82,9 +82,9 @@ nunca inferidas de uma resposta textual do modelo.
             "searxng": "SearXNG JSON",
         }
         internet_capability = (
-            f"Pesquisa web disponível: sim, via {provider_labels[self.web_search_provider]}.\\n"
+            f"Pesquisa web disponível: sim, via {provider_labels[self.web_search_provider]}.\n"
             if self.internet_enabled else
-            "Pesquisa web disponível: não. O recurso foi desabilitado pela configuração local.\\n"
+            "Pesquisa web disponível: não. O recurso foi desabilitado pela configuração local.\n"
         )
         if not configuration.burp_enabled:
             burp_state = "desabilitado na configuração"
@@ -962,7 +962,8 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
                     searxng_url=self.configuration.searxng_url,
                 )
             except WebResearchError as exc:
-                self.audit.record("web_search_failed", operation_id=operation_id,\n                                  provider=self.web_search_provider, error=str(exc))
+                self.audit.record("web_search_failed", operation_id=operation_id,
+                                  provider=self.web_search_provider, error=str(exc))
                 return {"ok": False, "error": str(exc), "operation_id": operation_id}
             for result in results:
                 self._known_web_urls.add(result["url"])
