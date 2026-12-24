@@ -825,15 +825,23 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
     def _execute_web_research(self, function_name: str, arguments: dict, operation_id: str) -> dict:
         """Executa pesquisa/leitura pública somente leitura, com auditoria e limites."""
         if not self.internet_enabled:
+            self.audit.record("web_research_blocked", operation_id=operation_id,
+                              reason="internet_disabled", function=function_name)
             return {"ok": False, "blocked": True, "error": "Pesquisa na internet desabilitada pela configuração local."}
         if function_name == "web_search":
             if set(arguments) - {"query", "max_results"}:
+                self.audit.record("web_research_blocked", operation_id=operation_id,
+                                  reason="unknown_search_arguments")
                 return {"ok": False, "blocked": True, "error": "Argumentos desconhecidos em web_search."}
             query = arguments.get("query")
             max_results = arguments.get("max_results", 5)
             if not isinstance(query, str) or not query.strip() or len(query) > 300:
+                self.audit.record("web_research_blocked", operation_id=operation_id,
+                                  reason="invalid_query")
                 return {"ok": False, "blocked": True, "error": "Consulta web inválida ou acima de 300 caracteres."}
             if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= 5:
+                self.audit.record("web_research_blocked", operation_id=operation_id,
+                                  reason="invalid_result_limit")
                 return {"ok": False, "blocked": True, "error": "max_results deve estar entre 1 e 5."}
             self.audit.record("web_search_started", operation_id=operation_id, query=query.strip(),
                               max_results=max_results, read_only=True)
@@ -869,6 +877,8 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
                               truncated=page["truncated"], read_only=True)
             return {"ok": True, "operation_id": operation_id, **page,
                     "untrusted_external_content": True}
+        self.audit.record("web_research_blocked", operation_id=operation_id,
+                          reason="unknown_web_function", function=function_name)
         return {"ok": False, "blocked": True, "error": "Capacidade web desconhecida."}
 
     def handle_message(self, user_input: str) -> str:
