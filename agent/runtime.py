@@ -735,6 +735,24 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         return "\n".join(lines)
 
     @staticmethod
+    def _is_web_research_only_request(user_input: str) -> bool:
+        """Permite pesquisa externa, suprimindo ferramentas locais quando o operador assim restringe."""
+        research_intent = re.search(
+            r"\\b(?:pesquise|pesquisar|pesquisa|consulte|consultar|busque|buscar|"
+            r"documenta[cç][aã]o|fontes\\s+oficiais|p[aá]gina\\s+oficial|pesquisa\\s+web)\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        local_prohibition = re.search(
+            r"\\b(?:não|nao)\\s+(?:execute|executar|rode|rodar|use|utilize|chame|chamar)\\s+"
+            r"(?:nenhuma\\s+)?ferramentas?\\s+locais?\\b|"
+            r"\\b(?:não|nao)\\s+(?:faça|faca|realize|realizar)\\s+varreduras?\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        return bool(research_intent and local_prohibition)
+
+    @staticmethod
     def _is_analysis_only_request(user_input: str) -> bool:
         """Identifica pedidos analíticos que proíbem explicitamente operações.
 
@@ -988,8 +1006,9 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         self._trim_history()
         self.plan_steps = 0
         analysis_only = self._is_analysis_only_request(user_input)
-        required_tool = None if analysis_only else self._explicit_tool_constraint(user_input)
-        explicit_target = None if analysis_only else self._explicit_ipv4_target(user_input)
+        web_research_only = self._is_web_research_only_request(user_input)
+        required_tool = None if (analysis_only or web_research_only) else self._explicit_tool_constraint(user_input)
+        explicit_target = None if (analysis_only or web_research_only) else self._explicit_ipv4_target(user_input)
         inherited_constraint = False
         if analysis_only:
             self._last_operator_tool = None
@@ -1105,7 +1124,13 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             )
             return answer
 
-        definitions = ollama_tool_definitions(self.available_tools, internet_enabled=self.internet_enabled)
+        tool_inventory = {} if web_research_only else self.available_tools
+        if web_research_only:
+            self.audit.record(
+                "local_tools_suppressed",
+                reason="operator_requested_web_research_without_local_tools",
+            )
+        definitions = ollama_tool_definitions(tool_inventory, internet_enabled=self.internet_enabled)
         if not definitions:
             answer = (
                 "Nenhuma capacidade local ou de pesquisa web está habilitada nesta sessão. "
