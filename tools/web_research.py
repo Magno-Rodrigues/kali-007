@@ -361,7 +361,8 @@ def _search_duckduckgo_html(query: str, max_results: int) -> list[dict]:
     return results
 
 
-def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None,\n               provider: str = "auto", searxng_url: str | None = None) -> list[dict]:
+def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None,
+               provider: str = "auto", searxng_url: str | None = None) -> list[dict]:
     """Pesquisa pelo provedor explicitamente selecionado ou pela política auto legada."""
     if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_CHARS:
         raise WebResearchError(f"A consulta deve conter de 1 a {MAX_QUERY_CHARS} caracteres.")
