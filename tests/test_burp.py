@@ -44,7 +44,7 @@ class TestBurpProxyManager(unittest.TestCase):
         process.poll.return_value = None
         popen.return_value = process
         connect.side_effect = [OSError("not ready"), MagicMock(), MagicMock()]
-                manager = BurpProxyManager(enabled=True, startup_timeout=2)
+        manager = BurpProxyManager(enabled=True, startup_timeout=2)
 
         result = manager.ensure_running()
 
