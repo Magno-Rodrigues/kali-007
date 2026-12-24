@@ -61,7 +61,7 @@ Crie o container usando exatamente o volume existente e a publicação restrita:
 ```bash
 docker run -d \
   --name ethical-hacking-ollama \
-  --restart unless-stopped \
+  --restart no \
   -p 192.168.56.1:11435:11434 \
   -v ethical-hacking-ollama-data:/root/.ollama \
   ollama/ollama:latest
@@ -71,9 +71,65 @@ Em seguida, repita todas as verificações da seção anterior. Não execute `do
 
 > **Importante:** se o volume não existir, pare. Não crie um volume vazio com esse nome nem prossiga com uma recuperação que possa ocultar os dados originais. Investigue primeiro o armazenamento Docker.
 
-## Reinicialização automática
+## Inicialização automática após reboot
 
-A opção `--restart unless-stopped` mantém o container elegível para reinício automático após reinicialização do Docker/host, exceto quando tiver sido explicitamente parado. Isso não substitui a validação da rede e da API após uma manutenção.
+Neste ambiente, o container não usa a política Docker `unless-stopped`. A política efetiva é `no`, e uma unidade systemd coordena o ciclo de vida para evitar que o Docker tente publicar a porta antes de a interface host-only do VirtualBox estar pronta.
+
+Arquivos instalados no Ubuntu Host:
+
+- Script: `/usr/local/sbin/start-ethical-hacking-ollama`.
+- Unidade: `/etc/systemd/system/ethical-hacking-ollama.service`.
+
+O script:
+1. Aguarda `vboxnet0) apresentar o endereço `192.168.56.1/24`.
+2. Aguarda o daemon Docker responder.
+3. Confirma a existência do container `ethical-hacking-ollama`.
+4. Inicia o container e aguarda a API em `http://192.168.56.1:11435/api/tags).
+5. Monitora o estado do container para que uma parada inesperada seja sinalizada ao systemd.
+
+A unidade declara dependência e ordenação após `virtualbox.service` e `docker.service`, usa `Restart=on-failure) e habilitação no alvo `multi-user.target`.
+
+Verifique no Ubuntu Host:
+
+```bash
+systemctl is-enabled ethical-hacking-ollama.service
+systemctl is-active virtualbox.service
+systemctl is-active docker.service
+systemctl is-active ethical-hacking-ollama.service
+docker inspect ethical-hacking-ollama --format '{{.HostConfig.RestartPolicy.Name}}'
+docker port ethical-hacking-ollama
+curl -fsS --max-time 10 http://192.168.56.1:11435/api/tags
+```
+
+O resultado esperado para a política Docker é `no`; a unidade systemd deve estar `enabled` e `active`. A publicação deve continuar restrita a `192.168.56.1:11435).
+
+Para inspecionar o serviço:
+
+```bash
+systemctl status ethical-hacking-ollama.service --no-pager
+journalctl -u ethical-hacking-ollama.service -b --no-pager
+```
+
+Para iniciar, parar ou reiniciar o serviço, use systemd em vez de controlar o container diretamente:
+
+```bash
+sudo systemctl start ethical-hacking-ollama.service
+sudo systemctl stop ethical-hacking-ollama.service
+sudo systemctl restart ethical-hacking-ollama.service
+```
+
+Após alterações no script ou na unidade, valide a sintaxe e recarregue o systemd:
+
+```bash
+sudo bash -n /usr/local/sbin/start-ethical-hacking-ollama
+sudo systemd-analyze verify /etc/systemd/system/ethical-hacking-ollama.service
+sudo systemctl daemon-reload
+sudo systemctl restart ethical-hacking-ollama.service
+```
+
+A validação após reboot continua obrigatória. Um serviço `active` isoladamente não comprova disponibilidade da API: confirme também a publicação com `docker port`, a resposta de `/api/tags` e uma chamada de inferência a partir da Kali Guest.
+
+**Atenção:** se o script ou a unidade systemd não existirem, não presuma que a inicialização automática está configurada. Consulte o checkpoint de 2026-12-24 e restaure a configuração validada antes de reiniciar o host. Não volte a habilitar `unless-stopped` sem revisar a ordem de inicialização e testar a rede após reboot.
 
 ## Configuração do cliente kali-007
 
