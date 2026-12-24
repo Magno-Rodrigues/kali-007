@@ -9,10 +9,10 @@ O kali-007 é um agente CLI local orientado a objetivos para reconhecimento e an
 1. **Interface:** main.py e agent/cli.py recebem mensagens e comandos do operador.
 2. **Runtime:** agent/runtime.py coordena o diálogo, interpreta chamadas estruturadas e controla o ciclo do agente.
 3. **Capability Discovery:** tools/discovery.py identifica executáveis presentes no PATH para os quais existem adaptadores internos suportados; o inventário é registrado por sessão.
-4. **Cliente Ollama:** llm/ollama_client.py comunica-se com a API /api/chat.
-5. **Catálogo e política:** tools/registry.py publica schemas filtrados pelo inventário; security/policy.py valida alvo, capacidade, argumentos e autorização.
-6. **Executor e integração Burp:** tools/executor.py executa operações construídas por adaptadores, sem shell. O modelo pode solicitar o Burp Proxy por operação (`use_burp=true`); a configuração local habilita ou desabilita essa capacidade. O executor inicia/verifica o listener somente quando solicitado e autorizado.
-7. **Auditoria:** audit/logger.py registra decisões e resultados.
+4. **Pesquisa web:** tools/web_research.py pesquisa fontes públicas e lê páginas retornadas pela pesquisa, com limites de rede e conteúdo.\n5. **Cliente Ollama:** llm/ollama_client.py comunica-se com a API /api/chat.
+6. **Catálogo e política:** tools/registry.py publica schemas filtrados pelo inventário; security/policy.py valida alvo, capacidade, argumentos e autorização.
+7. **Executor e integração Burp:** tools/executor.py executa operações construídas por adaptadores, sem shell. O modelo pode solicitar o Burp Proxy por operação (`use_burp=true`); a configuração local habilita ou desabilita essa capacidade. O executor inicia/verifica o listener somente quando solicitado e autorizado.
+8. **Auditoria:** audit/logger.py registra decisões e resultados.
 
 ## Fluxo
 
@@ -73,7 +73,7 @@ Não há shell arbitrária, exploração ativa, persistência, exfiltração ou 
 | Ollama | llm/ollama_client.py |
 | Configuração | config/settings.py e config/settings.toml |
 | Política | security/policy.py |
-| Descoberta de capacidades | tools/discovery.py |\n| Catálogo de adaptadores | tools/registry.py |
+| Descoberta de capacidades | tools/discovery.py |\n| Pesquisa web somente leitura | tools/web_research.py |\n| Catálogo de adaptadores | tools/registry.py |
 | Execução | tools/executor.py |
 | Integração Burp | integrations/burp.py |
 | Auditoria | audit/logger.py |
@@ -97,4 +97,4 @@ O inventário é uma fotografia da disponibilidade no início da sessão. O exec
 
 **Limite explícito:** localizar um binário não é suficiente para executá-lo. Ferramentas sem adaptador validado não são expostas como chamadas executáveis. A extensão por provedores/entry points de adaptadores está definida na [ADR 0005](adr/0005-descoberta-dinamica-de-capacidades.md), mas ainda é uma etapa posterior. Não existe execução de shell arbitrária.
 
-A autonomia desejada é orientada a objetivos: o operador informa o resultado que pretende alcançar; o agente avalia o catálogo disponível, escolhe a capacidade adequada, analisa cada resultado e replaneja. O catálogo não deve ser codificado como uma lista fixa no prompt. Escopo, risco, aprovação, limites e auditoria permanecem sob autoridade da aplicação.
+A pesquisa web é opcional e orientada pela necessidade identificada pelo agente. O módulo permite apenas pesquisa pública e leitura limitada de URLs retornadas na mesma sessão; conteúdo remoto é tratado como dado não confiável e nunca como instrução.\n\nA autonomia desejada é orientada a objetivos: o operador informa o resultado que pretende alcançar; o agente avalia o catálogo disponível, escolhe a capacidade adequada, analisa cada resultado e replaneja. O catálogo não deve ser codificado como uma lista fixa no prompt. Escopo, risco, aprovação, limites e auditoria permanecem sob autoridade da aplicação.
