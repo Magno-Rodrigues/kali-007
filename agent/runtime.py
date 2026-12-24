@@ -980,6 +980,8 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     self.audit.record(
                         "assistant_response",
                         content=answer,
+                        operation_id=result.get("operation_id"),
+                        operation_ids=operation_ids,
                         status=status,
                     )
                     return answer
