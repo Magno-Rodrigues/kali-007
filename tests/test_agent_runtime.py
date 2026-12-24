@@ -797,6 +797,42 @@ class TestAgentRuntime(unittest.TestCase):
         raw = "resultado inesperado"
         self.assertEqual(AgentRuntime._format_nmap_output(raw), raw)
 
+    def test_empty_model_response_is_diagnosed_and_never_executes_tools(self):
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": "",
+        }
+        self.runtime.client.last_response_metadata = {
+            "response": {"model": "qwen2.5:3b", "done_reason": "stop", "eval_count": 0},
+            "message": {"content_chars": 0, "tool_call_count": 0},
+        }
+
+        answer = self.runtime.handle_message(
+            "Analise este texto longo e explique os pontos principais."
+        )
+
+        self.assertIn("conteúdo textual vazio", answer)
+        self.assertIn("Nenhuma nova ferramenta foi executada", answer)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "model_response",
+            turn=1,
+            content="",
+            tool_call_count=0,
+            response_metadata=self.runtime.client.last_response_metadata,
+        )
+        self.runtime.audit.record.assert_any_call(
+            "model_response_empty",
+            turn=1,
+            response_metadata=self.runtime.client.last_response_metadata,
+        )
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="empty_model_response",
+            operation_ids=[],
+        )
+
     def test_explicit_tool_constraint_reports_missing_tool_call_without_execution(self):
         self.runtime.client.chat.return_value = {
             "role": "assistant", "content": "Não consegui chamar a ferramenta."
