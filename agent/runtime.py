@@ -682,6 +682,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         definitions = ollama_tool_definitions()
         required_tool_call_processed = False
         formatted_tool_results = []
+        operation_ids = []
 
         def include_tool_results(message: str) -> str:
             """Preserva resultados reais mesmo se a análise posterior do modelo falhar."""
@@ -700,7 +701,10 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     "Não foi possível obter uma resposta do Ollama. Verifique a conexão e tente novamente."
                 )
                 self.messages.append({"role": "assistant", "content": message})
-                self.audit.record("assistant_response", content=message, status="model_error")
+                self.audit.record(
+                    "assistant_response", content=message, status="model_error",
+                    operation_ids=operation_ids,
+                )
                 return message
 
             if not isinstance(response, dict) or response.get("role", "assistant") != "assistant":
@@ -773,7 +777,11 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     answer = "\n\n".join(
                         formatted_tool_results + [f"Análise do agente:\n{answer}"]
                     )
-                self.audit.record("assistant_response", content=answer)
+                self.audit.record(
+                    "assistant_response",
+                    content=answer,
+                    operation_ids=operation_ids,
+                )
                 return answer
 
             # O contrato do MVP permite uma execução por rodada. Não processar chamadas
@@ -815,6 +823,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     return reason
                 proposed_arguments = normalized_arguments
                 operation_id = str(uuid4())
+                operation_ids.append(operation_id)
                 call = {
                     **call,
                     "function": {**function, "arguments": proposed_arguments},
@@ -980,6 +989,8 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     self.audit.record(
                         "assistant_response",
                         content=answer,
+                        operation_id=result.get("operation_id"),
+                        operation_ids=operation_ids,
                         status=(
                             "operator_tool_constraint_partial"
                             if result.get("partial")
