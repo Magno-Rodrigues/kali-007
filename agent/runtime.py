@@ -372,7 +372,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
             result = self.executor.execute(tool_name, arguments, use_burp=use_burp)
             burp_manager = getattr(self.executor, "burp", None)
             burp_status = getattr(burp_manager, "last_status", None)
-            if isinstance(burp_status, dict) and burp_status.get("state") == "ready":
+            if use_burp and isinstance(burp_status, dict) and burp_status.get("state") == "ready":
                 self.audit.record(
                     "burp_proxy_ready",
                     operation_id=operation_id,
@@ -383,7 +383,8 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                 )
         except (ValueError, FileNotFoundError, OSError) as exc:
             self.audit.record("execution_failed", operation_id=operation_id,
-                              tool=tool_name, target=normalized_target, error=str(exc))
+                              tool=tool_name, target=normalized_target,
+                              error=str(exc), use_burp=use_burp)
             return {"operation_id": operation_id, "ok": False, "error": str(exc)}
         partial = self._tool_output_is_partial(tool_name, result.stdout, result.stderr)
         self.audit.record("execution_completed", operation_id=operation_id,
