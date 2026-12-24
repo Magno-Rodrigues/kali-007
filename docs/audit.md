@@ -35,6 +35,7 @@ Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_t
 | execution_started | Processo externo autorizado começou; contém operation_id |
 | execution_failed | Falha ao iniciar ou executar o processo; contém operation_id |
 | execution_completed | Processo terminou ou atingiu timeout; resultado observado registrado com operation_id |
+| burp_proxy_ready | Listener Burp verificado para a operação HTTP, com endereço e origem do processo |
 | assistant_response | Resposta apresentada ao operador |
 | agent_limit_reached | Limite de ciclos atingido |
 
