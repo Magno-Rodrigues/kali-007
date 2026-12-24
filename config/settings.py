@@ -45,8 +45,8 @@ class Settings:
     burp_port: int
     burp_startup_timeout_seconds: int
     tavily_api_key: str | None = field(default=None, repr=False)
-    web_search_provider: str
-    searxng_url: str | None
+    web_search_provider: str = "auto"
+    searxng_url: str | None = None
 
 
 DEFAULT_VALUES = {
