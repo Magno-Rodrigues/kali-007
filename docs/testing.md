@@ -177,6 +177,8 @@ A validação operacional deve comparar o inventário de `capability_discovery_c
 
 Os testes de `tools/web_research.py` e `AgentRuntime` devem validar:
 - consulta vazia, longa ou com parâmetros inválidos é rejeitada;
+- a integração Tavily usa HTTPS POST, autenticação Bearer, profundidade `basic`, limite de cinco resultados e mantém `include_answer=false`/`include_raw_content=false`;
+- chave ausente, resposta JSON inválida, falhas HTTP e respostas acima do limite são tratadas sem expor a credencial;
 - resultados são limitados e URLs não HTTP/HTTPS, com credenciais ou portas não padrão são descartadas;
 - destinos loopback, privados, link-local e endereços especiais são bloqueados;
 - redirecionamentos são revalidados;
