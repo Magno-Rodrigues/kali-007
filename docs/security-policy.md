@@ -59,7 +59,7 @@ Não estão habilitados shell arbitrária, exploração ativa, persistência, ex
 
 ## Pesquisa na internet
 
-Quando `[internet].enabled=true`, o modelo pode solicitar `web_search` e `web_fetch` para pesquisa técnica somente leitura. Essas chamadas não são operações contra o alvo autorizado e não alteram o sistema local; por isso não exigem confirmação manual individual. O uso é registrado por `web_search_started`, `web_search_completed`, `web_search_failed`, `web_page_fetch_started`, `web_page_fetch_completed`, `web_page_fetch_failed` e `web_fetch_blocked`.
+Quando `[internet].enabled=true`, o modelo pode solicitar `web_search` e `web_fetch` para pesquisa técnica somente leitura. Essas chamadas não são operações contra o alvo autorizado e não alteram o sistema local; por isso não exigem confirmação manual individual. O uso é registrado por `web_search_started`, `web_search_completed`, `web_search_failed`, `web_page_fetch_started`, `web_page_fetch_completed`, `web_page_fetch_failed` e `web_fetch_blocked` e `web_research_blocked`.
 
 Controles obrigatórios:
 - pesquisa limitada a 300 caracteres e até cinco resultados por chamada;
