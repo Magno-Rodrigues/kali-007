@@ -99,7 +99,8 @@ Consulte a estratégia em [docs/testing.md](docs/testing.md).
 - [ADR 0003 — Ollama no Ubuntu Host](docs/adr/0003-ollama-no-ubuntu-host.md)
 - [Estratégia de testes e validação](docs/testing.md)
 - [ADR 0001 — Configuração centralizada](docs/adr/0001-configuracao-centralizada.md)
-- [ADR 0002 — Agente CLI autônomo](docs/adr/0002-agente-cli-autonomo.md)\n- [ADR 0005 — Descoberta dinâmica de capacidades](docs/adr/0005-descoberta-dinamica-de-capacidades.md)
+- [ADR 0002 — Agente CLI autônomo](docs/adr/0002-agente-cli-autonomo.md)
+- [ADR 0005 — Descoberta dinâmica de capacidades](docs/adr/0005-descoberta-dinamica-de-capacidades.md)
 
 ## Limitações do MVP
 
