@@ -75,11 +75,11 @@ nunca inferidas de uma resposta textual do modelo.
             else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
         internet_capability = (
-            ("Pesquisa web disponível: sim, via Tavily Search API.\\n"
+            ("Pesquisa web disponível: sim, via Tavily Search API.\n"
              if self.web_search_provider == "tavily" else
-             "Pesquisa web disponível: sim, via DuckDuckGo HTML (sem chave de API).\\n")
+             "Pesquisa web disponível: sim, via DuckDuckGo HTML (sem chave de API).\n")
             if self.internet_enabled else
-            "Pesquisa web disponível: não. O recurso foi desabilitado pela configuração local.\\n"
+            "Pesquisa web disponível: não. O recurso foi desabilitado pela configuração local.\n"
         )
         if not configuration.burp_enabled:
             burp_state = "desabilitado na configuração"
