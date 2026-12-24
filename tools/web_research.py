@@ -79,7 +79,7 @@ class _DuckDuckGoResultsParser(HTMLParser):
         if tag == "a" and "result__a" in classes:
             self._active["url"] = attributes.get("href", "")
             self._capture = "title"
-        elif tag in {"div", "td"} and "result__snippet" in classes:
+        elif tag in {"div", "td", "a"} and "result__snippet" in classes:
             self._capture = "snippet"
 
     def handle_endtag(self, tag):
@@ -87,7 +87,7 @@ class _DuckDuckGoResultsParser(HTMLParser):
             return
         if tag == "a" and self._capture == "title":
             self._capture = None
-        elif tag in {"div", "td"} and self._capture == "snippet":
+        elif tag in {"div", "td", "a"} and self._capture == "snippet":
             self._capture = None
         if tag == "div":
             self._result_depth -= 1
