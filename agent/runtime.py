@@ -61,11 +61,11 @@ nunca inferidas de uma resposta textual do modelo.
         burp_capability = (
             "Burp Proxy disponível: sim. Você pode selecionar use_burp=true "
             "individualmente em uma operação HTTP quando houver justificativa técnica. "
-            "Não é obrigatório utilizá-lo.\\n"
+            "Não é obrigatório utilizá-lo.\n"
             if configuration.burp_enabled else
-            "Burp Proxy disponível: não. Mantenha use_burp=false; a capacidade está desabilitada pela configuração local.\\n"
+            "Burp Proxy disponível: não. Mantenha use_burp=false; a capacidade está desabilitada pela configuração local.\n"
         )
-        self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\\n" + burp_capability}]
+        self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + burp_capability}]
         self.plan_steps = 0
         # Evita repetir uma operação idêntica durante a mesma sessão sem nova justificativa.
         self._executed_operations = set()
