@@ -38,3 +38,12 @@ directory = "audit/logs"
 # OWASPBWA é apenas um possível alvo nesse endereço, não uma dependência do agente.
 # A localização (local/remota) não altera as regras de autorização.
 allowed_targets = ["192.168.56.102"]
+
+[burp]
+# O agente inicia o Burp quando uma ferramenta HTTP precisa do proxy.
+enabled = true
+# O listener permanece restrito ao loopback da própria Kali.
+host = "127.0.0.1"
+port = 8080
+# Tempo máximo para o listener ficar disponível após iniciar a interface.
+startup_timeout_seconds = 60
