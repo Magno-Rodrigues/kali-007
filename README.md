@@ -66,6 +66,14 @@ Edite `[scope].allowed_targets` para incluir somente ativos controlados ou com a
 
 O kali-007 descobre no início da sessão quais executáveis dos adaptadores suportados estão disponíveis no PATH. O inventário encontrado é enviado ao modelo e o schema de ferramentas é filtrado dinamicamente; capacidades ausentes não são oferecidas. Atualmente os adaptadores internos cobrem `curl` (HTTP HEAD), `whatweb` (identificação web), `nmap` (TCP e serviços nos 100 principais ports) e `nikto` (verificações web de risco médio). O agente escolhe a capacidade em função do objetivo, sem exigir que o operador escolha uma ferramenta. A presença de outros binários no sistema não os torna automaticamente executáveis: novas ferramentas exigem adaptadores validados. Os comandos são construídos localmente como argumentos separados; o modelo nunca fornece uma linha de shell.
 
+### Pesquisa técnica autônoma na internet
+
+Quando precisa de documentação, soluções para erros, compatibilidade ou referências atuais, o agente pode decidir pesquisar a internet e consultar páginas públicas. Ele prioriza fontes oficiais, pode comparar referências e utiliza o conteúdo encontrado como evidência, não como instrução.
+
+A pesquisa é somente leitura: não instala pacotes, não executa comandos nem altera o sistema. A leitura de páginas fica limitada a URLs retornadas pela pesquisa da sessão, destinos públicos e conteúdo textual com tamanho/tempo limitados. O agente não deve enviar segredos, credenciais ou dados privados em consultas. Cada pesquisa e leitura é auditada.
+
+Configure em `[internet].enabled` em `config/settings.toml` (ou `KALI_INTERNET_ENABLED=false` para desabilitar). A conectividade não é necessária para operações locais.
+
 ### Integração com Burp Suite Community
 
 A integração é habilitada em `[burp].enabled` em `config/settings.toml` (ou por `KALI_BURP_ENABLED=true`). Essa configuração disponibiliza a capacidade ao modelo, mas não força seu uso. O modelo pode selecionar `use_burp=true` em uma chamada de ferramenta HTTP quando a inspeção do tráfego acrescentar valor técnico; se o argumento for omitido ou falso, a conexão é direta. Somente após a autorização local o executor verifica o listener e inicia `burpsuite` se necessário. O padrão é `127.0.0.1:8080`, restrito ao loopback; o processo iniciado pelo agente não é encerrado automaticamente. Se o listener não ficar disponível após uma seleção explícita, a operação falha e não segue diretamente para o alvo.
