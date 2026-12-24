@@ -582,22 +582,22 @@ execução. Menções a ferramentas ou alvos, isoladamente, não autorizam nem
 classificam uma solicitação como operacional.
 """
         analysis_intent = re.search(
-            r"\\b(?:analise|analisar|interprete|interpretar|resuma|resumir|"
-            r"avalie|avaliar|avaliação|avaliacao|validar|valide)\\b",
+            r"\b(?:analise|analisar|interprete|interpretar|resuma|resumir|"
+            r"avalie|avaliar|avaliação|avaliacao|validar|valide)\b",
             user_input,
             re.IGNORECASE,
         )
         execution_prohibition = re.search(
-            r"\\b(?:não|nao)\\s+(?:executar|execute|executem|rodar|rode|"
-            r"chamar|chame|iniciar|inicie|realizar|realize)\\s+"
-            r"(?:(?:nenhuma|qualquer)\\s+)?"
-            r"(?:ferramentas?|operações?|comandos?|reconhecimento|processos?)\\b",
+            r"\b(?:não|nao)\s+(?:executar|execute|executem|rodar|rode|"
+            r"chamar|chame|iniciar|inicie|realizar|realize)\s+"
+            r"(?:(?:nenhuma|qualquer)\s+)?"
+            r"(?:ferramentas?|operações?|comandos?|reconhecimento|processos?)\b",
             user_input,
             re.IGNORECASE,
         )
         analysis_only_phrase = re.search(
-            r"\\b(?:apenas|somente)\\s+(?:analisar|interpretar|resumir|avaliar)\\b|"
-            r"\\b(?:não|nao)\\s+é\\s+(?:uma\\s+)?autoriza[cç][aã]o\\b",
+            r"\b(?:apenas|somente)\s+(?:analisar|interpretar|resumir|avaliar)\b|"
+            r"\b(?:não|nao)\s+é\s+(?:uma\s+)?autoriza[cç][aã]o\b",
             user_input,
             re.IGNORECASE,
         )
