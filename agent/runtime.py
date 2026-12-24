@@ -277,8 +277,8 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                 tool_name, arguments, self.configuration.allowed_targets
             )
         except (ValueError, FileNotFoundError) as exc:
-            self.audit.record("authorization_denied", tool=tool_name,
-                              target=str(target), reason=str(exc))
+            self.audit.record("authorization_denied", operation_id=operation_id,
+                              tool=tool_name, target=str(target), reason=str(exc))
             return {"operation_id": operation_id, "ok": False, "blocked": True, "error": str(exc)}
 
         operation_key = (tool_name, normalized_target)
@@ -300,8 +300,8 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
 
         self.plan_steps += 1
         if self.plan_steps > self.configuration.max_plan_steps:
-            self.audit.record("authorization_denied", tool=tool_name,
-                              reason="Limite de etapas atingido.")
+            self.audit.record("authorization_denied", operation_id=operation_id,
+                              tool=tool_name, reason="Limite de etapas atingido.")
             return {"operation_id": operation_id, "ok": False, "blocked": True,
                     "error": "Limite de etapas desta solicitação atingido."}
 
@@ -318,7 +318,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                           mode=self.mode.value, risk=risk.value, allowed=decision.allowed,
                           reason=decision.reason)
         if not decision.allowed:
-            return {"ok": False, "blocked": True, "error": decision.reason}
+            return {"operation_id": operation_id, "ok": False, "blocked": True, "error": decision.reason}
 
         self.audit.record("execution_started", operation_id=operation_id,
                           tool=tool_name, target=normalized_target,
