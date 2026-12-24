@@ -23,7 +23,10 @@ flowchart TD
  C --> D[Capability Discovery]
  D --> E[Catálogo dinâmico]
  E --> F[Modelo Ollama]
- F --> G[Chamada estruturada]
+ F --> W{Precisa de conhecimento externo?}
+ W -->|Sim| WS[web_search / web_fetch]
+ WS -->|Fontes externas não confiáveis| F
+ W -->|Não| G[Chamada estruturada]
  G --> H[Validação da capacidade e argumentos]
  H --> I[Validação de alvo e escopo]
  I --> J[Política e aprovação]
@@ -73,7 +76,8 @@ Não há shell arbitrária, exploração ativa, persistência, exfiltração ou 
 | Ollama | llm/ollama_client.py |
 | Configuração | config/settings.py e config/settings.toml |
 | Política | security/policy.py |
-| Descoberta de capacidades | tools/discovery.py |\n| Pesquisa web somente leitura | tools/web_research.py |\n| Catálogo de adaptadores | tools/registry.py |
+| Descoberta de capacidades | tools/discovery.py |
+| Pesquisa web somente leitura | tools/web_research.py |\n| Catálogo de adaptadores | tools/registry.py |
 | Execução | tools/executor.py |
 | Integração Burp | integrations/burp.py |
 | Auditoria | audit/logger.py |
