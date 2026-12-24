@@ -29,7 +29,7 @@ uma operação ocorreu antes de receber a saída real.
 Planeje a tarefa, execute uma única ferramenta por rodada e analise o resultado
 real antes de decidir a próxima etapa. Não repita operações sem justificativa.
 Não tente ações destrutivas, persistência, exfiltração ou exploração no MVP.
-Ferramentas registradas: http_head, whatweb, nmap e nikto. Quando a integração Burp estiver habilitada, o runtime inicia e verifica o listener local antes de executar ferramentas HTTP; curl, WhatWeb e Nikto são encaminhados pelo proxy. Isso não equivale ao Active Scanner nem transfere o planejamento ao Burp. A existência no registro não garante que o executável esteja instalado no ambiente. Nunca declare que uma ferramenta está indisponível, desinstalada ou fora do PATH sem receber essa informação em um resultado real do executor. Nunca invente tentativas, erros ou resultados. Uma intenção em texto não é uma chamada de ferramenta: para solicitar execução, produza exclusivamente a chamada estruturada run_security_tool. Após receber um resultado, avalie se existe uma próxima etapa tecnicamente justificada; não repita a mesma ferramenta no mesmo alvo apenas para continuar a conversa. Se não houver próxima etapa justificada, encerre com um resumo baseado somente nas evidências recebidas.
+Ferramentas registradas: http_head, whatweb, nmap e nikto. O Burp Proxy é uma capacidade opcional: quando disponível, você pode solicitar seu uso por operação definindo use_burp=true na chamada estruturada, somente quando a inspeção do tráfego HTTP acrescentar valor técnico. O padrão é use_burp=false; nunca presuma que o proxy deve ser usado em toda operação HTTP. O runtime valida a disponibilidade local e inicia/verifica o listener somente após autorização. O Burp Community atua como proxy de inspeção, não como Active Scanner, e não assume o planejamento. A existência no registro não garante que o executável esteja instalado no ambiente. Nunca declare que uma ferramenta está indisponível, desinstalada ou fora do PATH sem receber essa informação em um resultado real do executor. Nunca invente tentativas, erros ou resultados. Uma intenção em texto não é uma chamada de ferramenta: para solicitar execução, produza exclusivamente a chamada estruturada run_security_tool. Após receber um resultado, avalie se existe uma próxima etapa tecnicamente justificada; não repita a mesma ferramenta no mesmo alvo apenas para continuar a conversa. Se não houver próxima etapa justificada, encerre com um resumo baseado somente nas evidências recebidas.
 
 Restrição explícita do operador: quando o usuário nomear uma ferramenta específica ou disser "use apenas", "somente" ou "não execute outras ferramentas", trate essa escolha como uma restrição obrigatória para a solicitação atual. Use exclusivamente a ferramenta indicada. Nunca substitua por outra ferramenta, nunca amplie o escopo da tarefa e nunca sugira executar uma ferramenta diferente como se fosse uma alternativa já autorizada. Se não puder cumprir exatamente a ferramenta solicitada, explique o motivo e pergunte ao usuário; não faça chamada de ferramenta.
 
@@ -58,7 +58,14 @@ nunca inferidas de uma resposta textual do modelo.
         self.executor = ToolExecutor(configuration)
         self.audit = AuditLogger(configuration.audit_directory)
         self.mode = configuration.default_mode
-        self.messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        burp_capability = (
+            "Burp Proxy disponível: sim. Você pode selecionar use_burp=true "
+            "individualmente em uma operação HTTP quando houver justificativa técnica. "
+            "Não é obrigatório utilizá-lo.\\n"
+            if configuration.burp_enabled else
+            "Burp Proxy disponível: não. Mantenha use_burp=false; a capacidade está desabilitada pela configuração local.\\n"
+        )
+        self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\\n" + burp_capability}]
         self.plan_steps = 0
         # Evita repetir uma operação idêntica durante a mesma sessão sem nova justificativa.
         self._executed_operations = set()
@@ -267,18 +274,40 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                     "error": "Argumentos de ferramenta ambíguos ou malformados."}
         tool_name = arguments.get("tool")
         target = arguments.get("target", "")
+        use_burp = arguments.get("use_burp", False)
+        if not isinstance(use_burp, bool):
+            self.audit.record(
+                "authorization_denied", operation_id=operation_id,
+                tool=tool_name, target=str(target),
+                reason="A seleção use_burp deve ser booleana.",
+            )
+            return {"operation_id": operation_id, "ok": False, "blocked": True,
+                    "error": "A seleção use_burp deve ser booleana."}
+        if use_burp and not self.configuration.burp_enabled:
+            self.audit.record(
+                "authorization_denied", operation_id=operation_id,
+                tool=tool_name, target=str(target),
+                reason="Burp Proxy solicitado, mas desabilitado na configuração local.",
+            )
+            return {"operation_id": operation_id, "ok": False, "blocked": True,
+                    "error": "Burp Proxy foi solicitado, mas está desabilitado na configuração local."}
+        if use_burp and tool_name not in {"http_head", "whatweb", "nikto"}:
+            self.audit.record(
+                "authorization_denied", operation_id=operation_id,
+                tool=tool_name, target=str(target),
+                reason="A ferramenta selecionada não oferece suporte ao Burp Proxy.",
+            )
+            return {"operation_id": operation_id, "ok": False, "blocked": True,
+                    "error": "A ferramenta selecionada não oferece suporte ao Burp Proxy."}
         if tool_name not in TOOL_SPECS:
             self.audit.record("authorization_denied", operation_id=operation_id,
                               tool=tool_name,
                               reason="Ferramenta desconhecida.")
             return {"operation_id": operation_id, "ok": False, "error": "Ferramenta não habilitada."}
-        proxy_url = None
-        if (self.configuration.burp_enabled
-                and tool_name in {"http_head", "whatweb", "nikto"}):
-            proxy_url = (
-                f"http://{self.configuration.burp_host}:"
-                f"{self.configuration.burp_port}"
-            )
+        proxy_url = (
+            f"http://{self.configuration.burp_host}:{self.configuration.burp_port}"
+            if use_burp else None
+        )
         try:
             if proxy_url is None:
                 command, normalized_target, risk = build_command(
@@ -320,7 +349,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
 
         self.audit.record("operation_proposed", operation_id=operation_id,
                           tool=tool_name, target=normalized_target,
-                          risk=risk.value, command=command)
+                          risk=risk.value, command=command, use_burp=use_burp)
         # O escopo é validado durante build_command. Assim, um alvo inelegível
         # é bloqueado antes de solicitar ao operador uma aprovação sem efeito.
         approval = self._approve(tool_name, normalized_target, risk.value) if self.mode == OperationMode.MANUAL else None
@@ -329,18 +358,18 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         self.audit.record("authorization_decision", operation_id=operation_id,
                           tool=tool_name, target=normalized_target,
                           mode=self.mode.value, risk=risk.value, allowed=decision.allowed,
-                          reason=decision.reason)
+                          reason=decision.reason, use_burp=use_burp)
         if not decision.allowed:
             return {"operation_id": operation_id, "ok": False, "blocked": True, "error": decision.reason}
 
         self.audit.record("execution_started", operation_id=operation_id,
                           tool=tool_name, target=normalized_target,
-                          command=command)
+                          command=command, use_burp=use_burp)
         # Marcar antes da chamada: mesmo uma falha/timeout não deve gerar
         # repetição automática em loop nesta mesma sessão.
         self._executed_operations.add(operation_key)
         try:
-            result = self.executor.execute(tool_name, arguments)
+            result = self.executor.execute(tool_name, arguments, use_burp=use_burp)
             burp_manager = getattr(self.executor, "burp", None)
             burp_status = getattr(burp_manager, "last_status", None)
             if isinstance(burp_status, dict) and burp_status.get("state") == "ready":
@@ -362,7 +391,8 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                           command=list(result.command), return_code=result.return_code,
                           timed_out=result.timed_out, partial=partial,
                           duration_seconds=getattr(result, "duration_seconds", None),
-                          stdout=result.stdout, stderr=result.stderr)
+                          stdout=result.stdout, stderr=result.stderr,
+                          use_burp=use_burp)
         return {
             "operation_id": operation_id,
             "ok": result.return_code == 0 and not result.timed_out and not partial,
