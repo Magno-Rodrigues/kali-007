@@ -51,6 +51,53 @@ class TestToolExecutor(unittest.TestCase):
 
     @patch("tools.executor.build_command")
     @patch("tools.executor.subprocess.run")
+    def test_enabled_burp_is_started_and_proxy_is_passed_to_http_tool(self, run, build):
+        settings = load_settings(
+            config_path=Path(self.temp_dir.name) / "missing.toml",
+            environ={},
+            overrides={
+                "audit_directory": Path(self.temp_dir.name),
+                "allowed_targets": ("192.168.56.102",),
+                "burp_enabled": True,
+            },
+        )
+        executor = ToolExecutor(settings)
+        build.side_effect = [
+            (["/usr/bin/curl", "--head"], "192.168.56.102", None),
+            (["/usr/bin/curl", "--proxy", "http://127.0.0.1:8080"], "192.168.56.102", None),
+        ]
+        run.return_value = SimpleNamespace(returncode=0, stdout="HTTP/1.1 200 OK", stderr="")
+
+        with patch.object(executor.burp, "ensure_running") as ensure:
+            result = executor.execute("http_head", {"target": "192.168.56.102"})
+
+        ensure.assert_called_once()
+        self.assertEqual(build.call_count, 2)
+        self.assertEqual(build.call_args.kwargs["proxy_url"], "http://127.0.0.1:8080")
+        self.assertIn("--proxy", result.command)
+        self.assertFalse(run.call_args.kwargs["shell"])
+
+    @patch("tools.executor.build_command")
+    @patch("tools.executor.subprocess.run")
+    def test_burp_start_failure_never_falls_back_to_direct_connection(self, run, build):
+        settings = load_settings(
+            config_path=Path(self.temp_dir.name) / "missing.toml",
+            environ={},
+            overrides={
+                "audit_directory": Path(self.temp_dir.name),
+                "allowed_targets": ("192.168.56.102",),
+                "burp_enabled": True,
+            },
+        )
+        executor = ToolExecutor(settings)
+        with patch.object(executor.burp, "ensure_running", side_effect=OSError("proxy unavailable")):
+            with self.assertRaisesRegex(OSError, "proxy unavailable"):
+                executor.execute("http_head", {"target": "192.168.56.102"})
+        run.assert_not_called()
+        build.assert_called_once()
+
+    @patch("tools.executor.build_command")
+    @patch("tools.executor.subprocess.run")
     @patch("tools.executor.time.perf_counter", side_effect=[20.0, 23.5])
     def test_timeout_returns_partial_output_and_elapsed_duration(self, clock, run, build):
         build.return_value = (
