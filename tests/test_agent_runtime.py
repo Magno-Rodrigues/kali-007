@@ -11,7 +11,7 @@ from unittest.mock import ANY, Mock, patch
 from agent.runtime import AgentRuntime
 from llm.ollama_client import OllamaError
 from config.settings import OperationMode, load_settings
-from tools.registry import TOOL_SPECS
+from tools.registry import TOOL_SPECS, ollama_tool_definitions
 
 
 class TestAgentRuntime(unittest.TestCase):
@@ -41,6 +41,25 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.client = Mock()
         self.runtime.executor = Mock()
         self.runtime.audit = Mock()
+
+    def test_web_capabilities_are_not_advertised_without_tavily_key(self):
+        configuration = load_settings(
+            config_path=Path(self.temp_dir.name) / "missing.toml",
+            environ={},
+            overrides={"audit_directory": Path(self.temp_dir.name) / "audit-no-key",
+                       "allowed_targets": ("192.168.56.102",),
+                       "tavily_api_key": None},
+        )
+        with patch("agent.runtime.discover_available_tools", return_value={}):
+            runtime = AgentRuntime(configuration)
+
+        self.assertFalse(runtime.internet_enabled)
+        self.assertIn("Configure TAVILY_API_KEY", runtime.messages[0]["content"])
+        definitions = ollama_tool_definitions(runtime.available_tools,
+                                               internet_enabled=runtime.internet_enabled)
+        names = [item["function"]["name"] for item in definitions]
+        self.assertNotIn("web_search", names)
+        self.assertNotIn("web_fetch", names)
 
     def test_system_context_contains_discovered_capability_inventory(self):
         system_content = self.runtime.messages[0]["content"]
