@@ -174,7 +174,7 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         raise ConfigurationError("A configuração 'ollama_think' deve ser booleana.")
     if not isinstance(values["burp_enabled"], bool):
         raise ConfigurationError("A configuração 'burp_enabled' deve ser booleana.")
-    if values["burp_host"] not in {"127.0.0.1", "localhost", "::1"}:
+    if not isinstance(values["burp_host"], str) or values["burp_host"] not in {"127.0.0.1", "localhost", "::1"}:
         raise ConfigurationError("O listener Burp deve permanecer vinculado ao loopback.")
     if values["burp_port"] > 65535:
         raise ConfigurationError("A porta do Burp deve estar entre 1 e 65535.")
@@ -182,7 +182,7 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         mode = OperationMode(values["default_mode"])
     except (ValueError, TypeError) as exc:
         raise ConfigurationError("O modo operacional informado não é válido.") from exc
-    for field in ("ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_input_chars", "max_turns", "max_history_turns"):
+    for field in ("ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_input_chars", "max_turns", "max_history_turns", "burp_port", "burp_startup_timeout_seconds"):
         value = values[field]
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ConfigurationError(f"A configuração '{field}' deve ser um inteiro positivo.")
