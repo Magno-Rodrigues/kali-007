@@ -20,25 +20,24 @@ O kali-007 é um agente CLI local orientado a objetivos para reconhecimento e an
 flowchart TD
  A[Operador] --> B[CLI]
  B --> C[AgentRuntime]
- C --> D[Cliente Ollama]
- D --> E[Modelo local]
- E --> C
- C --> F[Validar chamada estruturada]
- F --> G[Registro de ferramentas]
- G --> H[Validar alvo e construir argv]
- H --> I[Política local]
- I -->|Negada| J[Resposta de bloqueio]
- I -->|Aprovada| K[Executor]
- K --> Q{use_burp solicitado?}
- Q -->|Sim e habilitado| P[BurpProxyManager: iniciar/verificar listener]
- Q -->|Não| L[Processo direto]
- P --> L2[Processo HTTP via proxy]
- L --> M[Resultado observado]
- L2 --> M
- M --> N[Auditoria JSONL]
- J --> N
- M --> C
- C --> O[Resposta ao operador]
+ C --> D[Capability Discovery]
+ D --> E[Catálogo dinâmico]
+ E --> F[Modelo Ollama]
+ F --> G[Chamada estruturada]
+ G --> H[Validação da capacidade e argumentos]
+ H --> I[Validação de alvo e escopo]
+ I --> J[Política e aprovação]
+ J -->|Negada| K[Bloqueio auditado]
+ J -->|Aprovada| L[Adaptador de execução]
+ L --> M{use_burp solicitado?}
+ M -->|Sim e habilitado| N[Burp Proxy]
+ M -->|Não| O[Execução direta]
+ N --> P[Resultado observado]
+ O --> P
+ P --> Q[Auditoria JSONL]
+ K --> Q
+ P --> C
+ C --> R[Resposta ao operador]
 ```
 
 ## Fronteiras de confiança
