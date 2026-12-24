@@ -47,6 +47,38 @@ class TestOllamaClient(unittest.TestCase):
         self.assertEqual(result["content"], "Host respondeu.")
 
     @patch("llm.ollama_client.urlopen")
+    def test_chat_captures_safe_response_diagnostics(self, urlopen):
+        response = Mock()
+        response.read.return_value = json.dumps({
+            "model": "qwen2.5:3b",
+            "done": True,
+            "done_reason": "stop",
+            "prompt_eval_count": 2048,
+            "eval_count": 0,
+            "total_duration": 1200000000,
+            "message": {
+                "role": "assistant",
+                "content": "",
+                "thinking": "internal reasoning",
+            },
+        }).encode("utf-8")
+        context = Mock()
+        context.__enter__ = Mock(return_value=response)
+        context.__exit__ = Mock(return_value=False)
+        urlopen.return_value = context
+
+        result = self.client.chat([], [])
+
+        self.assertEqual(result["content"], "")
+        self.assertNotIn("last_response_metadata", result)
+        self.assertEqual(self.client.last_response_metadata["response"]["done_reason"], "stop")
+        self.assertEqual(self.client.last_response_metadata["response"]["eval_count"], 0)
+        self.assertEqual(self.client.last_response_metadata["message"]["content_chars"], 0)
+        self.assertEqual(self.client.last_response_metadata["message"]["thinking_chars"], 18)
+        self.assertTrue(self.client.last_response_metadata["message"]["has_thinking"])
+        self.assertNotIn("internal reasoning", json.dumps(self.client.last_response_metadata))
+
+    @patch("llm.ollama_client.urlopen")
     def test_chat_can_enable_thinking_explicitly(self, urlopen):
         client = OllamaClient("http://127.0.0.1:11434", "qwen3:8b", 30, think=True)
         response = Mock()
