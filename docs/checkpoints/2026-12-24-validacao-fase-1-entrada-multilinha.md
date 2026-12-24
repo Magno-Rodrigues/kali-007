@@ -38,7 +38,7 @@ Unidade:
 
 A unidade:
 - depende de `virtualbox.service` e `docker.service`;
-- aguarda a interface `vboxnet0) apresentar `192.168.56.1/24`;
+- aguarda a interface `vboxnet0` apresentar `192.168.56.1/24`;
 - aguarda o Docker ficar disponível;
 - inicia o container `ethical-hacking-ollama`;
 - aguarda a API HTTP em `192.168.56.1:11435/api/tags`;
