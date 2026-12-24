@@ -106,6 +106,14 @@ class TestConfigurationPrecedence(unittest.TestCase):
                                overrides={"ollama_model": "gpt-oss:20b"})
         self.assertEqual(result.ollama_model, "gpt-oss:20b")
 
+    def test_internet_research_is_enabled_by_default(self):
+        settings = load_settings(environ={})
+        self.assertTrue(settings.internet_enabled)
+
+    def test_environment_can_disable_internet_research(self):
+        settings = load_settings(environ={"KALI_INTERNET_ENABLED": "false"})
+        self.assertFalse(settings.internet_enabled)
+
     def test_environment_changes_mode(self):
         self.assertEqual(load_settings(environ={"KALI_AGENT_DEFAULT_MODE": "auto_safe"}).default_mode,
                          OperationMode.AUTO_SAFE)
