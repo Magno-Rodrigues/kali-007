@@ -81,7 +81,7 @@ Arquivos instalados no Ubuntu Host:
 - Unidade: `/etc/systemd/system/ethical-hacking-ollama.service`.
 
 O script:
-1. Aguarda `vboxnet0) apresentar o endereço `192.168.56.1/24`.
+1. Aguarda `vboxnet0` apresentar o endereço `192.168.56.1/24`.
 2. Aguarda o daemon Docker responder.
 3. Confirma a existência do container `ethical-hacking-ollama`.
 4. Inicia o container e aguarda a API em `http://192.168.56.1:11435/api/tags).
