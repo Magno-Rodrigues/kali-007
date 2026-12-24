@@ -36,15 +36,20 @@ class ToolExecutor:
             enabled=configuration.burp_enabled,
         )
 
-    def execute(self, tool_name: str, arguments: dict) -> ExecutionResult:
+    def execute(self, tool_name: str, arguments: dict,
+                use_burp: bool = False) -> ExecutionResult:
         """Constrói argv localmente e executa sem interpretador de shell.
 
-O timeout e o tamanho máximo de stdout/stderr vêm da configuração. Um
-timeout retorna timed_out=True e return_code=None; isso não equivale a
-uma conclusão normal do processo.
+O modelo pode solicitar o proxy por operação, mas a configuração local
+determina se essa capacidade está disponível. O padrão é conexão direta.
+O timeout e o tamanho máximo de stdout/stderr vêm da configuração.
 """
+        if not isinstance(use_burp, bool):
+            raise ValueError("A seleção use_burp deve ser booleana.")
         proxy_url = None
-        if self.configuration.burp_enabled and tool_name in {"http_head", "whatweb", "nikto"}:
+        if use_burp:
+            if not self.configuration.burp_enabled:
+                raise ValueError("A integração Burp não está habilitada na configuração local.")
             # Validar ferramenta e escopo antes de iniciar qualquer processo auxiliar.
             build_command(tool_name, arguments, self.configuration.allowed_targets)
             self.burp.ensure_running()
