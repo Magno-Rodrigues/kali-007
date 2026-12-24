@@ -39,6 +39,7 @@ class Settings:
     max_turns: int
     max_history_turns: int
     allowed_targets: tuple[str, ...]
+    internet_enabled: bool
     burp_enabled: bool
     burp_host: str
     burp_port: int
@@ -59,6 +60,7 @@ DEFAULT_VALUES = {
     "max_turns": 8,
     "max_history_turns": 6,
     "allowed_targets": ("192.168.56.102",),
+    "internet_enabled": True,
     "burp_enabled": False,
     "burp_host": "127.0.0.1",
     "burp_port": 8080,
@@ -77,6 +79,7 @@ ENVIRONMENT_VARIABLES = {
     "KALI_MAX_INPUT_CHARS": "max_input_chars",
     "KALI_AGENT_MAX_TURNS": "max_turns",
     "KALI_AGENT_MAX_HISTORY_TURNS": "max_history_turns",
+    "KALI_INTERNET_ENABLED": "internet_enabled",
     "KALI_BURP_ENABLED": "burp_enabled",
     "KALI_BURP_HOST": "burp_host",
     "KALI_BURP_PORT": "burp_port",
@@ -93,6 +96,7 @@ TOML_MAPPING = {
     "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars"},
     "audit": {"directory": "audit_directory"},
     "scope": {"allowed_targets": "allowed_targets"},
+    "internet": {"enabled": "internet_enabled"},
     "burp": {"enabled": "burp_enabled", "host": "burp_host", "port": "burp_port", "startup_timeout_seconds": "burp_startup_timeout_seconds"},
 }
 
@@ -129,7 +133,7 @@ def _parse_environment_value(field: str, value: str):
     """Converte tipos provenientes de variáveis de ambiente."""
     if not isinstance(value, str):
         raise ConfigurationError(f"O valor de ambiente de '{field}' deve ser texto.")
-    if field in {"ollama_think", "burp_enabled"}:
+    if field in {"ollama_think", "internet_enabled", "burp_enabled"}:
         normalized = value.strip().lower()
         if normalized not in {"true", "false", "1", "0", "yes", "no"}:
             raise ConfigurationError(f"A configuração '{field}' deve ser booleana.")
@@ -172,6 +176,8 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         raise ConfigurationError("O nome do modelo deve ser uma string não vazia.")
     if not isinstance(values["ollama_think"], bool):
         raise ConfigurationError("A configuração 'ollama_think' deve ser booleana.")
+    if not isinstance(values["internet_enabled"], bool):
+        raise ConfigurationError("A configuração internet_enabled deve ser booleana.")
     if not isinstance(values["burp_enabled"], bool):
         raise ConfigurationError("A configuração 'burp_enabled' deve ser booleana.")
     if not isinstance(values["burp_host"], str) or values["burp_host"] not in {"127.0.0.1"}:
@@ -207,7 +213,7 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
                     values["max_command_timeout_seconds"], values["max_plan_steps"],
                     values["max_output_chars"], values["max_input_chars"], values["max_turns"],
                     values["max_history_turns"], tuple(normalized),
-                    values["burp_enabled"], values["burp_host"],
+                    values["internet_enabled"], values["burp_enabled"], values["burp_host"],
                     values["burp_port"], values["burp_startup_timeout_seconds"])
 
 
