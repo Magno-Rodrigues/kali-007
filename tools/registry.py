@@ -103,6 +103,10 @@ def ollama_tool_definitions() -> list[dict]:
                 "properties": {
                     "tool": {"type": "string", "enum": list(TOOL_SPECS)},
                     "target": {"type": "string", "description": "Host ou URL autorizada."},
+                    "use_burp": {
+                        "type": "boolean",
+                        "description": "Use true somente quando a inspeção do tráfego HTTP pelo Burp Proxy for tecnicamente útil. O padrão é false.",
+                    },
                 },
                 "required": ["tool", "target"],
             },
