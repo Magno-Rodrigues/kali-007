@@ -10,7 +10,8 @@ O kali-007 é um agente CLI local para reconhecimento e análise de segurança e
 2. **Runtime:** agent/runtime.py coordena o diálogo, interpreta chamadas estruturadas e controla o ciclo do agente.
 3. **Cliente Ollama:** llm/ollama_client.py comunica-se com a API /api/chat.
 4. **Política e registro:** security/policy.py e tools/registry.py validam alvo, ferramenta, argumentos e autorização; constroem argumentos permitidos.
-5. **Executor e integração Burp:** tools/executor.py executa processos sem shell e integra integrations/burp.py para iniciar/verificar o proxy local antes de ferramentas HTTP.\n6. **Auditoria:** audit/logger.py registra decisões e resultados.
+5. **Executor e integração Burp:** tools/executor.py executa processos sem shell e integra integrations/burp.py para iniciar/verificar o proxy local antes de ferramentas HTTP.
+6. **Auditoria:** audit/logger.py registra decisões e resultados.
 
 ## Fluxo
 
@@ -27,7 +28,8 @@ flowchart TD
  H --> I[Política local]
  I -->|Negada| J[Resposta de bloqueio]
  I -->|Aprovada| K[Executor]
- K --> P[BurpProxyManager: iniciar/verificar listener]\n P --> L[Processo HTTP via proxy / Nmap direto]
+ K --> P[BurpProxyManager: iniciar/verificar listener]
+ P --> L[Processo HTTP via proxy / Nmap direto]
  L --> M[Resultado observado]
  M --> N[Auditoria JSONL]
  J --> N
@@ -42,7 +44,9 @@ flowchart TD
 - O alvo deve pertencer a allowed_targets; estar na rede local não significa autorização.
 - A política local decide se a operação pode prosseguir.
 - No modo manual, cada operação elegível exige aprovação explícita.
-- O executor utiliza shell=False e recebe argumentos separados, não uma linha de shell do modelo.\n- O Burp Proxy, quando habilitado, escuta somente no loopback; falha ao iniciar ou verificar o listener interrompe a operação HTTP, sem fallback direto.\n- O Burp Community é usado como proxy de inspeção; não fornece controle do Active Scanner.
+- O executor utiliza shell=False e recebe argumentos separados, não uma linha de shell do modelo.
+- O Burp Proxy, quando habilitado, escuta somente no loopback; falha ao iniciar ou verificar o listener interrompe a operação HTTP, sem fallback direto.
+- O Burp Community é usado como proxy de inspeção; não fornece controle do Active Scanner.
 
 ## Ciclo e limites
 
@@ -67,7 +71,8 @@ Não há shell arbitrária, exploração ativa, persistência, exfiltração ou 
 | Configuração | config/settings.py e config/settings.toml |
 | Política | security/policy.py |
 | Ferramentas | tools/registry.py |
-| Execução | tools/executor.py |\n| Integração Burp | integrations/burp.py |
+| Execução | tools/executor.py |
+| Integração Burp | integrations/burp.py |
 | Auditoria | audit/logger.py |
 
 ## Documentos relacionados
