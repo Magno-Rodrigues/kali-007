@@ -77,8 +77,8 @@ TOML_MAPPING = {
         "timeout_seconds": "ollama_timeout_seconds",
         "think": "ollama_think",
     },
-    "agent": {"default_mode": "default_mode", "max_turns": "max_turns", "max_history_turns": "max_history_turns"},
-    "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars", "max_input_chars": "max_input_chars"},
+    "agent": {"default_mode": "default_mode", "max_turns": "max_turns", "max_history_turns": "max_history_turns", "max_input_chars": "max_input_chars"},
+    "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars"},
     "audit": {"directory": "audit_directory"},
     "scope": {"allowed_targets": "allowed_targets"},
 }
