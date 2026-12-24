@@ -139,6 +139,17 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertTrue(received_events[0]["accepted_for_validation"])
         self.assertFalse(received_events[1]["accepted_for_validation"])
         self.assertEqual(received_events[1]["arguments"]["tool"], "whatweb")
+        self.assertNotEqual(received_events[0]["operation_id"], received_events[1]["operation_id"])
+        lifecycle = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                     if call.args and call.args[0] in {
+                         "operation_proposed", "authorization_decision",
+                         "execution_started", "execution_completed",
+                     }]
+        self.assertEqual(len(lifecycle), 4)
+        self.assertTrue(all(
+            event["operation_id"] == received_events[0]["operation_id"]
+            for event in lifecycle
+        ))
 
     def test_explicit_tool_constraint_prevents_model_substitution(self):
         self.runtime.set_mode(OperationMode.MANUAL)
