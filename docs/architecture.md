@@ -67,7 +67,7 @@ A configuração é carregada por config/settings.py. Executáveis dos adaptador
 
 Não há shell arbitrária, exploração ativa, persistência, exfiltração ou ações destrutivas. Novas capacidades exigem avaliação de risco, controles, documentação e testes próprios.
 
-## Código relacionado
+A leitura de páginas permanece no adaptador local `web_fetch`; o mecanismo de pesquisa pode ser trocado sem alterar o contrato de ferramentas do agente. O provedor efetivo é registrado na auditoria.\n\n## Código relacionado
 
 | Responsabilidade | Arquivo |
 |---|---|
@@ -78,7 +78,7 @@ Não há shell arbitrária, exploração ativa, persistência, exfiltração ou 
 | Configuração | config/settings.py e config/settings.toml |
 | Política | security/policy.py |
 | Descoberta de capacidades | tools/discovery.py |
-| Pesquisa web somente leitura | tools/web_research.py |
+| Pesquisa web somente leitura, com provedores intercambiáveis | tools/web_research.py |
 | Catálogo de adaptadores | tools/registry.py |
 | Execução | tools/executor.py |
 | Integração Burp | integrations/burp.py |
