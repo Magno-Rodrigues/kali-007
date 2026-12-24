@@ -44,24 +44,28 @@ def _paint(enabled: bool, color: str, value: str) -> str:
 
 
 def _show_session(mode: OperationMode, model: str, color: bool) -> None:
-    """Desenha o mascote e os metadados em três linhas compactas."""
+    """Exibe a identidade ASCII do kali-007 e os metadados da sessão."""
+    logo = (
+        "⠀⠀⢀⣤⣤⣤⡀⠀⠀⢀⣠⣤⣤⡀⠀⣠⣤⣤⣤⣤⣤⡄⣠⣤⣤⣤⣤⣤⣤⣤",
+        "⠀⣴⣿⠟⠀⣿⣧⠀⣰⣿⡟⠁⣸⣿⡰⠿⠁⠀⢀⣿⣿⢃⣉⣉⣉⠉⠉⠀⠀⠀",
+        "⣸⣿⡟⠀⢠⣿⡿⢰⣿⡿⠀⠀⣿⣿⠃⠀⠀⣰⣿⡿⠁⠘⢀⡜⠁⠀⠀⠀⠀⠀",
+        "⣿⡿⠀⢀⣿⣿⠇⢸⣿⠁⠀⣼⣿⠏⠀⢠⣾⣿⠋⠈⠉⠉⠉⠀⠀⠀⠀⠀⠀⠀",
+        "⠹⣧⣤⣿⠿⠃⠀⠘⣿⣠⣾⡿⠋⠀⢠⣿⡿⠁⠀⠀⠀⠀",
+    )
     print()
-    mascot_top = r" /\_/\ "
-    mascot_middle = r"( o.o )"
-    mascot_bottom = r" > ^ < "
+    for line in logo:
+        print(f"  {_paint(color, LIGHT_CYAN, line)}")
     print(
-        f"  {_paint(color, LIGHT_CYAN, mascot_top)}  "
-        f"{_paint(color, GREEN, '●')} {_paint(color, WHITE, 'new session')} "
+        f"  {_paint(color, GREEN, '●')} {_paint(color, WHITE, 'new session')} "
         f"{_paint(color, MUTED, '· ollama')} {_paint(color, GREEN, model)}"
     )
     print(
-        f"  {_paint(color, LIGHT_CYAN, mascot_middle)}  "
-        f"{_paint(color, CYAN, 'kali-007')} "
+        f"  {_paint(color, CYAN, 'kali-007')} "
         f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)}"
     )
     print(
-        f"  {_paint(color, LIGHT_CYAN, mascot_bottom)}   "
-        f"{_paint(color, GREEN, '✓')} {_paint(color, MUTED, 'kali-007 is ready')}"
+        f"  {_paint(color, GREEN, '✓')} "
+        f"{_paint(color, MUTED, 'kali-007 is ready')}"
     )
     print(f"  {_paint(color, MUTED, 'Digite /help para ver os comandos disponíveis.')}")
     print()
