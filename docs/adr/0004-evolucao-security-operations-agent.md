@@ -72,7 +72,7 @@ A evolução da autonomia não altera os seguintes limites:
 
 - O escopo autorizado é obrigatório em todos os modos.
 - O modelo não pode editar allowlists, aprovar suas próprias chamadas ou mudar o modo efetivo.
-- Ferramentas devem estar registradas e habilitadas pela aplicação.
+- Capacidades devem ser descobertas no ambiente e expostas somente quando houver adaptador validado e habilitação pela aplicação, conforme a ADR 0005.
 - A execução deve utilizar interfaces controladas, sem shell arbitrária.
 - Operações destrutivas, persistência, exfiltração e exploração ativa não passam a ser permitidas por esta ADR.
 - Capacidades de maior risco exigem decisões arquiteturais específicas, autorização explícita, controles técnicos e testes próprios antes de qualquer implementação ou habilitação.
@@ -164,7 +164,7 @@ Rejeitada por aumentar a complexidade antes de validar a fundação, dificultar 
 
 ### Refatorar imediatamente a arquitetura atual
 
-Rejeitada nesta etapa. A arquitetura deverá permanecer estável até que os fluxos atuais sejam validados. Refatorações futuras deverão ser justificadas por evidência técnica e registradas quando alterarem decisões arquiteturais.
+A preservação da arquitetura continua sendo a regra durante validações operacionais. A decisão de substituir o catálogo fixo por descoberta dinâmica, entretanto, foi explicitamente atualizada pela ADR 0005 após a identificação de que o catálogo fechado limita o objetivo estratégico do agente. Outras refatorações continuam condicionadas a evidência técnica e decisão arquitetural.
 
 ## 4. Consequências
 
@@ -204,13 +204,13 @@ A direção definida nesta ADR será considerada respeitada quando:
 
 - **ADR 0001 — Configuração centralizada e externalizada:** permanece responsável pela configuração e precedência dos parâmetros.
 - **ADR 0002 — Agente CLI autônomo com execução controlada de ferramentas:** permanece responsável pelo ciclo de execução, modos operacionais, escopo, autorização e auditoria.
-- **ADR 0003 — Ollama no Ubuntu Host com volume e publicação restrita:** permanece responsável pela arquitetura operacional do serviço de inferência.
+- **ADR 0003 — Ollama no Ubuntu Host com volume e publicação restrita:** permanece responsável pela arquitetura operacional do serviço de inferência.\n- **ADR 0005 — Agente orientado a objetivos com descoberta dinâmica de capacidades:** atualiza a origem do catálogo de ferramentas e define o modelo de adaptadores extensíveis.
 
 Esta ADR complementa essas decisões e não as substitui. Em caso de conflito, os controles de segurança e execução definidos na ADR 0002 permanecem obrigatórios até que uma nova ADR aprovada estabeleça alteração explícita.
 
 ## 7. Escopo e estado atual
 
-Esta ADR registra a direção estratégica e os critérios de evolução. Ela não declara as fases futuras implementadas, não habilita novas ferramentas ou técnicas e não altera o comportamento operacional atual.
+Esta ADR registra a direção estratégica e os critérios de evolução. A ADR 0005 atualiza especificamente a decisão sobre catálogo fixo e descoberta de capacidades; as demais fases futuras continuam condicionadas a implementação e validação. Esta ADR não habilita exploração, persistência, exfiltração ou ações destrutivas.
 
 No momento da decisão, o projeto permanece na **Fase 1 — Fundação confiável**. A prioridade imediata é concluir a validação do fluxo de seleção de ferramenta, identificação de alvo, política, execução real e auditoria na Kali Guest.
 
