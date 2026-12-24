@@ -163,8 +163,8 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("https://example.org/docs", self.runtime._known_web_urls)
         search.assert_called_once_with("official documentation", max_results=5, api_key="tvly-test-key")
         self.runtime.audit.record.assert_any_call(
-            "web_search_completed", operation_id="search-op", result_count=1,
-            results=result["results"], read_only=True,
+            "web_search_completed", operation_id="search-op", provider="tavily",
+            result_count=1, results=result["results"], read_only=True,
         )
 
     @patch("agent.runtime.fetch_web_page", return_value={
