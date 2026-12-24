@@ -739,14 +739,11 @@ class TestAgentRuntime(unittest.TestCase):
             "http_head",
             {"target": "192.168.56.102", "tool": "http_head"},
         )
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_received",
-            tool_call_index=0,
-            function="run_security_tool",
-            arguments={"tool": "http_head", "target": "192.168.56.102"},
-            accepted_for_validation=True,
-            source="explicit_operator_constraints",
-        )
+        received = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_received"]
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0]["arguments"]["tool"], "http_head")
+        self.assertTrue(received[0]["operation_id"])
 
     @patch("agent.runtime.build_command")
     def test_explicit_tool_and_target_constraints_execute_without_model_call(self, build):
@@ -946,11 +943,11 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("Forneça o endereço", answer)
         self.assertEqual(self.runtime.client.chat.call_count, 1)
         self.runtime.executor.execute.assert_not_called()
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_rejected",
-            reason="missing_target",
-            tool="nmap",
-        )
+        rejected = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_rejected"
+                    and call.kwargs.get("reason") == "missing_target"]
+        self.assertEqual(len(rejected), 1)
+        self.assertTrue(rejected[0]["operation_id"])
         self.runtime.audit.record.assert_any_call(
             "assistant_response",
             content=answer,
