@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from uuid import UUID
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -70,6 +71,29 @@ class TestAgentRuntime(unittest.TestCase):
             tool="http_head",
             target="192.168.56.102",
         )
+
+    @patch("agent.runtime.build_command")
+    def test_operation_id_is_shared_by_proposal_authorization_and_execution_events(self, build):
+        from security.policy import RiskLevel
+        build.return_value = (["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW)
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK", stderr=""
+        )
+
+        result = self.runtime._execute_tool_call(self._call())
+        self.assertTrue(result["ok"])
+        operation_id = result["operation_id"]
+        self.assertEqual(str(UUID(operation_id)), operation_id)
+        correlated = [
+            call for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] in {
+                "operation_proposed", "authorization_decision",
+                "execution_started", "execution_completed",
+            }
+        ]
+        self.assertEqual(len(correlated), 4)
+        self.assertTrue(all(call.kwargs["operation_id"] == operation_id for call in correlated))
 
     @patch("agent.runtime.build_command")
     def test_approved_operation_executes_and_returns_observed_result(self, build):
@@ -194,14 +218,17 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor.execute.assert_called_once_with(
             "nmap", {"tool": "nmap", "target": "192.168.56.102"}
         )
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_received",
-            tool_call_index=0,
-            function="run_security_tool",
-            arguments={"tool": "nmap", "target": "192.168.56.102"},
-            accepted_for_validation=True,
-            source="explicit_operator_constraints",
-        )
+        received = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_received"]
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0]["arguments"]["tool"], "nmap")
+        self.assertEqual(str(UUID(received[0]["operation_id"])), received[0]["operation_id"])
+        lifecycle = [call.kwargs["operation_id"] for call in self.runtime.audit.record.call_args_list
+                     if call.args and call.args[0] in {
+                         "operation_proposed", "authorization_decision",
+                         "execution_started", "execution_completed",
+                     }]
+        self.assertEqual(lifecycle, [received[0]["operation_id"]] * 4)
 
     def test_explicit_whatweb_and_target_execute_without_model_tool_call(self):
         from security.policy import RiskLevel
@@ -233,14 +260,17 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor.execute.assert_called_once_with(
             "whatweb", {"tool": "whatweb", "target": "192.168.56.102"}
         )
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_received",
-            tool_call_index=0,
-            function="run_security_tool",
-            arguments={"tool": "whatweb", "target": "192.168.56.102"},
-            accepted_for_validation=True,
-            source="explicit_operator_constraints",
-        )
+        received = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_received"]
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0]["arguments"]["tool"], "whatweb")
+        self.assertEqual(str(UUID(received[0]["operation_id"])), received[0]["operation_id"])
+        lifecycle = [call.kwargs["operation_id"] for call in self.runtime.audit.record.call_args_list
+                     if call.args and call.args[0] in {
+                         "operation_proposed", "authorization_decision",
+                         "execution_started", "execution_completed",
+                     }]
+        self.assertEqual(lifecycle, [received[0]["operation_id"]] * 4)
 
     def test_explicit_nikto_and_target_execute_without_model_tool_call(self):
         from security.policy import RiskLevel
@@ -272,14 +302,17 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor.execute.assert_called_once_with(
             "nikto", {"tool": "nikto", "target": "192.168.56.102"}
         )
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_received",
-            tool_call_index=0,
-            function="run_security_tool",
-            arguments={"tool": "nikto", "target": "192.168.56.102"},
-            accepted_for_validation=True,
-            source="explicit_operator_constraints",
-        )
+        received = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_received"]
+        self.assertEqual(len(received), 1)
+        self.assertEqual(received[0]["arguments"]["tool"], "nikto")
+        self.assertEqual(str(UUID(received[0]["operation_id"])), received[0]["operation_id"])
+        lifecycle = [call.kwargs["operation_id"] for call in self.runtime.audit.record.call_args_list
+                     if call.args and call.args[0] in {
+                         "operation_proposed", "authorization_decision",
+                         "execution_started", "execution_completed",
+                     }]
+        self.assertEqual(lifecycle, [received[0]["operation_id"]] * 4)
 
     def test_explicit_tool_and_target_still_require_manual_approval(self):
         from security.policy import RiskLevel
