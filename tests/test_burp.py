@@ -9,6 +9,45 @@ from integrations.burp import BurpProxyError, BurpProxyManager
 class TestBurpProxyManager(unittest.TestCase):
     """Verifica detecção, inicialização e falhas do listener."""
 
+    @patch("integrations.burp.socket.create_connection")
+    @patch("integrations.burp.shutil.which", return_value="/usr/bin/burpsuite")
+    @patch("integrations.burp.subprocess.Popen")
+    def test_discovery_reports_existing_listener_without_starting_process(self, popen, which, connect):
+        connect.return_value = MagicMock()
+        manager = BurpProxyManager(enabled=True)
+
+        status = manager.discover_status()
+
+        self.assertEqual(status["state"], "listener_ready")
+        self.assertTrue(status["enabled"])
+        self.assertEqual(status["executable"], "/usr/bin/burpsuite")
+        self.assertTrue(status["listener_ready"])
+        popen.assert_not_called()
+
+    @patch("integrations.burp.socket.create_connection", side_effect=OSError("closed"))
+    @patch("integrations.burp.shutil.which", return_value="/usr/bin/burpsuite")
+    @patch("integrations.burp.subprocess.Popen")
+    def test_discovery_reports_installed_burp_without_starting_it(self, popen, which, connect):
+        manager = BurpProxyManager(enabled=True)
+
+        status = manager.discover_status()
+
+        self.assertEqual(status["state"], "installed_not_running")
+        self.assertEqual(status["executable"], "/usr/bin/burpsuite")
+        self.assertFalse(status["listener_ready"])
+        popen.assert_not_called()
+
+    @patch("integrations.burp.socket.create_connection", side_effect=OSError("closed"))
+    @patch("integrations.burp.shutil.which", return_value=None)
+    def test_discovery_reports_missing_burp_without_starting_process(self, which, connect):
+        manager = BurpProxyManager(enabled=True)
+
+        status = manager.discover_status()
+
+        self.assertEqual(status["state"], "not_found")
+        self.assertIsNone(status["executable"])
+        self.assertFalse(status["listener_ready"])
+
     def test_disabled_manager_does_not_start_process(self):
         manager = BurpProxyManager(enabled=False)
 
