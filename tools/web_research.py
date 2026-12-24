@@ -118,8 +118,10 @@ def _normalize_result_url(raw_url: str) -> str | None:
         parsed_port = parsed.port
     except ValueError:
         return None
+    expected_port = 443 if parsed.scheme == "https" else 80
     if (parsed.scheme not in {"http", "https"} or not parsed.hostname
-            or parsed.username or parsed.password or parsed_port not in {None, 80, 443}):
+            or parsed.username or parsed.password
+            or parsed_port not in {None, expected_port}):
         return None
     return parsed.geturl()
 
