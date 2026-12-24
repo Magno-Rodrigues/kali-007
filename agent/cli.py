@@ -35,6 +35,13 @@ Comandos:
   /scope         Mostra os alvos autorizados.
   /status        Mostra o estado da sessão.
   /exit          Encerra a sessão.
+
+Entrada de prompts:
+  Enter          Adiciona uma nova linha.
+  :send          Envia o prompt multilinha.
+  :cancel        Descarta o prompt atual.
+  Ctrl+D         Envia o conteúdo já digitado.
+  Ctrl+C         Cancela a entrada atual.
 """.strip()
 
 
