@@ -738,10 +738,37 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 self.messages.append({"role": "assistant", "content": message})
                 self.audit.record("assistant_response", content=message, status="invalid_tool_calls")
                 return message
-            self.audit.record("model_response", turn=turn + 1,
-                              content=response.get("content", ""), tool_call_count=len(calls))
+            response_metadata = getattr(self.client, "last_response_metadata", {})
+            if not isinstance(response_metadata, dict):
+                response_metadata = {}
+            self.audit.record(
+                "model_response",
+                turn=turn + 1,
+                content=response.get("content", ""),
+                tool_call_count=len(calls),
+                response_metadata=response_metadata,
+            )
             if not calls:
-                model_content = response.get("content", "").strip()
+                raw_content = response.get("content", "")
+                if not isinstance(raw_content, str):
+                    self.audit.record(
+                        "model_response_invalid",
+                        turn=turn + 1,
+                        reason="O campo content não é texto.",
+                        content_type=type(raw_content).__name__,
+                    )
+                    message = include_tool_results(
+                        "O Ollama retornou conteúdo em formato inválido. Nenhuma nova ferramenta foi executada."
+                    )
+                    self.messages.append({"role": "assistant", "content": message})
+                    self.audit.record(
+                        "assistant_response",
+                        content=message,
+                        status="invalid_model_content",
+                        operation_ids=operation_ids,
+                    )
+                    return message
+                model_content = raw_content.strip()
                 if (
                     self._is_unstructured_tool_claim(model_content)
                     and not (
@@ -786,7 +813,26 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         status="operator_tool_constraint_no_tool_call",
                     )
                     return answer
-                answer = response.get("content", "").strip() or "O modelo não apresentou texto."
+                if not model_content:
+                    self.audit.record(
+                        "model_response_empty",
+                        turn=turn + 1,
+                        response_metadata=response_metadata,
+                    )
+                    answer = include_tool_results(
+                        "O Ollama concluiu a solicitação, mas retornou conteúdo textual vazio "
+                        "e nenhuma chamada de ferramenta. Nenhuma nova ferramenta foi executada. "
+                        "Consulte os metadados da resposta no registro de auditoria."
+                    )
+                    self.messages.append({"role": "assistant", "content": answer})
+                    self.audit.record(
+                        "assistant_response",
+                        content=answer,
+                        status="empty_model_response",
+                        operation_ids=operation_ids,
+                    )
+                    return answer
+                answer = model_content
                 if formatted_tool_results:
                     answer = "\n\n".join(
                         formatted_tool_results + [f"Análise do agente:\n{answer}"]
