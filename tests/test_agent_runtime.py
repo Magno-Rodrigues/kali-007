@@ -771,6 +771,7 @@ class TestAgentRuntime(unittest.TestCase):
                 "+ ERROR: Host maximum execution time of 120 seconds reached"
             ),
             stderr="",
+            use_burp=False,
         )
 
     @patch("agent.runtime.build_command")
@@ -803,6 +804,7 @@ class TestAgentRuntime(unittest.TestCase):
             duration_seconds=0.25,
             stdout="HTTP/1.1 200 OK",
             stderr="",
+            use_burp=False,
         )
 
     def test_nikto_timeout_marker_is_reported_as_partial_even_with_zero_exit_code(self):
