@@ -55,6 +55,10 @@ Insuficiente para descobrir fontes relevantes quando o agente não conhece previ
 - O runtime e os testes precisam cobrir ambos os caminhos.
 - A extração de resultados HTML é sensível a mudanças no serviço externo e deve falhar de forma controlada.
 
+## 6. Evolução posterior
+
+A integração SearXNG como provedor configurável, incluindo seleção explícita, API JSON e limites de confiança do endpoint, está definida na [ADR 0007](0007-integracao-searxng.md). A decisão original de seleção automática permanece como padrão compatível.
+
 ## 6. Validação
 
 - Testes unitários simulam resposta Tavily e extração HTML do DuckDuckGo.
