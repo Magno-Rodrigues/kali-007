@@ -641,8 +641,11 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     },
                 },
             }
+            operation_id = str(uuid4())
+            call["operation_id"] = operation_id
             self.audit.record(
                 "tool_call_received",
+                operation_id=operation_id,
                 tool_call_index=0,
                 function="run_security_tool",
                 arguments={"tool": required_tool, "target": explicit_target},
@@ -660,6 +663,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             self.audit.record(
                 "assistant_response",
                 content=answer,
+                operation_id=operation_id,
                 status=(
                     "explicit_operator_tool_blocked"
                     if result.get("blocked")
@@ -807,9 +811,11 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     self.messages.append({"role": "assistant", "content": reason})
                     return reason
                 proposed_arguments = normalized_arguments
+                operation_id = str(uuid4())
                 call = {
                     **call,
                     "function": {**function, "arguments": proposed_arguments},
+                    "operation_id": operation_id,
                 }
                 # A escolha explícita do operador é a fonte autoritativa para o
                 # campo "tool". Se o modelo chamou a função registrada, mas omitiu
@@ -871,6 +877,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     result = {"ok": False, "blocked": True, "error": answer}
                     self.audit.record(
                         "tool_call_rejected",
+                        operation_id=operation_id,
                         reason="missing_target",
                         tool=proposed_tool,
                     )
@@ -892,6 +899,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 )
                 self.audit.record(
                     "tool_call_received",
+                    operation_id=operation_id,
                     tool_call_index=index,
                     function=function.get("name"),
                     arguments=proposed_arguments,
@@ -914,6 +922,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                             )
                             rejection_reason = "operator_tool_constraint_mismatch"
                         self.audit.record("tool_call_rejected",
+                                          operation_id=operation_id,
                                           reason=rejection_reason,
                                           requested_tool=proposed_tool,
                                           required_tool=required_tool)
@@ -929,7 +938,8 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 elif index == 0:
                     result = self._execute_tool_call(call)
                 else:
-                    self.audit.record("tool_call_rejected", reason="Mais de uma ferramenta solicitada na mesma rodada.",
+                    self.audit.record("tool_call_rejected", operation_id=operation_id,
+                                      reason="Mais de uma ferramenta solicitada na mesma rodada.",
                                       tool_call_index=index, function=function.get("name"),
                                       arguments=proposed_arguments)
                     result = {"ok": False, "blocked": True,
