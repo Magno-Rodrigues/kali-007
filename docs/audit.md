@@ -25,17 +25,16 @@ Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_t
 | model_request_failed | Falha de comunicação com o modelo |
 | model_response_invalid | Resposta do modelo em formato inválido |
 | tool_call_received | Chamada estruturada recebida, com operation_id |
-| operation_proposed / authorization_decision / execution_started / execution_failed / execution_completed | Ciclo de vida da operação, correlacionado pelo mesmo operation_id |
 | tool_call_invalid | Estrutura da chamada inválida |
 | tool_call_rejected | Chamada rejeitada por restrição ou formato |
 | operator_tool_constraint_applied | Ferramenta exigida pelo operador completada na chamada |
 | operator_target_constraint_applied | Alvo explícito completado na chamada |
 | authorization_denied | Validação ou autorização negou a operação |
-| operation_proposed | Operação validada e proposta antes da decisão final |
-| authorization_decision | Decisão da política, com modo, risco e motivo |
-| execution_started | Processo externo autorizado começou |
-| execution_failed | Falha ao iniciar ou executar o processo |
-| execution_completed | Processo terminou ou atingiu timeout; resultado observado registrado |
+| operation_proposed | Operação validada e proposta antes da decisão final; contém operation_id |
+| authorization_decision | Decisão da política, com modo, risco e motivo; contém operation_id |
+| execution_started | Processo externo autorizado começou; contém operation_id |
+| execution_failed | Falha ao iniciar ou executar o processo; contém operation_id |
+| execution_completed | Processo terminou ou atingiu timeout; resultado observado registrado com operation_id |
 | assistant_response | Resposta apresentada ao operador |
 | agent_limit_reached | Limite de ciclos atingido |
 
