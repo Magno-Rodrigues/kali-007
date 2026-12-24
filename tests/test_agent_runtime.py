@@ -59,6 +59,55 @@ class TestAgentRuntime(unittest.TestCase):
         build.assert_not_called()
         self.runtime.executor.execute.assert_not_called()
 
+    @patch("agent.runtime.search_web", return_value=[
+        {"title": "Official docs", "url": "https://example.org/docs", "snippet": "Reference"}
+    ])
+    def test_web_search_records_results_and_allows_followup_fetch(self, search):
+        result = self.runtime._execute_web_research(
+            "web_search", {"query": "official documentation"}, "search-op"
+        )
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["results"][0]["title"], "Official docs")
+        self.assertIn("https://example.org/docs", self.runtime._known_web_urls)
+        search.assert_called_once_with("official documentation", max_results=5)
+        self.runtime.audit.record.assert_any_call(
+            "web_search_completed", operation_id="search-op", result_count=1,
+            results=result["results"], read_only=True,
+        )
+
+    @patch("agent.runtime.fetch_web_page", return_value={
+        "url": "https://example.org/docs", "content": "Documentation text", "truncated": False
+    })
+    def test_web_fetch_only_opens_a_url_returned_by_search(self, fetch):
+        self.runtime._known_web_urls.add("https://example.org/docs")
+        result = self.runtime._execute_web_research(
+            "web_fetch", {"url": "https://example.org/docs"}, "fetch-op"
+        )
+
+        self.assertTrue(result["ok"])
+        self.assertIn("Documentation text", result["content"])
+        fetch.assert_called_once_with("https://example.org/docs")
+
+    @patch("agent.runtime.fetch_web_page")
+    def test_web_fetch_blocks_arbitrary_url_not_found_in_search_results(self, fetch):
+        result = self.runtime._execute_web_research(
+            "web_fetch", {"url": "https://internal.example/"}, "fetch-op"
+        )
+
+        self.assertTrue(result["blocked"])
+        fetch.assert_not_called()
+
+    @patch("agent.runtime.search_web")
+    def test_web_research_respects_local_disable_setting(self, search):
+        self.runtime.internet_enabled = False
+        result = self.runtime._execute_web_research(
+            "web_search", {"query": "documentation"}, "search-op"
+        )
+
+        self.assertTrue(result["blocked"])
+        search.assert_not_called()
+
     def _call(self, tool="http_head", target="192.168.56.102", use_burp=None):
         arguments = {"tool": tool, "target": target}
         if use_burp is not None:
