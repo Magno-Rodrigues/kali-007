@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from tools.web_research import (
@@ -29,6 +30,80 @@ class TestWebResearch(unittest.TestCase):
 
         self.assertEqual(results[0]["title"], "Official docs")
         search.assert_called_once_with("official documentation", 3)
+
+    def test_searxng_parses_json_results_and_requests_json_format(self):
+        payload = {
+            "results": [{
+                "title": "Nmap Reference Guide",
+                "url": "https://nmap.org/book/",
+                "content": "Official Nmap documentation.",
+            }]
+        }
+        response = unittest.mock.MagicMock()
+        response.getcode.return_value = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.__enter__.return_value = response
+        response.read.return_value = json.dumps(payload).encode("utf-8")
+        with patch("tools.web_research.build_opener") as opener:
+            opener.return_value.open.return_value = response
+            results = search_web(
+                "official Nmap documentation",
+                provider="searxng",
+                searxng_url="http://127.0.0.1:8080",
+            )
+        self.assertEqual(results, [{
+            "title": "Nmap Reference Guide",
+            "url": "https://nmap.org/book/",
+            "snippet": "Official Nmap documentation.",
+        }])
+        request = opener.return_value.open.call_args.args[0]
+        self.assertIn("/search?", request.full_url)
+        self.assertIn("format=json", request.full_url)
+        self.assertIn("q=official", request.full_url)
+        self.assertEqual(request.get_method(), "GET")
+
+    def test_searxng_http_403_explains_json_format_configuration(self):
+        with patch("tools.web_research.build_opener") as opener:
+            opener.return_value.open.side_effect = HTTPError(
+                "http://127.0.0.1:8080/search", 403, "Forbidden", {}, None
+            )
+            with self.assertRaisesRegex(WebResearchError, "formato JSON está habilitado"):
+                search_web("documentation", provider="searxng",
+                           searxng_url="http://127.0.0.1:8080")
+
+    def test_searxng_rejects_invalid_json(self):
+        response = unittest.mock.MagicMock()
+        response.getcode.return_value = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.__enter__.return_value = response
+        response.read.return_value = b"not-json"
+        with patch("tools.web_research.build_opener") as opener:
+            opener.return_value.open.return_value = response
+            with self.assertRaisesRegex(WebResearchError, "JSON inválida"):
+                search_web("documentation", provider="searxng",
+                           searxng_url="http://127.0.0.1:8080")
+
+    def test_searxng_rejects_empty_results(self):
+        response = unittest.mock.MagicMock()
+        response.getcode.return_value = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.__enter__.return_value = response
+        response.read.return_value = b'{"results": []}'
+        with patch("tools.web_research.build_opener") as opener:
+            opener.return_value.open.return_value = response
+            with self.assertRaisesRegex(WebResearchError, "não retornou resultados utilizáveis"):
+                search_web("documentation", provider="searxng",
+                           searxng_url="http://127.0.0.1:8080")
+
+    def test_explicit_searxng_provider_does_not_fallback_to_duckduckgo(self):
+        with patch("tools.web_research._search_searxng",
+                   side_effect=WebResearchError("SearXNG indisponível")) as searxng, \\
+             patch("tools.web_research._search_duckduckgo_html") as duckduckgo:
+            with self.assertRaisesRegex(WebResearchError, "SearXNG indisponível"):
+                search_web("documentation", provider="searxng",
+                           searxng_url="http://127.0.0.1:8080")
+        searxng.assert_called_once()
+        duckduckgo.assert_not_called()
 
     def test_duckduckgo_challenge_returns_explicit_error(self):
         response = unittest.mock.MagicMock()
