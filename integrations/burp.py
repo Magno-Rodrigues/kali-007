@@ -37,6 +37,25 @@ class BurpProxyManager:
         except OSError:
             return False
 
+    def discover_status(self):
+        """Inspeciona instalação e listener sem iniciar o Burp nem gerar tráfego externo."""
+        executable = shutil.which("burpsuite")
+        listener_ready = self._listener_is_ready()
+        if listener_ready:
+            state = "listener_ready"
+        elif executable:
+            state = "installed_not_running"
+        else:
+            state = "not_found"
+        return {
+            "state": state,
+            "enabled": self.enabled,
+            "executable": executable,
+            "listener_ready": listener_ready,
+            "host": self.host,
+            "port": self.port,
+        }
+
     def ensure_running(self):
         """Garante que o listener esteja acessível ou retorna erro explícito.
 
