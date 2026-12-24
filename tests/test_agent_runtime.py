@@ -1151,5 +1151,92 @@ class TestAgentRuntime(unittest.TestCase):
             reason="tool_calls não é uma lista.",
         )
 
+
+    def test_analysis_only_request_is_detected_without_reclassifying_operational_analysis(self):
+        request = (
+            "Quero validar a entrada multilinha.\\n\\n"
+            "Analise o conteúdo recebido.\\n\\n"
+            "Não executar ferramentas, não realizar reconhecimento e não iniciar "
+            "qualquer operação. Apenas analisar o conteúdo."
+        )
+        self.assertTrue(AgentRuntime._is_analysis_only_request(request))
+        self.assertFalse(AgentRuntime._is_analysis_only_request(
+            "Faça uma análise de segurança em 192.168.56.102."
+        ))
+        self.assertFalse(AgentRuntime._is_analysis_only_request(
+            "Faça reconhecimento e não execute outras ferramentas."
+        ))
+
+    def test_analysis_only_request_calls_model_without_tool_definitions(self):
+        request = (
+            "Quero validar a capacidade de entrada multilinha.\\n\\n"
+            "Analise o cenário e resuma os requisitos.\\n\\n"
+            "Não executar ferramentas, não realizar reconhecimento e não iniciar "
+            "qualquer operação. Apenas analisar o conteúdo recebido.\\n\\n"
+            "Esta avaliação não é uma autorização para executar operações."
+        )
+        expected = "Objetivo identificado: validar a entrada e interpretação."
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": expected,
+        }
+
+        answer = self.runtime.handle_message(request)
+
+        self.assertEqual(answer, expected)
+        self.runtime.client.chat.assert_called_once()
+        self.assertEqual(self.runtime.client.chat.call_args.args[1], [])
+        self.assertEqual(self.runtime.messages[-2]["content"], request)
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "analysis_only_request_detected",
+            tool_definitions_provided=False,
+        )
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=expected,
+            status="analysis_only_completed",
+            operation_ids=[],
+        )
+
+    def test_analysis_only_request_blocks_unexpected_model_tool_call(self):
+        request = (
+            "Analise esta solicitação.\\n"
+            "Não executar ferramentas nem iniciar qualquer operação. "
+            "Apenas analisar o conteúdo."
+        )
+        self.runtime.client.chat.return_value = {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [self._call()],
+        }
+
+        answer = self.runtime.handle_message(request)
+
+        self.assertIn("runtime bloqueou a chamada", answer)
+        self.assertIn("Nenhuma ferramenta foi executada", answer)
+        self.runtime.client.chat.assert_called_once()
+        self.assertEqual(self.runtime.client.chat.call_args.args[1], [])
+        self.runtime.executor.execute.assert_not_called()
+        rejected = [
+            call.kwargs for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] == "tool_call_rejected"
+        ]
+        self.assertEqual(len(rejected), 1)
+        self.assertEqual(rejected[0]["reason"], "analysis_only_request")
+        self.assertEqual(rejected[0]["function"], "run_security_tool")
+        event_names = [
+            call.args[0] for call in self.runtime.audit.record.call_args_list
+            if call.args
+        ]
+        self.assertNotIn("operation_proposed", event_names)
+        self.assertNotIn("execution_started", event_names)
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="analysis_only_tool_call_blocked",
+            operation_ids=[],
+        )
+
 if __name__ == "__main__":
     unittest.main()
