@@ -112,7 +112,7 @@ class TestAgentRuntime(unittest.TestCase):
             operation_ids=[],
         )
 
-    def test_web_capabilities_are_not_advertised_without_tavily_key(self):
+    def test_web_capabilities_are_available_without_tavily_key(self):
         configuration = load_settings(
             config_path=Path(self.temp_dir.name) / "missing.toml",
             environ={},
@@ -123,13 +123,14 @@ class TestAgentRuntime(unittest.TestCase):
         with patch("agent.runtime.discover_available_tools", return_value={}):
             runtime = AgentRuntime(configuration)
 
-        self.assertFalse(runtime.internet_enabled)
-        self.assertIn("Configure TAVILY_API_KEY", runtime.messages[0]["content"])
+        self.assertTrue(runtime.internet_enabled)
+        self.assertEqual(runtime.web_search_provider, "duckduckgo_html")
+        self.assertIn("DuckDuckGo HTML", runtime.messages[0]["content"])
         definitions = ollama_tool_definitions(runtime.available_tools,
                                                internet_enabled=runtime.internet_enabled)
         names = [item["function"]["name"] for item in definitions]
-        self.assertNotIn("web_search", names)
-        self.assertNotIn("web_fetch", names)
+        self.assertIn("web_search", names)
+        self.assertIn("web_fetch", names)
 
     def test_system_context_contains_discovered_capability_inventory(self):
         system_content = self.runtime.messages[0]["content"]
