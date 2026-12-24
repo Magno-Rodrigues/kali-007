@@ -56,6 +56,7 @@ nunca inferidas de uma resposta textual do modelo.
             think=configuration.ollama_think,
         )
         self.executor = ToolExecutor(configuration)
+        self.burp_status = self.executor.burp.discover_status()
         self.audit = AuditLogger(configuration.audit_directory)
         self.mode = configuration.default_mode
         self.available_tools = discover_available_tools()
@@ -78,12 +79,18 @@ nunca inferidas de uma resposta textual do modelo.
                if configuration.internet_enabled else
                "O recurso foi desabilitado pela configuração local.\n")
         )
+        if not configuration.burp_enabled:
+            burp_state = "desabilitado na configuração"
+        elif self.burp_status["listener_ready"]:
+            burp_state = f"habilitado; listener ativo em {configuration.burp_host}:{configuration.burp_port}"
+        elif self.burp_status["executable"]:
+            burp_state = f"habilitado; executável encontrado em {self.burp_status['executable']}, listener ainda inativo"
+        else:
+            burp_state = "habilitado na configuração, mas executável e listener não foram encontrados"
         burp_capability = (
-            "Burp Proxy disponível: sim. Você pode selecionar use_burp=true "
-            "individualmente em uma operação HTTP quando houver justificativa técnica. "
-            "Não é obrigatório utilizá-lo.\n"
-            if configuration.burp_enabled else
-            "Burp Proxy disponível: não. Mantenha use_burp=false; a capacidade está desabilitada pela configuração local.\n"
+            f"Burp Proxy: {burp_state}. É um proxy opcional, não uma ferramenta de varredura. "
+            "O agente pode selecioná-lo individualmente com use_burp=true em operações HTTP "
+            "quando houver justificativa técnica; nunca é iniciado durante a descoberta.\\n"
         )
         self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + capability_context + internet_capability + burp_capability}]
         self.plan_steps = 0
@@ -97,7 +104,8 @@ nunca inferidas de uma resposta textual do modelo.
                           available_count=len(self.available_tools),
                           internet_research_enabled=self.internet_enabled,
                           internet_research_configured=configuration.internet_enabled,
-                          web_search_provider="tavily")
+                          web_search_provider="tavily",
+                          burp_discovery=self.burp_status)
         self.audit.record("runtime_initialized", mode=self.mode.value,
                           model=configuration.ollama_model,
                           allowed_targets=list(configuration.allowed_targets),
@@ -674,6 +682,59 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         return "\n\n".join(part for part in parts if part)
 
     @staticmethod
+    def _is_capability_inventory_request(user_input: str) -> bool:
+        """Reconhece perguntas diretas sobre o inventário da sessão."""
+        return bool(re.search(
+            r"\\b(?:quais|que)\\s+(?:s[aã]o\\s+)?(?:as\\s+)?"
+            r"(?:ferramentas|capacidades)\\s+(?:est[aã]o\\s+)?"
+            r"(?:dispon[ií]veis|descobertas)\\b|"
+            r"\\b(?:invent[aá]rio|listar)\\s+(?:de\\s+)?"
+            r"(?:ferramentas|capacidades)\\b",
+            user_input,
+            re.IGNORECASE,
+        ))
+
+    def _format_capability_inventory(self) -> str:
+        """Apresenta capacidades descobertas sem depender de uma inferência do modelo."""
+        lines = ["Inventário de capacidades desta sessão", ""]
+        if self.available_tools:
+            lines.append("Ferramentas locais:")
+            for name, details in self.available_tools.items():
+                lines.append(
+                    f"- {name}: {details['description']} "
+                    f"(risco {details['risk']}; executável: {details['executable']})"
+                )
+        else:
+            lines.append("Ferramentas locais: nenhuma ferramenta com adaptador compatível foi descoberta.")
+        lines.append("")
+        status = self.burp_status
+        if not self.configuration.burp_enabled:
+            lines.append("Burp Proxy: integração desabilitada na configuração.")
+        elif status["listener_ready"]:
+            lines.append(
+                f"Burp Proxy: listener ativo em {status['host']}:{status['port']}."
+            )
+        elif status["executable"]:
+            lines.append(
+                f"Burp Proxy: executável encontrado em {status['executable']}; "
+                f"listener {status['host']}:{status['port']} inativo. "
+                "Pode ser iniciado somente quando uma operação autorizada solicitar use_burp=true."
+            )
+        else:
+            lines.append(
+                "Burp Proxy: habilitado na configuração, mas o executável 'burpsuite' "
+                "não foi encontrado no PATH e o listener não está ativo."
+            )
+        lines.append("O Burp é um proxy HTTP opcional; não é uma ferramenta independente de reconhecimento.")
+        lines.append("")
+        if self.internet_enabled:
+            lines.append("Pesquisa web: disponível via Tavily (web_search/web_fetch, somente leitura).")
+        else:
+            lines.append("Pesquisa web: indisponível nesta sessão (configuração ou chave Tavily ausente).")
+        lines.append("A descoberta não executa ferramentas, não inicia o Burp e não acessa alvos.")
+        return "\\n".join(lines)
+
+    @staticmethod
     def _is_analysis_only_request(user_input: str) -> bool:
         """Identifica pedidos analíticos que proíbem explicitamente operações.
 
@@ -681,17 +742,28 @@ A classificação exige intenção de análise e uma restrição explícita de n
 execução. Menções a ferramentas ou alvos, isoladamente, não autorizam nem
 classificam uma solicitação como operacional.
 """
+        research_intent = re.search(
+            r"\\b(?:pesquise|pesquisar|pesquisa|consulte|consultar|busque|buscar|"
+            r"documenta[cç][aã]o|fontes\\s+oficiais|p[aá]gina\\s+oficial|"
+            r"pesquisa\\s+web|internet)\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        if research_intent:
+            return False
+
         analysis_intent = re.search(
-            r"\b(?:analise|análise|analisar|interprete|interpretar|resuma|resumir|"
-            r"avalie|avaliar|avaliação|avaliacao|validar|valide)\b",
+            r"\\b(?:analise|análise|analisar|interprete|interpretar|resuma|resumir|"
+            r"avalie|avaliar|avaliação|avaliacao|validar|valide)\\b",
             user_input,
             re.IGNORECASE,
         )
         execution_prohibition = re.search(
-            r"\b(?:não|nao)\s+(?:executar|execute|executem|rodar|rode|"
-            r"chamar|chame|iniciar|inicie|realizar|realize)\s+"
-            r"(?:(?:nenhuma|qualquer)\s+)?"
-            r"(?:ferramentas?|operações?|comandos?|reconhecimento|processos?)\b",
+            r"\\b(?:não|nao)\\s+(?:executar|execute|executem|rodar|rode|"
+            r"chamar|chame|iniciar|inicie|realizar|realize)\\s+"
+            r"(?:(?:nenhuma|qualquer)\\s+)?"
+            r"(?:ferramentas?|operações?|comandos?|reconhecimento|processos?)\\b"
+            r"(?!\\s+locais?\\b)",
             user_input,
             re.IGNORECASE,
         )
@@ -944,6 +1016,18 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                           required_tool=required_tool, explicit_target=explicit_target,
                           inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
+
+        # Inventário é informação local determinística: não delegar ao modelo.
+        if self._is_capability_inventory_request(user_input):
+            answer = self._format_capability_inventory()
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record(
+                "assistant_response",
+                content=answer,
+                status="capability_inventory_reported",
+                operation_ids=[],
+            )
+            return answer
 
         # Pedidos explicitamente analíticos não recebem definições de ferramentas.
         # A barreira também rejeita qualquer tool call inesperada do modelo.
