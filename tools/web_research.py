@@ -164,6 +164,7 @@ def search_web(query: str, max_results: int = MAX_RESULTS) -> list[dict]:
         raise WebResearchError(f"A consulta deve conter de 1 a {MAX_QUERY_CHARS} caracteres.")
     if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= MAX_RESULTS:
         raise WebResearchError(f"max_results deve estar entre 1 e {MAX_RESULTS}.")
+    _validate_public_url(SEARCH_ENDPOINT)
     request = Request(
         SEARCH_ENDPOINT + "?" + urlencode({"q": query.strip()}),
         headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
@@ -178,7 +179,6 @@ def search_web(query: str, max_results: int = MAX_RESULTS) -> list[dict]:
         raise WebResearchError(f"Falha na pesquisa web: {exc}") from exc
     if len(body) > MAX_PAGE_BYTES:
         raise WebResearchError("A resposta do motor de pesquisa excedeu o limite permitido.")
-    _validate_public_url(SEARCH_ENDPOINT)
     parser = _ResultParser()
     parser.feed(body.decode("utf-8", errors="replace"))
     parser.close()
