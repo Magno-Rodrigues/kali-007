@@ -26,7 +26,7 @@ python3 -m unittest discover -s tests -v
 
 Os testes automatizados cobrem: modo desabilitado sem iniciar processo; reutilização de listener existente; inicialização do executável sem shell; espera pelo listener; falha fechada quando o Burp não está instalado ou não abre a porta; restrição do listener ao loopback; e argumentos de proxy para curl, WhatWeb e Nikto. Esses testes não substituem a validação operacional da GUI do Burp, do histórico HTTP e do tráfego observado.
 
-Na validação operacional, confirmar que o processo é iniciado pelo kali-007 quando ausente, que o listener configurado fica disponível, que uma requisição HTTP autorizada aparece no HTTP history do Burp e que uma falha do proxy não provoca conexão direta ao alvo. Para HTTPS, validar separadamente a cadeia de confiança do certificado CA do Burp; não desativar a validação TLS para fazer o teste passar.
+Na validação operacional, configurar o estado padrão de interceptação como desabilitado para não pausar as requisições, confirmar que o processo é iniciado pelo kali-007 quando ausente, que o listener configurado fica disponível, que uma requisição HTTP autorizada aparece no HTTP history do Burp e que uma falha do proxy não provoca conexão direta ao alvo. Para HTTPS, validar separadamente a cadeia de confiança do certificado CA do Burp; não desativar a validação TLS para fazer o teste passar.
 
 ## Apresentação dos resultados das ferramentas
 
