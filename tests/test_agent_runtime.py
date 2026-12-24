@@ -31,9 +31,80 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor = Mock()
         self.runtime.audit = Mock()
 
-    def _call(self, tool="http_head", target="192.168.56.102"):
+    def _call(self, tool="http_head", target="192.168.56.102", use_burp=None):
+        arguments = {"tool": tool, "target": target}
+        if use_burp is not None:
+            arguments["use_burp"] = use_burp
         return {"function": {"name": "run_security_tool",
-                             "arguments": {"tool": tool, "target": target}}}
+                             "arguments": arguments}}
+
+    @patch("agent.runtime.build_command")
+    def test_model_selected_burp_is_forwarded_and_audited(self, build):
+        from dataclasses import replace
+        from security.policy import RiskLevel
+
+        self.runtime.configuration = replace(self.settings, burp_enabled=True)
+        build.return_value = (
+            ["/usr/bin/curl", "--proxy", "http://127.0.0.1:8080", "--head"],
+            "192.168.56.102", RiskLevel.LOW,
+        )
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--proxy", "http://127.0.0.1:8080", "--head"),
+            return_code=0, timed_out=False, stdout="HTTP/1.1 200 OK", stderr="",
+        )
+
+        result = self.runtime._execute_tool_call(self._call(use_burp=True))
+
+        self.assertTrue(result["ok"])
+        build.assert_called_once_with(
+            "http_head",
+            {"tool": "http_head", "target": "192.168.56.102", "use_burp": True},
+            self.settings.allowed_targets,
+            proxy_url="http://127.0.0.1:8080",
+        )
+        self.runtime.executor.execute.assert_called_once_with(
+            "http_head",
+            {"tool": "http_head", "target": "192.168.56.102", "use_burp": True},
+            use_burp=True,
+        )
+        self.runtime.audit.record.assert_any_call(
+            "operation_proposed", operation_id=ANY, tool="http_head",
+            target="192.168.56.102", risk="low",
+            command=["/usr/bin/curl", "--proxy", "http://127.0.0.1:8080", "--head"],
+            use_burp=True,
+        )
+
+    def test_model_cannot_enable_burp_when_local_capability_is_disabled(self):
+        result = self.runtime._execute_tool_call(self._call(use_burp=True))
+
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+        self.assertIn("desabilitado", result["error"])
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "authorization_denied", operation_id=ANY, tool="http_head",
+            target="192.168.56.102",
+            reason="Burp Proxy solicitado, mas desabilitado na configuração local.",
+        )
+
+    def test_non_boolean_burp_selection_is_rejected(self):
+        result = self.runtime._execute_tool_call(self._call(use_burp="true"))
+
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+        self.assertIn("booleana", result["error"])
+        self.runtime.executor.execute.assert_not_called()
+
+    def test_nmap_cannot_be_routed_through_burp(self):
+        from dataclasses import replace
+        self.runtime.configuration = replace(self.settings, burp_enabled=True)
+
+        result = self.runtime._execute_tool_call(self._call(tool="nmap", use_burp=True))
+
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+        self.assertIn("não oferece suporte", result["error"])
+        self.runtime.executor.execute.assert_not_called()
 
     @patch("agent.runtime.build_command")
     def test_out_of_scope_target_is_rejected_before_manual_prompt(self, build):
@@ -64,6 +135,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("já foi executada nesta sessão", second["error"])
         self.runtime.executor.execute.assert_called_once_with(
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+            use_burp=False,
         )
         rejected = [call.kwargs for call in self.runtime.audit.record.call_args_list
                     if call.args and call.args[0] == "tool_call_rejected"
@@ -151,6 +223,7 @@ class TestAgentRuntime(unittest.TestCase):
         )
         self.runtime.executor.execute.assert_called_once_with(
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+            use_burp=False,
         )
 
     def test_oversized_prompt_is_rejected_before_model_or_tool_execution(self):
@@ -330,6 +403,7 @@ class TestAgentRuntime(unittest.TestCase):
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_called_once_with(
             "nmap", {"tool": "nmap", "target": "192.168.56.102"}
+            use_burp=False,
         )
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
                     if call.args and call.args[0] == "tool_call_received"]
@@ -372,6 +446,7 @@ class TestAgentRuntime(unittest.TestCase):
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_called_once_with(
             "whatweb", {"tool": "whatweb", "target": "192.168.56.102"}
+            use_burp=False,
         )
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
                     if call.args and call.args[0] == "tool_call_received"]
@@ -414,6 +489,7 @@ class TestAgentRuntime(unittest.TestCase):
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_called_once_with(
             "nikto", {"tool": "nikto", "target": "192.168.56.102"}
+            use_burp=False,
         )
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
                     if call.args and call.args[0] == "tool_call_received"]
@@ -487,6 +563,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("HTTP/1.1 200 OK", answer)
         self.runtime.executor.execute.assert_called_once_with(
             "http_head", {"target": "192.168.56.102", "tool": "http_head"}
+            use_burp=False,
         )
 
     def test_confirmation_inherits_last_explicit_tool_and_target(self):
@@ -884,6 +961,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor.execute.assert_called_once_with(
             "http_head",
             {"target": "192.168.56.102", "tool": "http_head"},
+            use_burp=False,
         )
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
                     if call.args and call.args[0] == "tool_call_received"]
@@ -916,6 +994,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("HTTP/1.1 200 OK", answer)
         self.runtime.executor.execute.assert_called_once_with(
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
+            use_burp=False,
         )
         self.runtime.client.chat.assert_not_called()
         received = [call.kwargs for call in self.runtime.audit.record.call_args_list
