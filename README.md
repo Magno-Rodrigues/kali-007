@@ -72,7 +72,7 @@ Quando precisa de documentação, soluções para erros, compatibilidade ou refe
 
 A pesquisa é somente leitura: não instala pacotes, não executa comandos nem altera o sistema. A leitura de páginas fica limitada a URLs retornadas pela pesquisa da sessão, destinos públicos e conteúdo textual com tamanho/tempo limitados. O agente não deve enviar segredos, credenciais ou dados privados em consultas. Cada pesquisa e leitura é auditada.
 
-A pesquisa é independente de credenciais externas: quando `TAVILY_API_KEY` está configurada, o agente usa a Tavily Search API (`POST /search`, profundidade `basic`, até cinco resultados, sem resposta sintetizada nem conteúdo bruto). Sem essa chave, usa a página HTML pública do DuckDuckGo, sem SDK ou chave de API. A seleção é automática e registrada na auditoria (`tavily` ou `duckduckgo_html`). O provedor HTML pode sofrer alterações de marcação, bloqueios ou CAPTCHA; falhas são reportadas e não provocam execução de ferramentas locais. Configure `[internet].enabled` em `config/settings.toml` ou `KALI_INTERNET_ENABLED=false` para desabilitar a pesquisa. A leitura de páginas continua sob controle local de `web_fetch`, limitada a URLs retornadas pela pesquisa da sessão; a conectividade não é necessária para operações locais. Consulte [Tavily Search API](https://docs.tavily.com/documentation/api-reference/endpoint/search) quando optar por usar esse provedor.
+A pesquisa permite seleção configurável: `auto` (padrão) escolhe Tavily quando `TAVILY_API_KEY` está configurada e DuckDuckGo HTML quando não está; também aceita seleção explícita de `tavily`, `duckduckgo_html` ou `searxng`. SearXNG usa `GET /search?format=json` em uma instância indicada por `SEARXNG_URL` ou `internet.searxng_url`; o administrador da instância precisa habilitar o formato JSON. O provedor escolhido é registrado na auditoria. Uma falha não provoca troca silenciosa de provedor. O provedor HTML pode sofrer alterações de marcação, bloqueios ou CAPTCHA; falhas são reportadas sem contornar desafios. O endpoint SearXNG é confiável somente por configuração explícita, não por conteúdo do modelo; redirecionamentos são rejeitados e os links dos resultados continuam submetidos à validação pública de `web_fetch`. Configure `[internet].enabled` em `config/settings.toml` ou `KALI_INTERNET_ENABLED=false` para desabilitar a pesquisa. A leitura de páginas continua sob controle local de `web_fetch`, limitada a URLs retornadas pela pesquisa da sessão; a conectividade não é necessária para operações locais. Consulte [Tavily Search API](https://docs.tavily.com/documentation/api-reference/endpoint/search) quando optar por usar esse provedor.
 
 ### Integração com Burp Suite Community
 
@@ -110,6 +110,7 @@ Consulte a estratégia em [docs/testing.md](docs/testing.md).
 - [ADR 0002 — Agente CLI autônomo](docs/adr/0002-agente-cli-autonomo.md)
 - [ADR 0005 — Descoberta dinâmica de capacidades](docs/adr/0005-descoberta-dinamica-de-capacidades.md)
 - [ADR 0006 — Pesquisa web independente de provedor](docs/adr/0006-pesquisa-web-independente-de-provedor.md)
+- [ADR 0007 — Integração SearXNG como provedor configurável](docs/adr/0007-integracao-searxng.md)
 
 ## Limitações do MVP
 
