@@ -10,12 +10,13 @@ import re
 import socket
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Request, build_opener
 
 
 USER_AGENT = "kali-007/1.0 (+read-only security research)"
 TAVILY_SEARCH_ENDPOINT = "https://api.tavily.com/search"
+DUCKDUCKGO_HTML_ENDPOINT = "https://html.duckduckgo.com/html/"
 MAX_QUERY_CHARS = 300
 MAX_RESULTS = 5
 MAX_PAGE_BYTES = 1_000_000
@@ -39,19 +40,55 @@ class _TextExtractor(HTMLParser):
         if tag in self.BLOCKED:
             self._blocked_depth += 1
         elif tag in {"p", "div", "br", "li", "h1", "h2", "h3", "tr"} and not self._blocked_depth:
-            self.parts.append("\n")
+            self.parts.append("\\n")
 
     def handle_endtag(self, tag):
         if tag in self.BLOCKED and self._blocked_depth:
             self._blocked_depth -= 1
         elif tag in {"p", "div", "li", "h1", "h2", "h3", "tr"} and not self._blocked_depth:
-            self.parts.append("\n")
+            self.parts.append("\\n")
 
     def handle_data(self, data):
         if not self._blocked_depth:
             value = " ".join(data.split())
             if value:
                 self.parts.append(value)
+
+
+class _DuckDuckGoResultsParser(HTMLParser):
+    """Extrai somente títulos, URLs e snippets do HTML de resultados."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results = []
+        self._active = None
+        self._capture = None
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        classes = set((attributes.get("class") or "").split())
+        if tag == "a" and "result__a" in classes:
+            self._active = {"url": attributes.get("href", ""), "title": ""}
+            self._capture = "title"
+        elif self._active is not None and tag in {"a", "div", "td"} and "result__snippet" in classes:
+            self._capture = "snippet"
+            self._active.setdefault("snippet", "")
+
+    def handle_endtag(self, tag):
+        if self._active is None:
+            return
+        if tag == "a" and self._capture == "title":
+            self._capture = None
+        elif tag in {"div", "td"} and self._capture == "snippet":
+            self._capture = None
+        if tag == "div" and self._active.get("title") and self._active.get("url"):
+            self.results.append(self._active)
+            self._active = None
+            self._capture = None
+
+    def handle_data(self, data):
+        if self._active is not None and self._capture in {"title", "snippet"}:
+            self._active[self._capture] = self._active.get(self._capture, "") + data
 
 
 def _normalize_result_url(raw_url: str) -> str | None:
@@ -61,10 +98,6 @@ def _normalize_result_url(raw_url: str) -> str | None:
         raw_url = "https:" + raw_url
     try:
         parsed = urlsplit(raw_url)
-        parsed_port = parsed.port
-    except ValueError:
-        return None
-    try:
         parsed_port = parsed.port
     except ValueError:
         return None
@@ -110,14 +143,30 @@ def _opener() -> OpenerDirector:
     return build_opener(ProxyHandler({}), _SafeRedirectHandler())
 
 
-def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None) -> list[dict]:
-    """Pesquisa via Tavily e retorna somente metadados textuais limitados."""
-    if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_CHARS:
-        raise WebResearchError(f"A consulta deve conter de 1 a {MAX_QUERY_CHARS} caracteres.")
-    if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= MAX_RESULTS:
-        raise WebResearchError(f"max_results deve estar entre 1 e {MAX_RESULTS}.")
-    if not isinstance(api_key, str) or not api_key.strip():
-        raise WebResearchError("Chave da API Tavily ausente. Configure TAVILY_API_KEY.")
+def _parse_search_results(raw_results: list, max_results: int) -> list[dict]:
+    results = []
+    seen = set()
+    for item in raw_results:
+        if not isinstance(item, dict):
+            continue
+        url = _normalize_result_url(item.get("url", ""))
+        title = item.get("title", "")
+        snippet = item.get("snippet", item.get("content", ""))
+        if (not url or not isinstance(title, str) or not title.strip()
+                or not isinstance(snippet, str) or url in seen):
+            continue
+        seen.add(url)
+        results.append({
+            "title": title.strip()[:300],
+            "url": url,
+            "snippet": snippet.strip()[:800],
+        })
+        if len(results) >= max_results:
+            break
+    return results
+
+
+def _search_tavily(query: str, max_results: int, api_key: str) -> list[dict]:
     _validate_public_url(TAVILY_SEARCH_ENDPOINT)
     payload = json.dumps({
         "query": query.strip(),
@@ -142,7 +191,6 @@ def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | Non
         with _opener().open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read(MAX_PAGE_BYTES + 1)
     except HTTPError as exc:
-        # Não propagar o corpo remoto: ele pode conter detalhes internos ou dados sensíveis.
         raise WebResearchError(f"Tavily respondeu HTTP {exc.code}. Verifique a chave, a cota e o acesso à API.") from exc
     except (URLError, TimeoutError, OSError, WebResearchError) as exc:
         raise WebResearchError(f"Falha na pesquisa Tavily: {exc}") from exc
@@ -155,26 +203,55 @@ def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | Non
     raw_results = data.get("results") if isinstance(data, dict) else None
     if not isinstance(raw_results, list):
         raise WebResearchError("Tavily retornou uma estrutura de resultados inválida.")
-    results = []
-    seen = set()
-    for item in raw_results:
-        if not isinstance(item, dict):
-            continue
-        url = _normalize_result_url(item.get("url", ""))
-        title = item.get("title", "")
-        snippet = item.get("content", "")
-        if (not url or not isinstance(title, str) or not title.strip()
-                or not isinstance(snippet, str) or url in seen):
-            continue
-        seen.add(url)
-        results.append({
-            "title": title.strip()[:300],
-            "url": url,
-            "snippet": snippet.strip()[:800],
+    return _parse_search_results(raw_results, max_results)
+
+
+def _search_duckduckgo_html(query: str, max_results: int) -> list[dict]:
+    """Pesquisa por HTML público, sem chave de API ou SDK de fornecedor."""
+    _validate_public_url(DUCKDUCKGO_HTML_ENDPOINT)
+    url = DUCKDUCKGO_HTML_ENDPOINT + "?" + urlencode({"q": query.strip()})
+    request = Request(
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
+        method="GET",
+    )
+    try:
+        with _opener().open(request, timeout=TIMEOUT_SECONDS) as response:
+            if response.headers.get_content_type() != "text/html":
+                raise WebResearchError("O mecanismo de pesquisa não retornou HTML.")
+            body = response.read(MAX_PAGE_BYTES + 1)
+    except HTTPError as exc:
+        raise WebResearchError(f"DuckDuckGo respondeu HTTP {exc.code}.") from exc
+    except (URLError, TimeoutError, OSError, WebResearchError) as exc:
+        raise WebResearchError(f"Falha na pesquisa HTML: {exc}") from exc
+    if len(body) > MAX_PAGE_BYTES:
+        raise WebResearchError("A resposta do motor de pesquisa excedeu o limite permitido.")
+    parser = _DuckDuckGoResultsParser()
+    parser.feed(body.decode("utf-8", errors="replace"))
+    normalized = []
+    for item in parser.results:
+        raw_url = item.get("url", "")
+        parsed = urlsplit(raw_url)
+        if parsed.hostname and parsed.hostname.endswith("duckduckgo.com"):
+            raw_url = parse_qs(parsed.query).get("uddg", [""])[0]
+        normalized.append({
+            "url": raw_url,
+            "title": item.get("title", ""),
+            "snippet": item.get("snippet", ""),
         })
-        if len(results) >= max_results:
-            break
-    return results
+    return _parse_search_results(normalized, max_results)
+
+
+def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None) -> list[dict]:
+    """Pesquisa via Tavily quando configurada; caso contrário, usa HTML público."""
+    if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_CHARS:
+        raise WebResearchError(f"A consulta deve conter de 1 a {MAX_QUERY_CHARS} caracteres.")
+    if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= MAX_RESULTS:
+        raise WebResearchError(f"max_results deve estar entre 1 e {MAX_RESULTS}.")
+    if isinstance(api_key, str) and api_key.strip():
+        return _search_tavily(query, max_results, api_key)
+    return _search_duckduckgo_html(query, max_results)
+
 
 def fetch_web_page(url: str) -> dict:
     """Lê uma página pública com limites de rede, tamanho e extração de texto."""
@@ -202,8 +279,8 @@ def fetch_web_page(url: str) -> dict:
     if content_type == "text/html":
         parser = _TextExtractor()
         parser.feed(raw)
-        text = re.sub(r"[ \t]+", " ", "\n".join(parser.parts))
+        text = re.sub(r"[ \\t]+", " ", "\\n".join(parser.parts))
     else:
         text = raw
-    text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
+    text = "\\n".join(line.strip() for line in text.splitlines() if line.strip())
     return {"url": final_url, "content": text[:MAX_PAGE_CHARS], "truncated": len(text) > MAX_PAGE_CHARS}
