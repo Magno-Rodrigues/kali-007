@@ -24,6 +24,8 @@ class OllamaClient:
         self.model = model
         self.timeout_seconds = timeout_seconds
         self.think = think
+        # Metadados técnicos da última resposta; não inclui prompt, conteúdo ou thinking.
+        self.last_response_metadata = {}
 
     def list_models(self) -> list[str]:
         """Retorna os nomes dos modelos instalados informados pelo Ollama."""
@@ -61,6 +63,7 @@ class OllamaClient:
             "think": self.think,
             "stream": False,
         }
+        self.last_response_metadata = {}
         request = Request(
             self.endpoint,
             data=json.dumps(payload).encode("utf-8"),
@@ -77,7 +80,35 @@ class OllamaClient:
             raise OllamaError(f"Não foi possível conectar ao Ollama: {exc}") from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise OllamaError("O Ollama retornou uma resposta inválida.") from exc
+        if not isinstance(data, dict):
+            raise OllamaError("A resposta do Ollama não contém um objeto JSON válido.")
         message = data.get("message")
         if not isinstance(message, dict):
             raise OllamaError("A resposta do Ollama não contém uma mensagem válida.")
+
+        response_fields = (
+            "model", "created_at", "done", "done_reason", "total_duration",
+            "load_duration", "prompt_eval_count", "prompt_eval_duration",
+            "eval_count", "eval_duration",
+        )
+        response_metadata = {
+            key: data[key]
+            for key in response_fields
+            if isinstance(data.get(key), (str, int, float, bool))
+            or data.get(key) is None
+        }
+        content = message.get("content")
+        thinking = message.get("thinking")
+        tool_calls = message.get("tool_calls")
+        self.last_response_metadata = {
+            "response": response_metadata,
+            "message": {
+                "keys": sorted(str(key) for key in message),
+                "content_type": type(content).__name__,
+                "content_chars": len(content) if isinstance(content, str) else None,
+                "thinking_chars": len(thinking) if isinstance(thinking, str) else None,
+                "has_thinking": bool(thinking.strip()) if isinstance(thinking, str) else False,
+                "tool_call_count": len(tool_calls) if isinstance(tool_calls, list) else None,
+            },
+        }
         return message
