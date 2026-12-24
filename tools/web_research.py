@@ -5,6 +5,7 @@ A leitura é limitada a URLs retornadas pela própria pesquisa desta sessão.
 """
 
 import ipaddress
+import json
 import re
 import socket
 from html.parser import HTMLParser
@@ -14,7 +15,7 @@ from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Re
 
 
 USER_AGENT = "kali-007/1.0 (+read-only security research)"
-SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/"
+TAVILY_SEARCH_ENDPOINT = "https://api.tavily.com/search"
 MAX_QUERY_CHARS = 300
 MAX_RESULTS = 5
 MAX_PAGE_BYTES = 1_000_000
@@ -160,47 +161,71 @@ def _opener() -> OpenerDirector:
     return build_opener(ProxyHandler({}), _SafeRedirectHandler())
 
 
-def search_web(query: str, max_results: int = MAX_RESULTS) -> list[dict]:
-    """Pesquisa na web pública e retorna títulos, URLs e snippets limitados."""
+def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None) -> list[dict]:
+    """Pesquisa via Tavily e retorna somente metadados textuais limitados."""
     if not isinstance(query, str) or not query.strip() or len(query) > MAX_QUERY_CHARS:
         raise WebResearchError(f"A consulta deve conter de 1 a {MAX_QUERY_CHARS} caracteres.")
     if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= MAX_RESULTS:
         raise WebResearchError(f"max_results deve estar entre 1 e {MAX_RESULTS}.")
-    _validate_public_url(SEARCH_ENDPOINT)
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise WebResearchError("Chave da API Tavily ausente. Configure TAVILY_API_KEY.")
+    _validate_public_url(TAVILY_SEARCH_ENDPOINT)
+    payload = json.dumps({
+        "query": query.strip(),
+        "search_depth": "basic",
+        "topic": "general",
+        "max_results": max_results,
+        "include_answer": False,
+        "include_raw_content": False,
+    }).encode("utf-8")
     request = Request(
-        SEARCH_ENDPOINT + "?" + urlencode({"q": query.strip()}),
-        headers={"User-Agent": USER_AGENT, "Accept": "text/html"},
-        method="GET",
+        TAVILY_SEARCH_ENDPOINT,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_key.strip()}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+        method="POST",
     )
     try:
         with _opener().open(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read(MAX_PAGE_BYTES + 1)
     except HTTPError as exc:
-        raise WebResearchError(f"Motor de pesquisa respondeu HTTP {exc.code}.") from exc
+        # Não propagar o corpo remoto: ele pode conter detalhes internos ou dados sensíveis.
+        raise WebResearchError(f"Tavily respondeu HTTP {exc.code}. Verifique a chave, a cota e o acesso à API.") from exc
     except (URLError, TimeoutError, OSError, WebResearchError) as exc:
-        raise WebResearchError(f"Falha na pesquisa web: {exc}") from exc
+        raise WebResearchError(f"Falha na pesquisa Tavily: {exc}") from exc
     if len(body) > MAX_PAGE_BYTES:
         raise WebResearchError("A resposta do motor de pesquisa excedeu o limite permitido.")
-    parser = _ResultParser()
-    parser.feed(body.decode("utf-8", errors="replace"))
-    parser.close()
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise WebResearchError("Tavily retornou uma resposta JSON inválida.") from exc
+    raw_results = data.get("results") if isinstance(data, dict) else None
+    if not isinstance(raw_results, list):
+        raise WebResearchError("Tavily retornou uma estrutura de resultados inválida.")
     results = []
     seen = set()
-    for item in parser.results:
+    for item in raw_results:
+        if not isinstance(item, dict):
+            continue
         url = _normalize_result_url(item.get("url", ""))
-        title = item.get("title", "").strip()
-        if not url or not title or url in seen:
+        title = item.get("title", "")
+        snippet = item.get("content", "")
+        if (not url or not isinstance(title, str) or not title.strip()
+                or not isinstance(snippet, str) or url in seen):
             continue
         seen.add(url)
         results.append({
-            "title": title[:300],
+            "title": title.strip()[:300],
             "url": url,
-            "snippet": item.get("snippet", "")[:800],
+            "snippet": snippet.strip()[:800],
         })
         if len(results) >= max_results:
             break
     return results
-
 
 def fetch_web_page(url: str) -> dict:
     """Lê uma página pública com limites de rede, tamanho e extração de texto."""
