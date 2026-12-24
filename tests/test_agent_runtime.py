@@ -41,6 +41,24 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor = Mock()
         self.runtime.audit = Mock()
 
+    def test_system_context_contains_discovered_capability_inventory(self):
+        system_content = self.runtime.messages[0]["content"]
+
+        self.assertIn("Capacidades descobertas nesta sessão", system_content)
+        self.assertIn("http_head", system_content)
+        self.assertIn("nmap", system_content)
+
+    @patch("agent.runtime.build_command")
+    def test_undiscovered_capability_is_blocked_before_build_or_execution(self, build):
+        self.runtime.available_tools = {"http_head": self.runtime.available_tools["http_head"]}
+
+        result = self.runtime._execute_tool_call(self._call(tool="nmap"))
+
+        self.assertTrue(result["blocked"])
+        self.assertIn("não descoberta", result["error"])
+        build.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+
     def _call(self, tool="http_head", target="192.168.56.102", use_burp=None):
         arguments = {"tool": tool, "target": target}
         if use_burp is not None:
