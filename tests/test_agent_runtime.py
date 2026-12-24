@@ -42,6 +42,75 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor = Mock()
         self.runtime.audit = Mock()
 
+    @patch("agent.runtime.fetch_web_page", return_value={
+        "url": "https://nmap.org/book/intro.html",
+        "content": "Nmap documentation: host discovery, port scanning, service/version detection and OS detection.",
+        "truncated": False,
+    })
+    @patch("agent.runtime.search_web", return_value=[
+        {"title": "Nmap Reference Guide", "url": "https://nmap.org/book/intro.html",
+         "snippet": "Official Nmap documentation."}
+    ])
+    def test_web_research_request_suppresses_local_tools_but_keeps_web_tools(self, search, fetch):
+        self.runtime.client.chat.side_effect = [
+            {"role": "assistant", "content": "", "tool_calls": [{
+                "function": {"name": "web_search", "arguments": {"query": "official Nmap documentation"}}
+            }]},
+            {"role": "assistant", "content": "", "tool_calls": [{
+                "function": {"name": "web_fetch", "arguments": {"url": "https://nmap.org/book/intro.html"}}
+            }]},
+            {"role": "assistant", "content": "A documentação descreve descoberta de hosts, portas, serviços e detecção de sistema operacional."},
+        ]
+        request = (
+            "Pesquise a documentação oficial do Nmap. Selecione o resultado oficial nmap.org "
+            "e consulte a página. Resuma os principais recursos documentados. "
+            "Não execute ferramentas locais nem faça varreduras."
+        )
+
+        self.assertFalse(AgentRuntime._is_analysis_only_request(request))
+        self.assertTrue(AgentRuntime._is_web_research_only_request(request))
+        answer = self.runtime.handle_message(request)
+
+        self.assertIn("detecção de sistema operacional", answer)
+        self.assertEqual(self.runtime.client.chat.call_count, 3)
+        first_definitions = self.runtime.client.chat.call_args_list[0].args[1]
+        names = [item["function"]["name"] for item in first_definitions]
+        self.assertEqual(names, ["web_search", "web_fetch"])
+        search.assert_called_once()
+        fetch.assert_called_once_with("https://nmap.org/book/intro.html")
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "local_tools_suppressed",
+            reason="operator_requested_web_research_without_local_tools",
+        )
+
+    def test_capability_inventory_is_deterministic_and_includes_burp_separately(self):
+        self.runtime.configuration = SimpleNamespace(burp_enabled=True)
+        self.runtime.burp_status = {
+            "state": "installed_not_running",
+            "enabled": True,
+            "executable": "/usr/bin/burpsuite",
+            "listener_ready": False,
+            "host": "127.0.0.1",
+            "port": 8080,
+        }
+
+        answer = self.runtime.handle_message("Quais as ferramentas disponíveis?")
+
+        self.assertIn("http_head", answer)
+        self.assertIn("nmap", answer)
+        self.assertIn("Burp Proxy: executável encontrado", answer)
+        self.assertIn("listener 127.0.0.1:8080 inativo", answer)
+        self.assertIn("Pesquisa web: disponível via Tavily", answer)
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response",
+            content=answer,
+            status="capability_inventory_reported",
+            operation_ids=[],
+        )
+
     def test_web_capabilities_are_not_advertised_without_tavily_key(self):
         configuration = load_settings(
             config_path=Path(self.temp_dir.name) / "missing.toml",
