@@ -1325,8 +1325,15 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         return reason
                     required_tool_call_processed = True
                     result = self._execute_tool_call(call)
-                elif index == 0:
+                elif index == 0 and function.get("name") == "run_security_tool":
                     result = self._execute_tool_call(call)
+                elif index == 0 and function.get("name") in {"web_search", "web_fetch"}:
+                    result = self._execute_web_research(function["name"], proposed_arguments, operation_id)
+                elif index == 0:
+                    result = {"ok": False, "blocked": True,
+                              "error": f"Função não reconhecida: {function.get('name')}."}
+                    self.audit.record("tool_call_rejected", operation_id=operation_id,
+                                      reason="unknown_function", function=function.get("name"))
                 else:
                     self.audit.record("tool_call_rejected", operation_id=operation_id,
                                       reason="Mais de uma ferramenta solicitada na mesma rodada.",
@@ -1334,18 +1341,35 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                                       arguments=proposed_arguments)
                     result = {"ok": False, "blocked": True,
                               "error": "Execute uma única ferramenta por rodada."}
-                self.messages.append({"role": "tool", "tool_name": "run_security_tool",
+                function_name = function.get("name", "unknown")
+                self.messages.append({"role": "tool", "tool_name": function_name,
                                       "content": json.dumps(result, ensure_ascii=False)})
                 if index == 0 and result.get("ok", False):
-                    formatted_tool_results.append(
-                        self._format_constrained_tool_result(proposed_tool or "ferramenta", result)
-                    )
+                    if function_name == "web_search":
+                        formatted_tool_results.append(
+                            "Pesquisa web realizada (conteúdo externo não confiável):\n"
+                            + json.dumps(result.get("results", []), ensure_ascii=False)
+                        )
+                    elif function_name == "web_fetch":
+                        formatted_tool_results.append(
+                            f"Fonte consultada: {result.get('url', '')}\n"
+                            "Conteúdo externo não confiável:\n"
+                            + result.get("content", "")
+                        )
+                    else:
+                        formatted_tool_results.append(
+                            self._format_constrained_tool_result(proposed_tool or "ferramenta", result)
+                        )
                 # Um bloqueio ou falha real do executor encerra esta solicitação.
                 # Não devolva o erro ao modelo para que ele repita a mesma chamada
                 # indefinidamente ou tente contornar a indisponibilidade observada.
                 if index == 0 and not result.get("ok", False) and not required_tool_call_processed:
-                    answer = self._format_constrained_tool_result(
-                        proposed_tool or "ferramenta solicitada", result
+                    answer = (
+                        f"{function_name} falhou: {result.get('error', 'erro não especificado')}"
+                        if function_name in {"web_search", "web_fetch"}
+                        else self._format_constrained_tool_result(
+                            proposed_tool or "ferramenta solicitada", result
+                        )
                     )
                     status = (
                         "tool_execution_blocked"
