@@ -163,7 +163,7 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         mode = OperationMode(values["default_mode"])
     except (ValueError, TypeError) as exc:
         raise ConfigurationError("O modo operacional informado não é válido.") from exc
-    for field in ("ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_turns", "max_history_turns"):
+    for field in ("ollama_timeout_seconds", "max_command_timeout_seconds", "max_plan_steps", "max_output_chars", "max_input_chars", "max_turns", "max_history_turns"):
         value = values[field]
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ConfigurationError(f"A configuração '{field}' deve ser um inteiro positivo.")
