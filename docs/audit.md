@@ -17,7 +17,8 @@ Todos os eventos contêm timestamp (UTC em ISO 8601), session_id (UUID), event_t
 | Evento | Significado |
 |---|---|
 | session_started | Sessão de auditoria iniciada |
-| capability_discovery_completed | Inventário de capacidades descobertas no PATH e respectivas informações do adaptador |\n| runtime_initialized | Runtime inicializado, com modo, modelo, escopo e identificadores de capacidades disponíveis |
+| capability_discovery_completed | Inventário de capacidades descobertas no PATH e respectivas informações do adaptador |
+| runtime_initialized | Runtime inicializado, com modo, modelo, escopo e identificadores de capacidades disponíveis |
 | mode_changed | Modo operacional alterado |
 | user_request | Solicitação recebida e restrições identificadas |
 | operator_constraint_inherited | Restrição anterior herdada por confirmação curta |
