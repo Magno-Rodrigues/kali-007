@@ -207,7 +207,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["results"][0]["title"], "Official docs")
         self.assertIn("https://example.org/docs", self.runtime._known_web_urls)
-        search.assert_called_once_with("official documentation", max_results=5, api_key="tvly-test-key")
+        search.assert_called_once_with("official documentation", max_results=5, api_key="tvly-test-key",\n                                       provider="tavily", searxng_url=None)
         self.runtime.audit.record.assert_any_call(
             "web_search_completed", operation_id="search-op", provider="tavily",
             result_count=1, results=result["results"], read_only=True,
@@ -263,7 +263,7 @@ class TestAgentRuntime(unittest.TestCase):
         answer = self.runtime.handle_message("Investigue a solução para esse problema técnico.")
 
         self.assertIn("documentação oficial", answer)
-        search.assert_called_once_with("official security tool documentation", max_results=5, api_key="tvly-test-key")
+        search.assert_called_once_with("official security tool documentation", max_results=5, api_key="tvly-test-key",\n                                       provider="tavily", searxng_url=None)
         self.assertEqual(self.runtime.client.chat.call_count, 2)
         tool_messages = [message for message in self.runtime.messages if message.get("role") == "tool"]
         self.assertEqual(tool_messages[0]["tool_name"], "web_search")
