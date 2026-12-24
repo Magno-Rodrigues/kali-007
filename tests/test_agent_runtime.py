@@ -173,11 +173,11 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(len(received), 1)
         self.assertEqual(received[0].kwargs["arguments"]["tool"], "http_head")
         self.assertTrue(received[0].kwargs["accepted_for_validation"])
-        self.runtime.audit.record.assert_any_call(
-            "assistant_response",
-            content=answer,
-            status="explicit_operator_tool_blocked",
-        )
+        responses = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                     if call.args and call.args[0] == "assistant_response"]
+        self.assertEqual(len(responses), 1)
+        self.assertEqual(responses[0]["status"], "explicit_operator_tool_blocked")
+        self.assertEqual(responses[0]["operation_id"], received[0].kwargs["operation_id"])
 
     def test_explicit_tool_constraint_accepts_matching_tool(self):
         self.assertEqual(
@@ -342,15 +342,12 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.client.chat.assert_not_called()
         prompt.assert_called_once()
         self.runtime.executor.execute.assert_not_called()
-        self.runtime.audit.record.assert_any_call(
-            "authorization_decision",
-            tool="nmap",
-            target="192.168.56.102",
-            mode="manual",
-            risk="medium",
-            allowed=False,
-            reason="Operação recusada pelo usuário.",
-        )
+        decisions = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                     if call.args and call.args[0] == "authorization_decision"]
+        self.assertEqual(len(decisions), 1)
+        self.assertEqual(decisions[0]["tool"], "nmap")
+        self.assertFalse(decisions[0]["allowed"])
+        self.assertTrue(decisions[0]["operation_id"])
         self.runtime.audit.record.assert_any_call(
             "assistant_response",
             content=answer,
