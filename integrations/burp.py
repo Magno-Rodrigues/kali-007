@@ -12,7 +12,7 @@ import threading
 import time
 
 
-class BurpProxyError(RuntimeError):
+class BurpProxyError(OSError):
     """Falha ao iniciar ou verificar o listener local do Burp."""
 
 
