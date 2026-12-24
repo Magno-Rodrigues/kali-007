@@ -40,6 +40,10 @@ O padrão usa o Ollama do Ubuntu Host em `http://192.168.56.1:11435` e o modelo 
 
 A CLI apresenta um cabeçalho compacto com modo, modelo e alvo ativo. Usa cores ANSI discretas (vermelho para a identidade e prompt; texto neutro para o estado) somente quando a saída é um terminal interativo. Não requer bibliotecas de interface gráfica ou dependências Python adicionais. A troca de modelo consulta `/api/tags` no Ollama; somente modelos instalados podem ser selecionados. A seleção de alvo é validada contra `allowed_targets` e não amplia a allowlist.
 
+### Entrada de prompts extensos
+
+A entrada é multilinha: pressione Enter para continuar escrevendo, `:send` em uma linha isolada para enviar, `:cancel` para descartar ou Ctrl+C para cancelar. Ctrl+D em uma linha vazia também envia o conteúdo digitado. O limite padrão é 100.000 caracteres por solicitação e pode ser ajustado por `agent.max_input_chars` em `config/settings.toml` ou por `KALI_MAX_INPUT_CHARS`. O limite de caracteres não representa a janela de contexto em tokens do modelo.
+
 ## Modos
 
 | Modo | Comportamento |
