@@ -66,7 +66,7 @@ A validação do escopo deve ocorrer antes de solicitar aprovação manual, evit
 
 ## 6. Interface e identidade
 
-A interface principal é uma CLI interativa, leve e executada no terminal. Comandos de sessão devem permitir consultar ajuda, modo e escopo, alterar o modo permitido e encerrar a sessão.
+A interface principal é uma CLI interativa, leve e executada no terminal. A entrada de solicitações deve aceitar texto multilinha, preservar parágrafos e permitir conclusão ou cancelamento explícitos, para que instruções extensas não fiquem comprimidas em uma única linha. O limite de caracteres de entrada é configurável e validado pelo runtime antes de consultar o modelo. Comandos de sessão devem permitir consultar ajuda, modo e escopo, alterar o modo permitido e encerrar a sessão.
 
 A identidade visual poderá utilizar o ícone do chapéu Fedora preto com faixa branca definido pelo projeto. A identidade visual não altera o desenho arquitetural nem os controles de segurança.
 
