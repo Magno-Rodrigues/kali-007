@@ -60,3 +60,8 @@ Mantenha a allowlist restrita a ativos controlados ou explicitamente autorizados
 ## Serviço Ollama no Ubuntu Host
 
 O agente consome o Ollama hospedado no Ubuntu Host pela rede host-only. Por padrão, o thinking fica desativado para modelos compatíveis, reduzindo latência; habilite-o explicitamente quando necessário por `ollama.think = true` ou `KALI_OLLAMA_THINK=true`. O timeout padrão de 300 segundos acomoda a avaliação inicial do contexto em hardware local. Consulte [Ollama no Ubuntu Host](ollama-host.md) para publicação restrita da porta, persistência do volume, reinicialização automática e recuperação operacional. A decisão arquitetural está registrada na [ADR 0003](adr/0003-ollama-no-ubuntu-host.md).
+
+
+## Pesquisa na internet
+
+`[internet].enabled` habilita ou desabilita a pesquisa técnica somente leitura do agente. O padrão é `true`. A mesma opção pode ser definida por `KALI_INTERNET_ENABLED=true|false`. Quando desabilitada, `web_search` e `web_fetch` não são disponibilizadas ao modelo.
