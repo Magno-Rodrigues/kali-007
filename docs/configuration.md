@@ -20,7 +20,7 @@ A configuração padrão está em config/settings.toml e é carregada por config
 | execution.max_output_chars | Limite de caracteres por fluxo de saída | 20000 |
 | audit.directory | Diretório de logs JSONL | audit/logs |
 | scope.allowed_targets | IPs, CIDR ou hostnames autorizados | 192.168.56.102 |
-| burp.enabled | Inicia e exige proxy Burp para ferramentas HTTP | false no código; true no arquivo do projeto |
+| burp.enabled | Disponibiliza ao modelo a capacidade de solicitar o proxy por operação (`use_burp=true`); não força seu uso | false no código; true no arquivo do projeto |
 | burp.host | Endereço loopback do listener | 127.0.0.1 |
 | burp.port | Porta do listener | 8080 |
 | burp.startup_timeout_seconds | Espera máxima pelo listener | 60 |
