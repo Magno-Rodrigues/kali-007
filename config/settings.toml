@@ -18,6 +18,8 @@ default_mode = "manual"
 max_turns = 8
 # Quantidade máxima de solicitações anteriores mantidas no contexto.
 max_history_turns = 6
+# Limite de caracteres aceitos por solicitação do operador.
+max_input_chars = 100000
 
 [execution]
 # Tempo máximo de execução de uma operação, em segundos.
