@@ -76,8 +76,10 @@ registro, não da resposta do modelo.
                 or parsed_proxy.port is None or parsed_proxy.path not in {"", "/"}
                 or parsed_proxy.username or parsed_proxy.password):
             raise ValueError("O proxy deve ser HTTP e estar vinculado a 127.0.0.1.")
+        if tool_name not in {"http_head", "whatweb", "nikto"}:
+            raise ValueError("Esta ferramenta não oferece suporte ao proxy HTTP configurado.")
         if tool_name == "http_head":
-            command[1:1] = ["--proxy", proxy_url]
+            command[1:1] = ["--proxy", proxy_url, "--noproxy", ""]
         elif tool_name == "whatweb":
             command[1:1] = ["--proxy", f"{parsed_proxy.hostname}:{parsed_proxy.port}"]
         elif tool_name == "nikto":
