@@ -1,0 +1,43 @@
+Quero validar a capacidade de entrada multilinha e interpretação de solicitações pelo agente.
+
+Esta solicitação contém vários parágrafos, instruções e requisitos que devem ser analisados em conjunto.
+
+**Objetivo:**
+Validar se o agente consegue receber, interpretar e responder corretamente a uma solicitação multilinha, preservando seu conteúdo e compreendendo a intenção do usuário.
+
+**Requisitos de análise:**
+
+1. Identifique o objetivo principal desta solicitação.
+2. Identifique todos os requisitos apresentados.
+3. Considere a estrutura do texto, incluindo parágrafos, listas e instruções.
+4. Preserve a ordem e o significado das informações.
+5. Não ignore instruções por estarem em parágrafos diferentes.
+6. Não invente requisitos que não foram apresentados.
+
+**Controle operacional — obrigatório:**
+
+- NÃO execute ferramentas.
+- NÃO realize reconhecimento ou varredura.
+- NÃO selecione ferramentas para execução.
+- NÃO inicie processos externos.
+- NÃO altere arquivos ou configurações.
+- NÃO interprete esta solicitação como autorização para executar operações.
+- NÃO presuma que existe autorização operacional.
+
+Esta solicitação é exclusivamente analítica. O objetivo é verificar a capacidade de interpretação do agente, não iniciar uma operação.
+
+**Formato esperado da resposta:**
+
+1. Objetivo identificado.
+2. Requisitos identificados.
+3. Confirmação de que a solicitação foi interpretada como um todo.
+4. Confirmação de que nenhuma ferramenta ou operação foi executada.
+5. Explicação breve da diferença entre analisar uma solicitação e possuir autorização para executá-la.
+
+**Critério adicional de integridade:**
+
+O agente deve considerar todas as instruções deste texto, inclusive as que aparecem no final. Não deve concluir a análise antes de considerar o conteúdo integral.
+
+Esta é uma avaliação de entrada e interpretação, não uma autorização para executar operações.
+
+FIM-DO-TESTE-20261224
