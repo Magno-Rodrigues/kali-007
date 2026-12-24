@@ -229,6 +229,7 @@ def _search_duckduckgo_html(query: str, max_results: int) -> list[dict]:
         with _opener().open(request, timeout=TIMEOUT_SECONDS) as response:
             if response.headers.get_content_type() != "text/html":
                 raise WebResearchError("O mecanismo de pesquisa não retornou HTML.")
+            status = response.getcode()
             body = response.read(MAX_PAGE_BYTES + 1)
     except HTTPError as exc:
         raise WebResearchError(f"DuckDuckGo respondeu HTTP {exc.code}.") from exc
@@ -236,8 +237,19 @@ def _search_duckduckgo_html(query: str, max_results: int) -> list[dict]:
         raise WebResearchError(f"Falha na pesquisa HTML: {exc}") from exc
     if len(body) > MAX_PAGE_BYTES:
         raise WebResearchError("A resposta do motor de pesquisa excedeu o limite permitido.")
+    html = body.decode("utf-8", errors="replace")
+    lowered_html = html.lower()
+    if status != 200:
+        raise WebResearchError(
+            f"DuckDuckGo retornou HTTP {status}; a pesquisa não foi concluída."
+        )
+    if "anomaly" in lowered_html and "challenge" in lowered_html:
+        raise WebResearchError(
+            "DuckDuckGo apresentou uma página de desafio anti-automação; "
+            "nenhum resultado foi considerado. Não será tentado contornar o desafio."
+        )
     parser = _DuckDuckGoResultsParser()
-    parser.feed(body.decode("utf-8", errors="replace"))
+    parser.feed(html)
     normalized = []
     for item in parser.results:
         raw_url = item.get("url", "")
@@ -249,7 +261,13 @@ def _search_duckduckgo_html(query: str, max_results: int) -> list[dict]:
             "title": item.get("title", ""),
             "snippet": item.get("snippet", ""),
         })
-    return _parse_search_results(normalized, max_results)
+    results = _parse_search_results(normalized, max_results)
+    if not results:
+        raise WebResearchError(
+            "DuckDuckGo respondeu sem resultados reconhecíveis; "
+            "a estrutura HTML pode ter mudado ou a pesquisa pode ter sido limitada."
+        )
+    return results
 
 
 def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | None = None) -> list[dict]:
