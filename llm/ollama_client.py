@@ -94,8 +94,10 @@ class OllamaClient:
         response_metadata = {
             key: data[key]
             for key in response_fields
-            if isinstance(data.get(key), (str, int, float, bool))
-            or data.get(key) is None
+            if key in data and (
+                isinstance(data[key], (str, int, float, bool))
+                or data[key] is None
+            )
         }
         content = message.get("content")
         thinking = message.get("thinking")
