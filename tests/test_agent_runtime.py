@@ -85,7 +85,7 @@ class TestAgentRuntime(unittest.TestCase):
         )
 
     def test_capability_inventory_is_deterministic_and_includes_burp_separately(self):
-        self.runtime.configuration = SimpleNamespace(burp_enabled=True)
+        self.runtime.configuration = replace(self.settings, burp_enabled=True)
         self.runtime.burp_status = {
             "state": "installed_not_running",
             "enabled": True,
