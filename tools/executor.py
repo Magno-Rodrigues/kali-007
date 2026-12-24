@@ -6,6 +6,8 @@ construção de argv permanece centralizada no registro de ferramentas.
 
 import subprocess
 import time
+
+from integrations.burp import BurpProxyManager
 from dataclasses import dataclass
 
 from config.settings import Settings
@@ -27,6 +29,12 @@ class ToolExecutor:
     """Executa operações registradas sem shell arbitrária."""
     def __init__(self, configuration: Settings):
         self.configuration = configuration
+        self.burp = BurpProxyManager(
+            host=configuration.burp_host,
+            port=configuration.burp_port,
+            startup_timeout=configuration.burp_startup_timeout_seconds,
+            enabled=configuration.burp_enabled,
+        )
 
     def execute(self, tool_name: str, arguments: dict) -> ExecutionResult:
         """Constrói argv localmente e executa sem interpretador de shell.
@@ -35,7 +43,14 @@ O timeout e o tamanho máximo de stdout/stderr vêm da configuração. Um
 timeout retorna timed_out=True e return_code=None; isso não equivale a
 uma conclusão normal do processo.
 """
-        command, _, _ = build_command(tool_name, arguments, self.configuration.allowed_targets)
+        proxy_url = None
+        if self.configuration.burp_enabled and tool_name in {"http_head", "whatweb", "nikto"}:
+            self.burp.ensure_running()
+            proxy_url = f"http://{self.configuration.burp_host}:{self.configuration.burp_port}"
+        command, _, _ = build_command(
+            tool_name, arguments, self.configuration.allowed_targets,
+            proxy_url=proxy_url,
+        )
         started = time.perf_counter()
         try:
             result = subprocess.run(
