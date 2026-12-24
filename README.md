@@ -72,7 +72,7 @@ Quando precisa de documentação, soluções para erros, compatibilidade ou refe
 
 A pesquisa é somente leitura: não instala pacotes, não executa comandos nem altera o sistema. A leitura de páginas fica limitada a URLs retornadas pela pesquisa da sessão, destinos públicos e conteúdo textual com tamanho/tempo limitados. O agente não deve enviar segredos, credenciais ou dados privados em consultas. Cada pesquisa e leitura é auditada.
 
-Configure em `[internet].enabled` em `config/settings.toml` (ou `KALI_INTERNET_ENABLED=false` para desabilitar). A conectividade não é necessária para operações locais.
+O provedor é a Tavily Search API (`POST /search`), usando profundidade `basic`, até cinco resultados e sem solicitar resposta sintetizada nem conteúdo bruto. Configure `TAVILY_API_KEY` como variável de ambiente na Kali; a chave não deve ser adicionada ao repositório nem aos arquivos de configuração versionados. Sem a chave, as capacidades web não são disponibilizadas ao modelo. Configure `[internet].enabled` em `config/settings.toml` ou `KALI_INTERNET_ENABLED=false` para desabilitar a pesquisa. A leitura de páginas continua sob controle local de `web_fetch`; a conectividade não é necessária para operações locais. Consulte [Tavily Search API](https://docs.tavily.com/documentation/api-reference/endpoint/search).
 
 ### Integração com Burp Suite Community
 
