@@ -209,16 +209,28 @@ com tipos inesperados retornam None para impedir execução permissiva.
         normalized = dict(arguments)
         nested_target = normalized.get("target")
         if isinstance(nested_target, dict):
-            nested_tool = nested_target.get("tool")
-            top_level_tool = normalized.get("tool")
-            if nested_tool and top_level_tool and nested_tool != top_level_tool:
-                return None
-            target_value = nested_target.get("target")
-            if not isinstance(target_value, str) or not target_value.strip():
-                return None
-            normalized["target"] = target_value.strip()
-            if not top_level_tool and nested_tool:
-                normalized["tool"] = nested_tool
+            # Alguns modelos serializam parâmetros tipados como
+            # {"type": "string", "value": "..."} em vez de uma string JSON.
+            # Aceita somente essa forma exata; chaves extras ou tipos divergentes
+            # continuam sendo rejeitados como estrutura ambígua.
+            if set(nested_target) == {"type", "value"}:
+                if nested_target.get("type") != "string":
+                    return None
+                target_value = nested_target.get("value")
+                if not isinstance(target_value, str) or not target_value.strip():
+                    return None
+                normalized["target"] = target_value.strip()
+            else:
+                nested_tool = nested_target.get("tool")
+                top_level_tool = normalized.get("tool")
+                if nested_tool and top_level_tool and nested_tool != top_level_tool:
+                    return None
+                target_value = nested_target.get("target")
+                if not isinstance(target_value, str) or not target_value.strip():
+                    return None
+                normalized["target"] = target_value.strip()
+                if not top_level_tool and nested_tool:
+                    normalized["tool"] = nested_tool
         elif nested_target is not None and not isinstance(nested_target, str):
             return None
         return normalized
