@@ -34,16 +34,22 @@ class _ResultParser(HTMLParser):
         self._capture = None
         self._buffer = []
 
+    def _finish_result(self):
+        if self._current and self._current.get("title"):
+            self.results.append(self._current)
+        self._current = None
+        self._capture = None
+        self._buffer = []
+
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = set((attrs.get("class") or "").split())
         if tag == "a" and "result__a" in classes:
+            self._finish_result()
             self._current = {"title": "", "url": attrs.get("href", ""), "snippet": ""}
             self._capture = "title"
             self._buffer = []
-        elif self._current is not None and tag in {"a", "div", "td"} and (
-            "result__snippet" in classes
-        ):
+        elif self._current is not None and "result__snippet" in classes:
             self._capture = "snippet"
             self._buffer = []
 
@@ -62,11 +68,10 @@ class _ResultParser(HTMLParser):
             self._current["snippet"] = " ".join(" ".join(self._buffer).split())
             self._capture = None
             self._buffer = []
-        if tag == "a" and self._current.get("title"):
-            self.results.append(self._current)
-            self._current = None
-            self._capture = None
-            self._buffer = []
+
+    def close(self):
+        super().close()
+        self._finish_result()
 
 
 class _TextExtractor(HTMLParser):
@@ -101,12 +106,20 @@ def _normalize_result_url(raw_url: str) -> str | None:
         return None
     if raw_url.startswith("//"):
         raw_url = "https:" + raw_url
-    parsed = urlsplit(raw_url)
+    try:
+        parsed = urlsplit(raw_url)
+        parsed_port = parsed.port
+    except ValueError:
+        return None
     if parsed.hostname == "duckduckgo.com" and parsed.path.startswith("/l/"):
         raw_url = parse_qs(parsed.query).get("uddg", [""])[0]
         parsed = urlsplit(raw_url)
+    try:
+        parsed_port = parsed.port
+    except ValueError:
+        return None
     if (parsed.scheme not in {"http", "https"} or not parsed.hostname
-            or parsed.username or parsed.password or parsed.port not in {None, 80, 443}):
+            or parsed.username or parsed.password or parsed_port not in {None, 80, 443}):
         return None
     return parsed.geturl()
 
@@ -165,8 +178,10 @@ def search_web(query: str, max_results: int = MAX_RESULTS) -> list[dict]:
         raise WebResearchError(f"Falha na pesquisa web: {exc}") from exc
     if len(body) > MAX_PAGE_BYTES:
         raise WebResearchError("A resposta do motor de pesquisa excedeu o limite permitido.")
+    _validate_public_url(SEARCH_ENDPOINT)
     parser = _ResultParser()
     parser.feed(body.decode("utf-8", errors="replace"))
+    parser.close()
     results = []
     seen = set()
     for item in parser.results:
