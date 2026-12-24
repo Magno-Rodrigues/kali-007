@@ -27,6 +27,31 @@ class TestSettings(unittest.TestCase):
         self.assertEqual({mode.value for mode in OperationMode},
                          {"manual", "auto_safe", "auto", "max_autonomy"})
 
+    def test_burp_proxy_defaults_are_disabled_and_loopback_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = load_settings(Path(directory) / "missing.toml", environ={})
+        self.assertFalse(result.burp_enabled)
+        self.assertEqual(result.burp_host, "127.0.0.1")
+        self.assertEqual(result.burp_port, 8080)
+        self.assertEqual(result.burp_startup_timeout_seconds, 60)
+
+    def test_burp_proxy_environment_values_are_validated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = load_settings(
+                Path(directory) / "missing.toml",
+                environ={"KALI_BURP_ENABLED": "true", "KALI_BURP_PORT": "8081"},
+            )
+        self.assertTrue(result.burp_enabled)
+        self.assertEqual(result.burp_port, 8081)
+
+    def test_burp_proxy_cannot_bind_to_non_loopback_address(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "loopback"):
+                load_settings(
+                    Path(directory) / "missing.toml", environ={},
+                    overrides={"burp_host": "0.0.0.0"},
+                )
+
 
 class TestTomlConfiguration(unittest.TestCase):
     """Valida o carregamento do TOML."""
