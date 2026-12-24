@@ -7,6 +7,7 @@ Agente CLI local para reconhecimento e análise de segurança em laboratórios a
 - Python 3.11 ou superior.
 - Ollama acessível pela Kali.
 - Nmap, WhatWeb, curl e Nikto instalados conforme a operação.
+- Burp Suite Community Edition para inspeção opcional do tráfego HTTP.
 - Nenhuma dependência Python externa.
 
 ## Início rápido
@@ -64,6 +65,15 @@ A OWASP Broken Web Applications (OWASPBWA) é um alvo de laboratório opcional. 
 Edite `[scope].allowed_targets` para incluir somente ativos controlados ou com autorização explícita. Estar na rede local, por si só, não concede autorização.
 
 Ferramentas: `curl` (HTTP HEAD), `whatweb` (identificação web), `nmap` (TCP e serviços nos 100 principais ports) e `nikto` (verificações web de risco médio). Os comandos são construídos localmente como argumentos separados; o modelo nunca fornece uma linha de shell.
+
+### Integração com Burp Suite Community
+
+A integração é habilitada em `[burp].enabled` em `config/settings.toml` (ou por `KALI_BURP_ENABLED=true`). Quando uma operação HTTP autorizada é aprovada, o executor verifica o listener local e inicia `burpsuite` se necessário. O padrão é `127.0.0.1:8080`, restrito ao loopback; o processo iniciado pelo agente não é encerrado automaticamente. Se o listener não ficar disponível, a operação falha de forma explícita e não segue diretamente para o alvo.
+
+As ferramentas `http_head`, `whatweb` e `nikto` são configuradas para encaminhar as requisições pelo proxy. Nmap não usa proxy HTTP. A integração registra o evento `burp_proxy_ready` com origem e endereço do listener. Na primeira inicialização, a interface do Burp pode exigir que o operador conclua o assistente de configuração; o agente aguarda o listener e não simula cliques na GUI.
+
+**Limites:** Burp Community fornece proxy e histórico HTTP, não a API de Active Scanner da edição Professional. A integração não executa nem controla o Scanner. Para HTTPS, o certificado CA do Burp precisa estar confiável pelo cliente utilizado; a configuração inicial não desativa validação TLS. O alvo continua sujeito à allowlist e à política local do kali-007.
+
 
 ## Auditoria
 
