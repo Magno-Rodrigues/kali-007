@@ -60,7 +60,7 @@ A estratégia Docker `unless-stopped` foi substituída, neste ambiente, por inic
 - Script: `/usr/local/sbin/start-ethical-hacking-ollama`.
 - Unidade: `/etc/systemd/system/ethical-hacking-ollama.service`.
 - Dependências: `virtualbox.service` e `docker.service`.
-- O script aguarda `vboxnet0) com `192.168.56.1/24`, aguarda o Docker, inicia o container e verifica a API em `192.168.56.1:11435/api/tags`.
+- O script aguarda `vboxnet0` com `192.168.56.1/24`, aguarda o Docker, inicia o container e verifica a API em `192.168.56.1:11435/api/tags`.
 - A política Docker do container é `no`; o systemd controla seu ciclo de vida.
 
 A alteração é específica à implantação documentada e não muda a topologia, o volume persistente, a URL do cliente nem a publicação restrita à interface host-only.
