@@ -6,7 +6,7 @@ essas fontes nem pode alterar a configuração durante uma operação.
 """
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -44,6 +44,7 @@ class Settings:
     burp_host: str
     burp_port: int
     burp_startup_timeout_seconds: int
+    tavily_api_key: str | None = field(default=None, repr=False)
 
 
 DEFAULT_VALUES = {
@@ -65,6 +66,7 @@ DEFAULT_VALUES = {
     "burp_host": "127.0.0.1",
     "burp_port": 8080,
     "burp_startup_timeout_seconds": 60,
+    "tavily_api_key": None,
 }
 ENVIRONMENT_VARIABLES = {
     "KALI_OLLAMA_BASE_URL": "ollama_base_url",
@@ -80,6 +82,7 @@ ENVIRONMENT_VARIABLES = {
     "KALI_AGENT_MAX_TURNS": "max_turns",
     "KALI_AGENT_MAX_HISTORY_TURNS": "max_history_turns",
     "KALI_INTERNET_ENABLED": "internet_enabled",
+    "TAVILY_API_KEY": "tavily_api_key",
     "KALI_BURP_ENABLED": "burp_enabled",
     "KALI_BURP_HOST": "burp_host",
     "KALI_BURP_PORT": "burp_port",
@@ -180,6 +183,11 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         raise ConfigurationError("A configuração internet_enabled deve ser booleana.")
     if not isinstance(values["burp_enabled"], bool):
         raise ConfigurationError("A configuração 'burp_enabled' deve ser booleana.")
+    api_key = values.get("tavily_api_key")
+    if api_key is not None and (not isinstance(api_key, str) or not api_key.strip()):
+        raise ConfigurationError("A configuração 'tavily_api_key' deve ser uma chave não vazia ou None.")
+    if isinstance(api_key, str):
+        api_key = api_key.strip()
     if not isinstance(values["burp_host"], str) or values["burp_host"] not in {"127.0.0.1"}:
         raise ConfigurationError("O listener Burp deve permanecer vinculado ao loopback.")
     try:
@@ -214,7 +222,7 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
                     values["max_output_chars"], values["max_input_chars"], values["max_turns"],
                     values["max_history_turns"], tuple(normalized),
                     values["internet_enabled"], values["burp_enabled"], values["burp_host"],
-                    values["burp_port"], values["burp_startup_timeout_seconds"])
+                    values["burp_port"], values["burp_startup_timeout_seconds"], api_key)
 
 
 def load_settings(config_path: Path | str = DEFAULT_CONFIG_FILE, environ: dict | None = None,
