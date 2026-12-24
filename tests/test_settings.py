@@ -34,6 +34,44 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(result.tavily_api_key, "tvly-test-key")
         self.assertNotIn("tvly-test-key", repr(result))
 
+    def test_web_search_provider_defaults_to_auto(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = load_settings(Path(directory) / "missing.toml", environ={})
+        self.assertEqual(result.web_search_provider, "auto")
+        self.assertIsNone(result.searxng_url)
+
+    def test_searxng_provider_and_url_are_loaded_from_environment(self):
+        result = load_settings(environ={
+            "KALI_WEB_SEARCH_PROVIDER": "searxng",
+            "SEARXNG_URL": "http://127.0.0.1:8081/",
+        })
+        self.assertEqual(result.web_search_provider, "searxng")
+        self.assertEqual(result.searxng_url, "http://127.0.0.1:8081")
+
+    def test_searxng_provider_requires_endpoint(self):
+        with self.assertRaisesRegex(ConfigurationError, "SEARXNG_URL"):
+            load_settings(environ={}, overrides={"web_search_provider": "searxng"})
+
+    def test_tavily_provider_requires_api_key_when_explicit(self):
+        with self.assertRaisesRegex(ConfigurationError, "TAVILY_API_KEY"):
+            load_settings(environ={}, overrides={"web_search_provider": "tavily"})
+
+    def test_invalid_web_search_provider_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(environ={}, overrides={"web_search_provider": "unknown"})
+
+    def test_searxng_url_rejects_credentials_paths_and_query(self):
+        for url in (
+            "http://user:pass@127.0.0.1:8080",
+            "http://127.0.0.1:8080/admin",
+            "http://127.0.0.1:8080?token=secret",
+            "file:///tmp/searxng",
+        ):
+            with self.subTest(url=url), self.assertRaises(ConfigurationError):
+                load_settings(environ={}, overrides={
+                    "web_search_provider": "searxng", "searxng_url": url
+                })
+
     def test_empty_tavily_api_key_is_rejected(self):
         with self.assertRaises(ConfigurationError):
             load_settings(environ={"TAVILY_API_KEY": "   "})
