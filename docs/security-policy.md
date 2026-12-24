@@ -25,7 +25,7 @@ A classificação é uma decisão operacional do MVP, não uma avaliação unive
 
 Quando `burp.enabled=true`, o modelo pode solicitar o listener local em uma operação específica usando `use_burp=true` na chamada estruturada. O padrão é não utilizar o proxy (`use_burp=false` ou argumento omitido); habilitar a capacidade não força seu uso. O runtime rejeita a solicitação se a configuração local estiver desabilitada ou se a ferramenta não oferecer suporte. O listener usa `burp.host` e `burp.port`; o host aceito é restrito a `127.0.0.1` e o padrão é `127.0.0.1:8080`. O agente pode iniciar o executável `burpsuite`, sem shell, e aguarda o listener. Se o processo ou listener falhar, a operação é interrompida; não há fallback silencioso para conexão direta.
 
-Somente `http_head`, `whatweb` e `nikto` aceitam a opção `use_burp=true`; Nmap permanece direto. A escolha do modelo é registrada na proposta, na decisão de autorização e nos eventos de execução. A integração não desativa validação TLS e não amplia a allowlist. o evento `burp_proxy_ready` registra a origem do processo e o endereço do listener. O processo iniciado pelo agente não é encerrado automaticamente.
+Somente `http_head`, `whatweb` e `nikto` aceitam a opção `use_burp=true`; Nmap permanece direto. A escolha do modelo é registrada na proposta, na decisão de autorização e nos eventos de execução. A integração não desativa validação TLS e não amplia a allowlist. O evento `burp_proxy_ready` registra a origem do processo e o endereço do listener. O processo iniciado pelo agente não é encerrado automaticamente.
 
 
 ## Modos
