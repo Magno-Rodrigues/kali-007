@@ -6,9 +6,9 @@ construção de argv permanece centralizada no registro de ferramentas.
 
 import subprocess
 import time
+from dataclasses import dataclass
 
 from integrations.burp import BurpProxyManager
-from dataclasses import dataclass
 
 from config.settings import Settings
 from tools.registry import build_command
@@ -45,6 +45,8 @@ uma conclusão normal do processo.
 """
         proxy_url = None
         if self.configuration.burp_enabled and tool_name in {"http_head", "whatweb", "nikto"}:
+            # Validar ferramenta e escopo antes de iniciar qualquer processo auxiliar.
+            build_command(tool_name, arguments, self.configuration.allowed_targets)
             self.burp.ensure_running()
             proxy_url = f"http://{self.configuration.burp_host}:{self.configuration.burp_port}"
         if proxy_url is None:
