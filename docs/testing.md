@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -v
 |---|---|
 | Configuração | Defaults, precedência, tipos, limite de entrada e rejeição de valores inválidos, incluindo listener Burp restrito ao loopback |
 | Política | Allowlist, CIDR, domínios, modos e aprovação/recusa manual |
-| Registro | Ferramentas permitidas, argumentos, construção segura de argv e encaminhamento HTTP via proxy |
+| Descoberta de capacidades | Localização de executáveis no PATH, exclusão de capacidades ausentes e inventário por sessão |\n| Registro | Ferramentas permitidas, schema filtrado pelo inventário, argumentos, construção segura de argv e encaminhamento HTTP via proxy |
 | Executor | Execução sem shell, timeout, retorno, limite de saída e inicialização/checagem do Burp Proxy |
 | Ollama | Respostas válidas, falhas HTTP, conexão e JSON inválido |
 | Runtime | Chamadas estruturadas, restrições, bloqueios, limites de entrada e replanejamento |
@@ -159,3 +159,15 @@ A recusa deve gerar decisão auditada e não deve gerar início ou conclusão de
 ## Critério de conclusão
 
 Uma alteração é validada quando testes relevantes passam, o diff é revisado e, quando aplicável, o workflow remoto conclui com sucesso. Testes operacionais devem ser relatados separadamente.
+
+
+## Descoberta dinâmica de capacidades
+
+Os testes de `tools/discovery.py` devem cobrir:
+- executáveis presentes são incluídos no inventário com caminho, descrição e risco do adaptador;
+- executáveis ausentes não são anunciados;
+- inventário vazio não produz schema de execução;
+- o runtime registra o inventário e fornece ao modelo somente as capacidades descobertas;
+- uma chamada para capacidade ausente é bloqueada antes da autorização e do executor.
+
+A validação operacional deve comparar o inventário de `capability_discovery_completed` com os executáveis instalados na Kali e confirmar que uma capacidade ausente não aparece como opção de execução. A descoberta atual cobre somente adaptadores internos. A validação de provedores externos pertence ao Incremento 2 da ADR 0005 e não deve ser considerada concluída.
