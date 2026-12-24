@@ -6,7 +6,7 @@ import unittest
 from uuid import UUID
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from agent.runtime import AgentRuntime
 from llm.ollama_client import OllamaError
@@ -350,6 +350,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertTrue(decisions[0]["operation_id"])
         self.runtime.audit.record.assert_any_call(
             "assistant_response",
+            operation_id=ANY,
             content=answer,
             status="explicit_operator_tool_blocked",
         )
@@ -576,6 +577,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(result["return_code"], 0)
         self.runtime.audit.record.assert_any_call(
             "execution_completed",
+            operation_id=ANY,
             tool="nikto",
             target="192.168.56.102",
             command=["/usr/bin/nikto", "-host", "http://192.168.56.102"],
@@ -611,6 +613,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.runtime.audit.record.assert_any_call(
             "execution_completed",
+            operation_id=ANY,
             tool="http_head",
             target="192.168.56.102",
             command=["/usr/bin/curl", "--head"],
@@ -769,8 +772,18 @@ class TestAgentRuntime(unittest.TestCase):
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
         )
         self.runtime.client.chat.assert_not_called()
+        received = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_received"]
+        self.assertEqual(len(received), 1)
+        self.assertTrue(received[0]["operation_id"])
+        self.assertEqual(received[0]["tool_call_index"], 0)
+        self.assertEqual(received[0]["arguments"],
+                         {"tool": "http_head", "target": "192.168.56.102"})
+        self.assertTrue(received[0]["accepted_for_validation"])
+        self.assertEqual(received[0]["source"], "explicit_operator_constraints")
         self.runtime.audit.record.assert_any_call(
             "tool_call_received",
+            operation_id=ANY,
             tool_call_index=0,
             function="run_security_tool",
             arguments={"tool": "http_head", "target": "192.168.56.102"},
