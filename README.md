@@ -64,7 +64,7 @@ A OWASP Broken Web Applications (OWASPBWA) é um alvo de laboratório opcional. 
 
 Edite `[scope].allowed_targets` para incluir somente ativos controlados ou com autorização explícita. Estar na rede local, por si só, não concede autorização.
 
-Ferramentas: `curl` (HTTP HEAD), `whatweb` (identificação web), `nmap` (TCP e serviços nos 100 principais ports) e `nikto` (verificações web de risco médio). Os comandos são construídos localmente como argumentos separados; o modelo nunca fornece uma linha de shell.
+O kali-007 descobre no início da sessão quais executáveis dos adaptadores suportados estão disponíveis no PATH. O inventário encontrado é enviado ao modelo e o schema de ferramentas é filtrado dinamicamente; capacidades ausentes não são oferecidas. Atualmente os adaptadores internos cobrem `curl` (HTTP HEAD), `whatweb` (identificação web), `nmap` (TCP e serviços nos 100 principais ports) e `nikto` (verificações web de risco médio). O agente escolhe a capacidade em função do objetivo, sem exigir que o operador escolha uma ferramenta. A presença de outros binários no sistema não os torna automaticamente executáveis: novas ferramentas exigem adaptadores validados. Os comandos são construídos localmente como argumentos separados; o modelo nunca fornece uma linha de shell.
 
 ### Integração com Burp Suite Community
 
@@ -99,8 +99,8 @@ Consulte a estratégia em [docs/testing.md](docs/testing.md).
 - [ADR 0003 — Ollama no Ubuntu Host](docs/adr/0003-ollama-no-ubuntu-host.md)
 - [Estratégia de testes e validação](docs/testing.md)
 - [ADR 0001 — Configuração centralizada](docs/adr/0001-configuracao-centralizada.md)
-- [ADR 0002 — Agente CLI autônomo](docs/adr/0002-agente-cli-autonomo.md)
+- [ADR 0002 — Agente CLI autônomo](docs/adr/0002-agente-cli-autonomo.md)\n- [ADR 0005 — Descoberta dinâmica de capacidades](docs/adr/0005-descoberta-dinamica-de-capacidades.md)
 
 ## Limitações do MVP
 
-Uma sessão por processo, integração Ollama via `/api/chat`, ferramentas deliberadamente limitadas, sem dashboard, banco, MCP ou serviço residente. A validação operacional final deve ocorrer na Kali Guest conectada ao Ollama e aos alvos isolados.
+Uma sessão por processo, integração Ollama via `/api/chat`, adaptadores internos ainda limitados, sem provedores externos de capacidades nesta etapa, sem dashboard, banco, MCP ou serviço residente. A validação operacional final deve ocorrer na Kali Guest conectada ao Ollama e aos alvos isolados.
