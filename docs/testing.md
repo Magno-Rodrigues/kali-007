@@ -171,3 +171,20 @@ Os testes de `tools/discovery.py` devem cobrir:
 - uma chamada para capacidade ausente é bloqueada antes da autorização e do executor.
 
 A validação operacional deve comparar o inventário de `capability_discovery_completed` com os executáveis instalados na Kali e confirmar que uma capacidade ausente não aparece como opção de execução. A descoberta atual cobre somente adaptadores internos. A validação de provedores externos pertence ao Incremento 2 da ADR 0005 e não deve ser considerada concluída.
+
+
+## Pesquisa web autônoma
+
+Os testes de `tools/web_research.py` e `AgentRuntime` devem validar:
+- consulta vazia, longa ou com parâmetros inválidos é rejeitada;
+- resultados são limitados e URLs não HTTP/HTTPS, com credenciais ou portas não padrão são descartadas;
+- destinos loopback, privados, link-local e endereços especiais são bloqueados;
+- redirecionamentos são revalidados;
+- leitura é limitada a URLs retornadas por pesquisa na sessão atual;
+- HTML ativo (scripts, formulários e estilos) não é executado nem incorporado como instrução;
+- timeout, tamanho máximo e truncamento são respeitados;
+- desabilitar `internet.enabled` remove as ferramentas web do schema e bloqueia chamadas;
+- o runtime registra pesquisa, fontes, leitura, falhas e bloqueios;
+- o agente pode pesquisar, ler uma fonte retornada e continuar o raciocínio em ciclos subsequentes sem executar ferramentas locais.
+
+A pesquisa web é somente leitura e não solicita aprovação manual individual. Essa exceção não se aplica a instalação de software, alteração local ou operações contra alvos.
