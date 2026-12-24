@@ -45,7 +45,8 @@ Quando o operador especifica uma ferramenta, o runtime verifica se a chamada cor
 
 ## Controles de execução
 
-- Capacidade precisa constar do inventário descoberto na sessão e possuir adaptador validado.\n- Ferramenta precisa continuar disponível no momento da execução.
+- Capacidade precisa constar do inventário descoberto na sessão e possuir adaptador validado.
+- Ferramenta precisa continuar disponível no momento da execução.
 - Argumentos precisam ser válidos e não ambíguos.
 - Alvo precisa estar no escopo.
 - Limites de etapas, timeout e saída são aplicados localmente.
