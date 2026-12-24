@@ -74,6 +74,31 @@ class TestAgentRuntime(unittest.TestCase):
             use_burp=True,
         )
 
+    @patch("agent.runtime.build_command")
+    def test_direct_operation_does_not_audit_stale_burp_listener(self, build):
+        from security.policy import RiskLevel
+
+        build.return_value = (
+            ["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW,
+        )
+        self.runtime.executor.burp = SimpleNamespace(last_status={
+            "state": "ready", "host": "127.0.0.1", "port": 8080,
+            "source": "existing",
+        })
+        self.runtime.executor.execute.return_value = SimpleNamespace(
+            command=("/usr/bin/curl", "--head"), return_code=0,
+            timed_out=False, stdout="HTTP/1.1 200 OK", stderr="",
+        )
+
+        result = self.runtime._execute_tool_call(self._call())
+
+        self.assertTrue(result["ok"])
+        events = [
+            call for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] == "burp_proxy_ready"
+        ]
+        self.assertEqual(events, [])
+
     def test_model_cannot_enable_burp_when_local_capability_is_disabled(self):
         result = self.runtime._execute_tool_call(self._call(use_burp=True))
 
