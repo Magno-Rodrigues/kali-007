@@ -10,7 +10,7 @@ scope.allowed_targets em config/settings.toml define alvos autorizados. A implem
 
 ## Ferramentas registradas
 
-Somente ferramentas declaradas em tools/registry.py são reconhecidas. Argumentos são validados localmente e convertidos em argv. O executor usa shell=False.
+A disponibilidade é descoberta em tempo de execução por tools/discovery.py. O modelo recebe somente capacidades encontradas no PATH e cobertas por adaptadores internos. O schema de chamadas é filtrado pelo inventário da sessão. A execução verifica novamente o registro e a disponibilidade, valida argumentos e escopo e converte a operação em argv controlado. O executor usa shell=False.
 
 | Ferramenta | Finalidade | Risco configurado |
 |---|---|---|
@@ -19,7 +19,7 @@ Somente ferramentas declaradas em tools/registry.py são reconhecidas. Argumento
 | nmap | Descoberta TCP e identificação de serviços nos 100 principais ports | médio |
 | nikto | Verificações web comuns | médio |
 
-A classificação é uma decisão operacional do MVP, não uma avaliação universal do impacto.
+A classificação é uma decisão operacional do MVP, não uma avaliação universal do impacto. A lista acima descreve adaptadores internos atuais, não uma lista fechada que o modelo deva presumir disponível: uma capacidade só é anunciada quando seu executável foi localizado no ambiente.
 
 ## Integração Burp Proxy
 
@@ -45,7 +45,7 @@ Quando o operador especifica uma ferramenta, o runtime verifica se a chamada cor
 
 ## Controles de execução
 
-- Ferramenta precisa estar registrada.
+- Capacidade precisa constar do inventário descoberto na sessão e possuir adaptador validado.\n- Ferramenta precisa continuar disponível no momento da execução.
 - Argumentos precisam ser válidos e não ambíguos.
 - Alvo precisa estar no escopo.
 - Limites de etapas, timeout e saída são aplicados localmente.
@@ -54,8 +54,17 @@ Quando o operador especifica uma ferramenta, o runtime verifica se a chamada cor
 
 ## Limites do MVP
 
-Não estão habilitados shell arbitrária, exploração ativa, persistência, exfiltração ou ações destrutivas. Nova ferramenta exige análise de risco, revisão dos argumentos, política, documentação e testes.
+Não estão habilitados shell arbitrária, exploração ativa, persistência, exfiltração ou ações destrutivas. Uma ferramenta encontrada no sistema sem adaptador não pode ser executada. A integração de nova ferramenta exige adaptador com contrato de argumentos, construção controlada da operação, análise de risco, política, documentação e testes. Instalação no sistema não equivale a autorização.
 
 ## Evidências
 
 Auditoria distingue intenção, proposta, decisão e execução. Uma proposta não deve ser relatada como executada. Uma execução concluída não deve ser descrita como vulnerabilidade confirmada sem evidência adicional. Consulte audit.md.
+
+
+## Descoberta dinâmica e confiança em adaptadores
+
+O inventário atual é uma fotografia feita no início da sessão e inclui somente os adaptadores internos cujos executáveis foram encontrados. O evento `capability_discovery_completed` registra as capacidades e seus executáveis. O evento `runtime_initialized` registra os identificadores disponíveis para a sessão.
+
+A arquitetura prevê provedores de adaptadores extensíveis. Até que esse contrato seja implementado e validado, um executável adicional instalado no sistema não se torna automaticamente uma ferramenta executável pelo agente. Não se deve permitir que o modelo use argumentos livres para chamar programas arbitrários, interprete texto de `--help` como autorização ou contorne o adaptador.
+
+Consulte [ADR 0005 — Descoberta dinâmica de capacidades](adr/0005-descoberta-dinamica-de-capacidades.md).
