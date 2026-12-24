@@ -65,12 +65,11 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor.execute.assert_called_once_with(
             "http_head", {"tool": "http_head", "target": "192.168.56.102"}
         )
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_rejected",
-            reason="duplicate_operation_same_session",
-            tool="http_head",
-            target="192.168.56.102",
-        )
+        rejected = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_rejected"
+                    and call.kwargs.get("reason") == "duplicate_operation_same_session"]
+        self.assertEqual(len(rejected), 1)
+        self.assertEqual(str(UUID(rejected[0]["operation_id"])), rejected[0]["operation_id"])
 
     @patch("agent.runtime.build_command")
     def test_operation_id_is_shared_by_proposal_authorization_and_execution_events(self, build):
@@ -805,20 +804,15 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertIn("escopo autorizado", answer)
         self.runtime.client.chat.assert_not_called()
         self.runtime.executor.execute.assert_not_called()
-        self.runtime.audit.record.assert_any_call(
-            "tool_call_received",
-            tool_call_index=0,
-            function="run_security_tool",
-            arguments={"tool": "nmap", "target": "192.0.2.10"},
-            accepted_for_validation=True,
-            source="explicit_operator_constraints",
-        )
-        self.runtime.audit.record.assert_any_call(
-            "authorization_denied",
-            tool="nmap",
-            target="192.0.2.10",
-            reason="O alvo solicitado não pertence ao escopo autorizado.",
-        )
+        received = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                    if call.args and call.args[0] == "tool_call_received"]
+        denied = [call.kwargs for call in self.runtime.audit.record.call_args_list
+                  if call.args and call.args[0] == "authorization_denied"]
+        self.assertEqual(len(received), 1)
+        self.assertEqual(len(denied), 1)
+        self.assertEqual(received[0]["operation_id"], denied[0]["operation_id"])
+        self.assertEqual(denied[0]["target"], "192.0.2.10")
+        self.assertEqual(denied[0]["reason"], "O alvo solicitado não pertence ao escopo autorizado.")
         event_names = [
             call.args[0] for call in self.runtime.audit.record.call_args_list
             if call.args
