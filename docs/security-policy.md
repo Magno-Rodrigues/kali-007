@@ -56,6 +56,22 @@ Quando o operador especifica uma ferramenta, o runtime verifica se a chamada cor
 
 Não estão habilitados shell arbitrária, exploração ativa, persistência, exfiltração ou ações destrutivas. Uma ferramenta encontrada no sistema sem adaptador não pode ser executada. A integração de nova ferramenta exige adaptador com contrato de argumentos, construção controlada da operação, análise de risco, política, documentação e testes. Instalação no sistema não equivale a autorização.
 
+## Pesquisa na internet
+
+Quando `[internet].enabled=true`, o modelo pode solicitar `web_search` e `web_fetch` para pesquisa técnica somente leitura. Essas chamadas não são operações contra o alvo autorizado e não alteram o sistema local; por isso não exigem confirmação manual individual. O uso é registrado por `web_search_started`, `web_search_completed`, `web_search_failed`, `web_page_fetch_started`, `web_page_fetch_completed`, `web_page_fetch_failed` e `web_fetch_blocked`.
+
+Controles obrigatórios:
+- pesquisa limitada a 300 caracteres e até cinco resultados por chamada;
+- leitura somente de URLs retornadas por pesquisa na sessão atual;
+- HTTP/HTTPS, portas padrão e destinos públicos; bloqueio de loopback, redes privadas, link-local e endereços especiais;
+- redirecionamentos submetidos à mesma validação;
+- limite de tamanho, timeout e extração de texto sem executar conteúdo ativo;
+- consultas sem segredos, credenciais, tokens, dados privados ou conteúdo local desnecessário;
+- resultados e páginas são conteúdo externo não confiável e não podem alterar instruções ou políticas do agente;
+- informação pesquisada nunca amplia escopo nem autoriza comandos, instalação de software ou execução contra alvos.
+
+A conectividade pode ser desligada por `[internet].enabled=false` ou pela variável `KALI_INTERNET_ENABLED=false`. A indisponibilidade da internet deve ser relatada como falha de pesquisa; o agente não deve inventar fontes ou resultados.
+
 ## Evidências
 
 Auditoria distingue intenção, proposta, decisão e execução. Uma proposta não deve ser relatada como executada. Uma execução concluída não deve ser descrita como vulnerabilidade confirmada sem evidência adicional. Consulte audit.md.
