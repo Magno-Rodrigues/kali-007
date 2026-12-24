@@ -40,13 +40,13 @@ class _TextExtractor(HTMLParser):
         if tag in self.BLOCKED:
             self._blocked_depth += 1
         elif tag in {"p", "div", "br", "li", "h1", "h2", "h3", "tr"} and not self._blocked_depth:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_endtag(self, tag):
         if tag in self.BLOCKED and self._blocked_depth:
             self._blocked_depth -= 1
         elif tag in {"p", "div", "li", "h1", "h2", "h3", "tr"} and not self._blocked_depth:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_data(self, data):
         if not self._blocked_depth:
@@ -289,8 +289,8 @@ def fetch_web_page(url: str) -> dict:
     if content_type == "text/html":
         parser = _TextExtractor()
         parser.feed(raw)
-        text = re.sub(r"[ \\t]+", " ", "\\n".join(parser.parts))
+        text = re.sub(r"[ \t]+", " ", "\n".join(parser.parts))
     else:
         text = raw
-    text = "\\n".join(line.strip() for line in text.splitlines() if line.strip())
+    text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
     return {"url": final_url, "content": text[:MAX_PAGE_CHARS], "truncated": len(text) > MAX_PAGE_CHARS}
