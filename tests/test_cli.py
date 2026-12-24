@@ -1,42 +1,35 @@
-"""Testes do compositor de entrada multilinha da CLI."""
+"""Testes da entrada de solicitações da CLI."""
 import unittest
 
 from agent.cli import _read_multiline_prompt
 
 
 class TestMultilinePrompt(unittest.TestCase):
-    def test_preserves_lines_and_blank_paragraphs_until_send(self):
-        values = iter(["Investigue o alvo.", "", "Restrições: não executar ações destrutivas.", ":send"])
+    def test_enter_submits_single_line_prompt(self):
         prompts = []
         result = _read_multiline_prompt(
-            read_line=lambda prompt: (prompts.append(prompt), next(values))[1],
+            read_line=lambda prompt: (prompts.append(prompt), "Verifique o escopo.")[1],
             write_line=lambda message: None,
         )
-        self.assertEqual(result, "Investigue o alvo.\n\nRestrições: não executar ações destrutivas.")
-        self.assertEqual(prompts, ["> ", "... ", "... ", "... "])
+        self.assertEqual(result, "Verifique o escopo.")
+        self.assertEqual(prompts, ["> "])
 
-    def test_ctrl_d_finishes_nonempty_prompt(self):
-        values = iter(["Primeira linha", "Segunda linha"])
-        def read_line(prompt):
-            try:
-                return next(values)
-            except StopIteration:
-                raise EOFError
-        result = _read_multiline_prompt(read_line=read_line, write_line=lambda message: None)
-        self.assertEqual(result, "Primeira linha\nSegunda linha")
+    def test_preserves_multiline_paste_as_one_submission(self):
+        pasted_text = (
+            "Analise este cenário.\\n\\n"
+            "1. Preserve a estrutura.\\n"
+            "2. Não execute ferramentas."
+        )
+        result = _read_multiline_prompt(
+            read_line=lambda prompt: pasted_text,
+            write_line=lambda message: None,
+        )
+        self.assertEqual(result, pasted_text)
 
     def test_ctrl_c_cancels_prompt(self):
         def read_line(prompt):
             raise KeyboardInterrupt
         result = _read_multiline_prompt(read_line=read_line, write_line=lambda message: None)
-        self.assertIsNone(result)
-
-    def test_explicit_cancel_discards_prompt(self):
-        values = iter(["Texto que não deve ser enviado", ":cancel"])
-        result = _read_multiline_prompt(
-            read_line=lambda prompt: next(values),
-            write_line=lambda message: None,
-        )
         self.assertIsNone(result)
 
     def test_ctrl_d_without_content_propagates_eof(self):
