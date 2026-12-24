@@ -14,13 +14,19 @@ python3 -m unittest discover -s tests -v
 
 | Área | Verificações |
 |---|---|
-| Configuração | Defaults, precedência, tipos, limite de entrada e rejeição de valores inválidos |
+| Configuração | Defaults, precedência, tipos, limite de entrada e rejeição de valores inválidos, incluindo listener Burp restrito ao loopback |
 | Política | Allowlist, CIDR, domínios, modos e aprovação/recusa manual |
-| Registro | Ferramentas permitidas, argumentos e construção segura de argv |
-| Executor | Execução sem shell, timeout, retorno e limite de saída |
+| Registro | Ferramentas permitidas, argumentos, construção segura de argv e encaminhamento HTTP via proxy |
+| Executor | Execução sem shell, timeout, retorno, limite de saída e inicialização/checagem do Burp Proxy |
 | Ollama | Respostas válidas, falhas HTTP, conexão e JSON inválido |
 | Runtime | Chamadas estruturadas, restrições, bloqueios, limites de entrada e replanejamento |
 | Auditoria | Arquivo JSONL, envelope, serialização, persistência, permissões POSIX e correlação por operation_id entre recebimento, proposta, autorização e execução |
+
+## Integração Burp Proxy
+
+Os testes automatizados cobrem: modo desabilitado sem iniciar processo; reutilização de listener existente; inicialização do executável sem shell; espera pelo listener; falha fechada quando o Burp não está instalado ou não abre a porta; restrição do listener ao loopback; e argumentos de proxy para curl, WhatWeb e Nikto. Esses testes não substituem a validação operacional da GUI do Burp, do histórico HTTP e do tráfego observado.
+
+Na validação operacional, confirmar que o processo é iniciado pelo kali-007 quando ausente, que o listener configurado fica disponível, que uma requisição HTTP autorizada aparece no HTTP history do Burp e que uma falha do proxy não provoca conexão direta ao alvo. Para HTTPS, validar separadamente a cadeia de confiança do certificado CA do Burp; não desativar a validação TLS para fazer o teste passar.
 
 ## Apresentação dos resultados das ferramentas
 
