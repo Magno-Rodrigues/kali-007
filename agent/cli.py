@@ -37,11 +37,10 @@ Comandos:
   /exit          Encerra a sessão.
 
 Entrada de prompts:
-  Enter          Adiciona uma nova linha.
-  :send          Envia o prompt multilinha.
-  :cancel        Descarta o prompt atual.
-  Ctrl+D         Envia o conteúdo após Enter, em uma linha vazia.
-  Ctrl+C         Cancela a entrada atual.
+  Enter          Envia a solicitação.
+  Colar texto    Preserva quebras de linha e parágrafos (multilinha).
+  Ctrl+C         Cancela a solicitação em edição.
+  Ctrl+D         Encerra a entrada/fecha a sessão.
 """.strip()
 
 
@@ -107,31 +106,29 @@ def _select_model(runtime: AgentRuntime) -> str | None:
     return None
 
 
-def _read_multiline_prompt(read_line=None, write_line=print) -> str | None:
-    """Lê um prompt multilinha; :send conclui e Ctrl+C cancela.
+def _enable_bracketed_paste() -> None:
+    """Habilita colagem multilinha como um único buffer no Readline."""
+    try:
+        import readline
+        readline.parse_and_bind("set enable-bracketed-paste on")
+    except (ImportError, AttributeError):
+        # Terminais sem Readline continuam aceitando entrada de uma linha.
+        pass
 
-    Ctrl+D também conclui quando já existe conteúdo. Uma linha vazia é
-    preservada para permitir parágrafos e formatação de prompts extensos.
+
+def _read_multiline_prompt(read_line=None, write_line=print) -> str | None:
+    """Lê uma solicitação; Enter envia e colagem multilinha preserva parágrafos.
+
+    O Readline em modo bracketed-paste recebe o texto colado como um único
+    buffer, inclusive suas quebras de linha. Assim, Enter mantém seu
+    comportamento convencional de envio, sem sentinelas como :send.
     """
     reader = input if read_line is None else read_line
-    lines = []
-    write_line("  Entrada multilinha · Enter adiciona linha · :send envia · Ctrl+C cancela")
-    while True:
-        try:
-            line = reader("> " if not lines else "... ")
-        except KeyboardInterrupt:
-            write_line("\n  Entrada cancelada.")
-            return None
-        except EOFError:
-            if lines:
-                return "\n".join(lines).strip()
-            raise
-        if line == ":send":
-            return "\n".join(lines).strip()
-        if line == ":cancel":
-            write_line("  Entrada cancelada.")
-            return None
-        lines.append(line)
+    try:
+        return reader("> ").strip()
+    except KeyboardInterrupt:
+        write_line("\\n  Entrada cancelada.")
+        return None
 
 
 
@@ -142,6 +139,7 @@ def run_cli(configuration: Settings) -> None:
     active_target = ""
     color = sys.stdout.isatty() and os.getenv("NO_COLOR") is None
     _show_session(mode, runtime.client.model, color)
+    _enable_bracketed_paste()
 
     while True:
         try:
