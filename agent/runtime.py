@@ -9,6 +9,7 @@ import ipaddress
 import json
 import re
 import xml.etree.ElementTree as ET
+from uuid import uuid4
 
 from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
@@ -243,6 +244,7 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
             self.audit.record("tool_call_invalid", reason="Estrutura da chamada de ferramenta inválida.")
             return {"ok": False, "blocked": True, "error": "Chamada de ferramenta inválida."}
+        operation_id = call.get("operation_id") or str(uuid4())
         function = call["function"]
         if function.get("name") != "run_security_tool":
             self.audit.record("authorization_denied", tool=function.get("name"),
@@ -300,20 +302,23 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
             return {"ok": False, "blocked": True,
                     "error": "Limite de etapas desta solicitação atingido."}
 
-        self.audit.record("operation_proposed", tool=tool_name, target=normalized_target,
+        self.audit.record("operation_proposed", operation_id=operation_id,
+                          tool=tool_name, target=normalized_target,
                           risk=risk.value, command=command)
         # O escopo é validado durante build_command. Assim, um alvo inelegível
         # é bloqueado antes de solicitar ao operador uma aprovação sem efeito.
         approval = self._approve(tool_name, normalized_target, risk.value) if self.mode == OperationMode.MANUAL else None
         decision = authorize_operation(self.mode, risk, normalized_target,
                                        self.configuration.allowed_targets, approved=approval)
-        self.audit.record("authorization_decision", tool=tool_name, target=normalized_target,
+        self.audit.record("authorization_decision", operation_id=operation_id,
+                          tool=tool_name, target=normalized_target,
                           mode=self.mode.value, risk=risk.value, allowed=decision.allowed,
                           reason=decision.reason)
         if not decision.allowed:
             return {"ok": False, "blocked": True, "error": decision.reason}
 
-        self.audit.record("execution_started", tool=tool_name, target=normalized_target,
+        self.audit.record("execution_started", operation_id=operation_id,
+                          tool=tool_name, target=normalized_target,
                           command=command)
         # Marcar antes da chamada: mesmo uma falha/timeout não deve gerar
         # repetição automática em loop nesta mesma sessão.
@@ -321,15 +326,18 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         try:
             result = self.executor.execute(tool_name, arguments)
         except (ValueError, FileNotFoundError, OSError) as exc:
-            self.audit.record("execution_failed", tool=tool_name, error=str(exc))
+            self.audit.record("execution_failed", operation_id=operation_id,
+                              tool=tool_name, target=normalized_target, error=str(exc))
             return {"ok": False, "error": str(exc)}
         partial = self._tool_output_is_partial(tool_name, result.stdout, result.stderr)
-        self.audit.record("execution_completed", tool=tool_name, target=normalized_target,
+        self.audit.record("execution_completed", operation_id=operation_id,
+                          tool=tool_name, target=normalized_target,
                           command=list(result.command), return_code=result.return_code,
                           timed_out=result.timed_out, partial=partial,
                           duration_seconds=getattr(result, "duration_seconds", None),
                           stdout=result.stdout, stderr=result.stderr)
         return {
+            "operation_id": operation_id,
             "ok": result.return_code == 0 and not result.timed_out and not partial,
             "partial": partial,
             "tool": tool_name,
