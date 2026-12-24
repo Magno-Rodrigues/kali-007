@@ -85,6 +85,7 @@ class TestAgentRuntime(unittest.TestCase):
         )
 
     def test_capability_inventory_is_deterministic_and_includes_burp_separately(self):
+        from dataclasses import replace
         self.runtime.configuration = replace(self.settings, burp_enabled=True)
         self.runtime.burp_status = {
             "state": "installed_not_running",
