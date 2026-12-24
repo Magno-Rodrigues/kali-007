@@ -67,7 +67,7 @@ A configuração é carregada por config/settings.py. Executáveis dos adaptador
 
 Não há shell arbitrária, exploração ativa, persistência, exfiltração ou ações destrutivas. Novas capacidades exigem avaliação de risco, controles, documentação e testes próprios.
 
-A leitura de páginas permanece no adaptador local `web_fetch`; o mecanismo de pesquisa pode ser trocado sem alterar o contrato de ferramentas do agente. O provedor efetivo é registrado na auditoria.\n\n## Código relacionado
+A leitura de páginas permanece no adaptador local `web_fetch`; o mecanismo de pesquisa pode ser trocado sem alterar o contrato de ferramentas do agente. O provedor efetivo é registrado na auditoria. A seleção aceita Tavily, DuckDuckGo HTML ou uma instância SearXNG explicitamente configurada; o endpoint do provedor é separado da validação pública dos links retornados. Consulte a [ADR 0007](adr/0007-integracao-searxng.md).\n\n## Código relacionado
 
 | Responsabilidade | Arquivo |
 |---|---|
