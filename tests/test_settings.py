@@ -18,11 +18,25 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(result.allowed_targets, ("192.168.56.102",))
         self.assertEqual(result.max_history_turns, 6)
         self.assertEqual(result.max_input_chars, 100000)
+        self.assertIsNone(result.tavily_api_key)
 
     def test_internet_research_is_enabled_by_default(self):
         with tempfile.TemporaryDirectory() as directory:
             result = load_settings(Path(directory) / "missing.toml", environ={})
         self.assertTrue(result.internet_enabled)
+
+    def test_tavily_api_key_is_loaded_from_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result = load_settings(
+                Path(directory) / "missing.toml",
+                environ={"TAVILY_API_KEY": "  tvly-test-key  "},
+            )
+        self.assertEqual(result.tavily_api_key, "tvly-test-key")
+        self.assertNotIn("tvly-test-key", repr(result))
+
+    def test_empty_tavily_api_key_is_rejected(self):
+        with self.assertRaises(ConfigurationError):
+            load_settings(environ={"TAVILY_API_KEY": "   "})
 
     def test_environment_can_disable_internet_research(self):
         with tempfile.TemporaryDirectory() as directory:
