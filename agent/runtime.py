@@ -71,9 +71,9 @@ nunca inferidas de uma resposta textual do modelo.
             else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
         internet_capability = (
-            "Pesquisa web disponível: sim. Use web_search/web_fetch quando necessário.\\n"
+            "Pesquisa web disponível: sim. Use web_search/web_fetch quando necessário.\n"
             if self.internet_enabled else
-            "Pesquisa web disponível: não; recurso desabilitado pela configuração local.\\n"
+            "Pesquisa web disponível: não; recurso desabilitado pela configuração local.\n"
         )
         burp_capability = (
             "Burp Proxy disponível: sim. Você pode selecionar use_burp=true "
@@ -82,7 +82,7 @@ nunca inferidas de uma resposta textual do modelo.
             if configuration.burp_enabled else
             "Burp Proxy disponível: não. Mantenha use_burp=false; a capacidade está desabilitada pela configuração local.\n"
         )
-        self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + capability_context + burp_capability}]
+        self.messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + capability_context + internet_capability + burp_capability}]
         self.plan_steps = 0
         # Evita repetir uma operação idêntica durante a mesma sessão sem nova justificativa.
         self._executed_operations = set()
