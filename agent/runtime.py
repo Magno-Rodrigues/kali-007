@@ -580,6 +580,20 @@ Restrições explícitas do operador são identificadas antes de consultar o
 modelo. Cada resposta é validada antes de qualquer chamada; a execução é
 mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
 """
+        if not isinstance(user_input, str):
+            raise TypeError("A solicitação do operador deve ser texto.")
+        if len(user_input) > self.configuration.max_input_chars:
+            self.audit.record(
+                "user_request_rejected",
+                reason="input_too_large",
+                input_chars=len(user_input),
+                max_input_chars=self.configuration.max_input_chars,
+            )
+            return (
+                f"Solicitação excede o limite de entrada: {len(user_input)} "
+                f"caracteres; limite configurado: "
+                f"{self.configuration.max_input_chars}. Nenhuma operação foi executada."
+            )
         self._trim_history()
         self.plan_steps = 0
         required_tool = self._explicit_tool_constraint(user_input)
