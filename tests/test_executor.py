@@ -69,13 +69,39 @@ class TestToolExecutor(unittest.TestCase):
         run.return_value = SimpleNamespace(returncode=0, stdout="HTTP/1.1 200 OK", stderr="")
 
         with patch.object(executor.burp, "ensure_running") as ensure:
-            result = executor.execute("http_head", {"target": "192.168.56.102"})
+            result = executor.execute("http_head", {"target": "192.168.56.102"}, use_burp=True)
 
         ensure.assert_called_once()
         self.assertEqual(build.call_count, 2)
         self.assertEqual(build.call_args.kwargs["proxy_url"], "http://127.0.0.1:8080")
         self.assertIn("--proxy", result.command)
         self.assertFalse(run.call_args.kwargs["shell"])
+
+    @patch("tools.executor.build_command")
+    @patch("tools.executor.subprocess.run")
+    def test_enabled_burp_is_not_used_without_model_selection(self, run, build):
+        settings = load_settings(
+            config_path=Path(self.temp_dir.name) / "missing.toml",
+            environ={},
+            overrides={
+                "audit_directory": Path(self.temp_dir.name),
+                "allowed_targets": ("192.168.56.102",),
+                "burp_enabled": True,
+            },
+        )
+        executor = ToolExecutor(settings)
+        build.return_value = (["/usr/bin/curl", "--head"], "192.168.56.102", None)
+        run.return_value = SimpleNamespace(returncode=0, stdout="HTTP/1.1 200 OK", stderr="")
+
+        with patch.object(executor.burp, "ensure_running") as ensure:
+            result = executor.execute("http_head", {"target": "192.168.56.102"})
+
+        ensure.assert_not_called()
+        build.assert_called_once_with(
+            "http_head", {"target": "192.168.56.102"}, settings.allowed_targets
+        )
+        self.assertNotIn("--proxy", result.command)
+        run.assert_called_once()
 
     @patch("tools.executor.build_command")
     @patch("tools.executor.subprocess.run")
@@ -92,7 +118,7 @@ class TestToolExecutor(unittest.TestCase):
         executor = ToolExecutor(settings)
         with patch.object(executor.burp, "ensure_running", side_effect=OSError("proxy unavailable")):
             with self.assertRaisesRegex(OSError, "proxy unavailable"):
-                executor.execute("http_head", {"target": "192.168.56.102"})
+                executor.execute("http_head", {"target": "192.168.56.102"}, use_burp=True)
         run.assert_not_called()
         build.assert_called_once()
 
