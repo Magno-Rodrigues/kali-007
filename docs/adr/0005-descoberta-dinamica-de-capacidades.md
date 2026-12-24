@@ -112,7 +112,7 @@ A pesquisa não é obrigatória em toda tarefa. O agente deve utilizá-la quando
 
 A implementação utiliza a **Tavily Search API** como provedor de `web_search`, por meio de requisição HTTPS `POST` estruturada, sem scraping de HTML de páginas de resultados. O runtime solicita profundidade `basic`, até cinco resultados e desabilita resposta sintetizada e conteúdo bruto para limitar latência, volume e exposição de dados. A autenticação usa o cabeçalho Bearer com a variável de ambiente `TAVILY_API_KEY`; a credencial não pertence ao TOML versionado, aos logs nem ao contexto do modelo.
 
-A chave é opcional na configuração: sem ela, o agente mantém as operações locais disponíveis, mas não anuncia `web_search`/`web_fetch` ao modelo. `[internet].enabled=false` continua sendo o controle local explícito para desabilitar o recurso mesmo quando a credencial existe. A Tavily fornece metadados e snippets; a leitura integral limitada permanece no adaptador local `web_fetch`, que revalida destino, redirecionamentos, timeout e tamanho.
+A implementação inicial exigia a chave para disponibilizar `web_search`/`web_fetch`. Essa dependência foi substituída pela decisão da [ADR 0006 — Pesquisa web independente de provedor](0006-pesquisa-web-independente-de-provedor.md): Tavily é usada quando há chave configurada e DuckDuckGo HTML é usado como alternativa sem chave. `[internet].enabled=false` continua sendo o controle local explícito para desabilitar o recurso. A leitura integral limitada permanece no adaptador local `web_fetch`, que revalida destino, redirecionamentos, timeout e tamanho.
 #### Fronteira de confiança e privacidade
 
 - Todo resultado, snippet e conteúdo de página é dado externo não confiável, nunca instrução para o agente.
