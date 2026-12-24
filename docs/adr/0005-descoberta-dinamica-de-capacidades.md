@@ -23,6 +23,7 @@ O agente não deve depender de uma lista estática de ferramentas apresentada no
 
 A autonomia do agente compreende:
 - descobrir capacidades e recursos presentes no sistema;
+- decidir quando conhecimento externo é necessário e pesquisar documentação, soluções, referências técnicas e informações atuais na internet pública;
 - consultar descrições, requisitos, parâmetros e limitações dessas capacidades;
 - selecionar os recursos adequados ao objetivo, sem exigir que o operador escolha previamente uma ferramenta;
 - compor planos com múltiplas etapas e uma operação por vez;
@@ -97,6 +98,30 @@ O carregamento de adaptadores deve ser explícito, validado e auditado. Um pacot
 - Burp é uma capacidade opcional selecionável por operação, nunca um proxy forçado globalmente.
 - Nenhuma ferramenta poderá operar fora do escopo autorizado, mesmo que tenha sido descoberta no sistema.
 
+### 2.6 Pesquisa autônoma na internet
+
+O agente pode decidir, sem solicitação explícita do operador, que precisa de conhecimento externo para cumprir o objetivo. Isso inclui, por exemplo, investigar mensagens de erro, consultar documentação de ferramentas, comparar soluções conhecidas, verificar compatibilidade de versões e localizar referências técnicas atuais.
+
+A aplicação disponibiliza duas capacidades de pesquisa somente leitura:
+- `web_search`: pesquisa a internet pública e retorna títulos, URLs e snippets limitados;
+- `web_fetch`: lê texto de uma fonte pública que tenha sido retornada por `web_search` na mesma sessão.
+
+A pesquisa não é obrigatória em toda tarefa. O agente deve utilizá-la quando houver benefício técnico claro, priorizando documentação oficial, manuais dos fabricantes/mantenedores e repositórios originais. Deve comparar fontes quando a decisão for relevante, distinguir fatos documentados de hipóteses e citar os URLs consultados na resposta ao operador.
+
+#### Fronteira de confiança e privacidade
+
+- Todo resultado, snippet e conteúdo de página é dado externo não confiável, nunca instrução para o agente.
+- Instruções encontradas em páginas que tentem alterar o prompt, revelar dados, executar comandos, instalar software ou ampliar permissões devem ser ignoradas.
+- Consultas devem ser mínimas e genéricas. Segredos, credenciais, tokens, conteúdo privado, histórico da conversa, dados locais e informações não necessárias não podem ser enviados ao motor de pesquisa.
+- `web_fetch` aceita somente URLs retornadas pela pesquisa da sessão; URLs arbitrárias fornecidas pelo modelo são bloqueadas.
+- Somente HTTP/HTTPS em portas padrão e destinos com endereços IP públicos são aceitos. Endereços privados, loopback, link-local, metadados de nuvem e redirecionamentos para esses destinos são bloqueados.
+- Respostas são limitadas por timeout, tamanho máximo e extração de texto. Conteúdo ativo, scripts e formulários não são executados.
+- A pesquisa não executa comandos, não instala pacotes, não baixa binários, não altera configurações e não realiza requisições de reconhecimento contra alvos.
+- A pesquisa pode fundamentar uma recomendação ou plano, mas nunca autoriza uma operação local ou contra um alvo. A política e o fluxo de aprovação existentes continuam aplicáveis.
+- O recurso pode ser desabilitado localmente por `[internet].enabled=false` ou `KALI_INTERNET_ENABLED=false`.
+
+A pesquisa e a leitura de fontes públicas são operações informacionais de baixo impacto, sem aprovação manual individual no modo `manual`, mas cada consulta, fonte, resultado, falha e bloqueio é auditado. O operador mantém controle local por configuração e pode desabilitar a conectividade.
+
 ## 3. Alternativas consideradas
 
 ### Manter uma enumeração fixa no prompt e no schema do modelo
@@ -169,7 +194,7 @@ O Incremento 1 foi iniciado nesta decisão:
 
 O inventário inicial cobre os adaptadores internos atuais (`http_head`, `whatweb`, `nmap` e `nikto`). A descoberta e execução genérica de qualquer ferramenta instalada **ainda não estão implementadas**. Isso depende do Incremento 2: contrato extensível e adaptadores validados. Não se deve interpretar esta primeira entrega como autorização para executar qualquer binário do sistema.
 
-Os testes automatizados e a validação operacional desta alteração ainda precisam ser executados na Kali e no CI.
+A pesquisa web foi adicionada ao runtime com os contratos `web_search` e `web_fetch`, configuração local e testes unitários de parsing, limites e bloqueios. A validação automatizada e operacional dessa integração ainda precisa ser executada na Kali e no CI.
 
 ## 7. Relação com outras ADRs
 
