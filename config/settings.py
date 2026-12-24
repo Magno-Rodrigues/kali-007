@@ -45,6 +45,8 @@ class Settings:
     burp_port: int
     burp_startup_timeout_seconds: int
     tavily_api_key: str | None = field(default=None, repr=False)
+    web_search_provider: str
+    searxng_url: str | None
 
 
 DEFAULT_VALUES = {
@@ -67,6 +69,8 @@ DEFAULT_VALUES = {
     "burp_port": 8080,
     "burp_startup_timeout_seconds": 60,
     "tavily_api_key": None,
+    "web_search_provider": "auto",
+    "searxng_url": None,
 }
 ENVIRONMENT_VARIABLES = {
     "KALI_OLLAMA_BASE_URL": "ollama_base_url",
@@ -83,6 +87,8 @@ ENVIRONMENT_VARIABLES = {
     "KALI_AGENT_MAX_HISTORY_TURNS": "max_history_turns",
     "KALI_INTERNET_ENABLED": "internet_enabled",
     "TAVILY_API_KEY": "tavily_api_key",
+    "KALI_WEB_SEARCH_PROVIDER": "web_search_provider",
+    "SEARXNG_URL": "searxng_url",
     "KALI_BURP_ENABLED": "burp_enabled",
     "KALI_BURP_HOST": "burp_host",
     "KALI_BURP_PORT": "burp_port",
@@ -99,7 +105,7 @@ TOML_MAPPING = {
     "execution": {"max_command_timeout_seconds": "max_command_timeout_seconds", "max_plan_steps": "max_plan_steps", "max_output_chars": "max_output_chars"},
     "audit": {"directory": "audit_directory"},
     "scope": {"allowed_targets": "allowed_targets"},
-    "internet": {"enabled": "internet_enabled"},
+    "internet": {"enabled": "internet_enabled", "provider": "web_search_provider", "searxng_url": "searxng_url"},
     "burp": {"enabled": "burp_enabled", "host": "burp_host", "port": "burp_port", "startup_timeout_seconds": "burp_startup_timeout_seconds"},
 }
 
@@ -188,6 +194,41 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         raise ConfigurationError("A configuração 'tavily_api_key' deve ser uma chave não vazia ou None.")
     if isinstance(api_key, str):
         api_key = api_key.strip()
+    provider = values.get("web_search_provider")
+    if not isinstance(provider, str) or provider.strip().lower() not in {
+        "auto", "tavily", "duckduckgo_html", "searxng"
+    }:
+        raise ConfigurationError(
+            "O provedor web deve ser auto, tavily, duckduckgo_html ou searxng."
+        )
+    provider = provider.strip().lower()
+    searxng_url = values.get("searxng_url")
+    if searxng_url is not None:
+        if not isinstance(searxng_url, str) or not searxng_url.strip():
+            raise ConfigurationError("A URL do SearXNG deve ser uma URL base não vazia ou None.")
+        searxng_url = searxng_url.strip().rstrip("/")
+        try:
+            parsed_searxng = urlsplit(searxng_url)
+            valid_searxng = (
+                parsed_searxng.scheme in {"http", "https"}
+                and bool(parsed_searxng.hostname)
+                and parsed_searxng.username is None
+                and parsed_searxng.password is None
+                and not parsed_searxng.query
+                and not parsed_searxng.fragment
+                and parsed_searxng.path in {"", "/"}
+                and parsed_searxng.port != 0
+            )
+        except ValueError:
+            valid_searxng = False
+        if not valid_searxng:
+            raise ConfigurationError(
+                "SEARXNG_URL deve conter somente esquema, host e porta, sem credenciais, caminho, query ou fragmento."
+            )
+    if provider == "tavily" and not api_key:
+        raise ConfigurationError("O provedor Tavily exige TAVILY_API_KEY.")
+    if provider == "searxng" and not searxng_url:
+        raise ConfigurationError("O provedor SearXNG exige SEARXNG_URL.")
     if not isinstance(values["burp_host"], str) or values["burp_host"] not in {"127.0.0.1"}:
         raise ConfigurationError("O listener Burp deve permanecer vinculado ao loopback.")
     try:
@@ -222,7 +263,8 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
                     values["max_output_chars"], values["max_input_chars"], values["max_turns"],
                     values["max_history_turns"], tuple(normalized),
                     values["internet_enabled"], values["burp_enabled"], values["burp_host"],
-                    values["burp_port"], values["burp_startup_timeout_seconds"], api_key)
+                    values["burp_port"], values["burp_startup_timeout_seconds"], api_key,
+                    provider, searxng_url)
 
 
 def load_settings(config_path: Path | str = DEFAULT_CONFIG_FILE, environ: dict | None = None,
