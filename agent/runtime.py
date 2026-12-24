@@ -962,7 +962,7 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
                     searxng_url=self.configuration.searxng_url,
                 )
             except WebResearchError as exc:
-                self.audit.record("web_search_failed", operation_id=operation_id, error=str(exc))
+                self.audit.record("web_search_failed", operation_id=operation_id,\n                                  provider=self.web_search_provider, error=str(exc))
                 return {"ok": False, "error": str(exc), "operation_id": operation_id}
             for result in results:
                 self._known_web_urls.add(result["url"])
