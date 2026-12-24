@@ -20,7 +20,7 @@ A configuração padrão está em config/settings.toml e é carregada por config
 | execution.max_output_chars | Limite de caracteres por fluxo de saída | 20000 |
 | audit.directory | Diretório de logs JSONL | audit/logs |
 | scope.allowed_targets | IPs, CIDR ou hostnames autorizados | 192.168.56.102 |
-| internet.enabled | Habilita pesquisa somente leitura via Tavily | true |
+| internet.enabled | Habilita pesquisa web somente leitura; usa Tavily com chave ou DuckDuckGo HTML sem chave | true |
 | burp.enabled | Disponibiliza ao modelo a capacidade de solicitar o proxy por operação (`use_burp=true`); não força seu uso | false no código; true no arquivo do projeto |
 | burp.host | Endereço loopback do listener | 127.0.0.1 |
 | burp.port | Porta do listener | 8080 |
@@ -65,4 +65,4 @@ O agente consome o Ollama hospedado no Ubuntu Host pela rede host-only. Por padr
 
 ## Pesquisa na internet
 
-`[internet].enabled` habilita ou desabilita a pesquisa técnica somente leitura do agente. O padrão é `true`. A pesquisa usa a Tavily Search API, com profundidade `basic`, até cinco resultados e sem resposta gerada nem conteúdo bruto. Configure a chave por `TAVILY_API_KEY` no ambiente da Kali; ela não deve ser armazenada em `settings.toml`, `.env` versionado ou no código. Sem chave, `web_search` e `web_fetch` não são disponibilizadas ao modelo. A opção `KALI_INTERNET_ENABLED=false` desabilita o recurso mesmo quando a chave estiver configurada. A leitura das páginas continua sendo feita pelo `web_fetch` local, limitado a URLs retornadas na sessão e submetido à validação de destino público.
+`[internet].enabled` habilita ou desabilita a pesquisa técnica somente leitura do agente. O padrão é `true`. Com `TAVILY_API_KEY`, a pesquisa usa Tavily Search API (`basic`, até cinco resultados, sem resposta gerada nem conteúdo bruto). Sem chave, usa a página HTML pública do DuckDuckGo, sem credencial ou SDK. A chave Tavily é opcional e nunca deve ser armazenada em `settings.toml`, `.env` versionado ou no código. `web_search` e `web_fetch` ficam disponíveis enquanto `[internet].enabled` estiver ativo e a conectividade existir. A opção `KALI_INTERNET_ENABLED=false` desabilita o recurso. A leitura das páginas continua sendo feita pelo `web_fetch` local, limitado a URLs retornadas na sessão e submetido à validação de destino público. O provedor HTML pode sofrer mudanças de marcação, bloqueios ou CAPTCHA; falhas são reportadas sem fallback para ferramentas locais.
