@@ -112,6 +112,52 @@ class TestAgentRuntime(unittest.TestCase):
             operation_ids=[],
         )
 
+    def test_runtime_uses_explicit_searxng_provider_and_configured_endpoint(self):
+        from dataclasses import replace
+        configuration = replace(
+            self.settings,
+            tavily_api_key=None,
+            web_search_provider="searxng",
+            searxng_url="http://127.0.0.1:8080",
+        )
+        with patch("agent.runtime.discover_available_tools", return_value={}):
+            runtime = AgentRuntime(configuration)
+        runtime.audit = Mock()
+        expected = [{
+            "title": "Official documentation",
+            "url": "https://example.org/docs",
+            "snippet": "Reference",
+        }]
+        with patch("agent.runtime.search_web", return_value=expected) as search:
+            result = runtime._execute_web_research(
+                "web_search", {"query": "official documentation"}, "operation-searxng"
+            )
+        self.assertTrue(result["ok"])
+        self.assertEqual(runtime.web_search_provider, "searxng")
+        search.assert_called_once_with(
+            "official documentation",
+            max_results=5,
+            api_key=None,
+            provider="searxng",
+            searxng_url="http://127.0.0.1:8080",
+        )
+        runtime.audit.record.assert_any_call(
+            "web_search_started",
+            operation_id="operation-searxng",
+            query="official documentation",
+            max_results=5,
+            provider="searxng",
+            read_only=True,
+        )
+        runtime.audit.record.assert_any_call(
+            "web_search_completed",
+            operation_id="operation-searxng",
+            provider="searxng",
+            result_count=1,
+            results=expected,
+            read_only=True,
+        )
+
     def test_web_capabilities_are_available_without_tavily_key(self):
         configuration = load_settings(
             config_path=Path(self.temp_dir.name) / "missing.toml",
