@@ -272,9 +272,17 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
                               tool=tool_name,
                               reason="Ferramenta desconhecida.")
             return {"operation_id": operation_id, "ok": False, "error": "Ferramenta não habilitada."}
+        proxy_url = None
+        if (self.configuration.burp_enabled
+                and tool_name in {"http_head", "whatweb", "nikto"}):
+            proxy_url = (
+                f"http://{self.configuration.burp_host}:"
+                f"{self.configuration.burp_port}"
+            )
         try:
             command, normalized_target, risk = build_command(
-                tool_name, arguments, self.configuration.allowed_targets
+                tool_name, arguments, self.configuration.allowed_targets,
+                proxy_url=proxy_url,
             )
         except (ValueError, FileNotFoundError) as exc:
             self.audit.record("authorization_denied", operation_id=operation_id,
@@ -328,6 +336,17 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         self._executed_operations.add(operation_key)
         try:
             result = self.executor.execute(tool_name, arguments)
+            burp_manager = getattr(self.executor, "burp", None)
+            burp_status = getattr(burp_manager, "last_status", None)
+            if isinstance(burp_status, dict) and burp_status.get("state") == "ready":
+                self.audit.record(
+                    "burp_proxy_ready",
+                    operation_id=operation_id,
+                    host=burp_status.get("host"),
+                    port=burp_status.get("port"),
+                    source=burp_status.get("source"),
+                    pid=burp_status.get("pid"),
+                )
         except (ValueError, FileNotFoundError, OSError) as exc:
             self.audit.record("execution_failed", operation_id=operation_id,
                               tool=tool_name, target=normalized_target, error=str(exc))
