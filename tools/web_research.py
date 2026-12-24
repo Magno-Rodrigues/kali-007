@@ -10,7 +10,7 @@ import re
 import socket
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Request, build_opener
 
 
@@ -25,54 +25,6 @@ TIMEOUT_SECONDS = 15
 
 class WebResearchError(RuntimeError):
     """Falha controlada ao pesquisar ou ler uma fonte pública."""
-
-
-class _ResultParser(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.results = []
-        self._current = None
-        self._capture = None
-        self._buffer = []
-
-    def _finish_result(self):
-        if self._current and self._current.get("title"):
-            self.results.append(self._current)
-        self._current = None
-        self._capture = None
-        self._buffer = []
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        classes = set((attrs.get("class") or "").split())
-        if tag == "a" and "result__a" in classes:
-            self._finish_result()
-            self._current = {"title": "", "url": attrs.get("href", ""), "snippet": ""}
-            self._capture = "title"
-            self._buffer = []
-        elif self._current is not None and "result__snippet" in classes:
-            self._capture = "snippet"
-            self._buffer = []
-
-    def handle_data(self, data):
-        if self._current is not None and self._capture:
-            self._buffer.append(data)
-
-    def handle_endtag(self, tag):
-        if self._current is None:
-            return
-        if self._capture == "title" and tag == "a":
-            self._current["title"] = " ".join(" ".join(self._buffer).split())
-            self._capture = None
-            self._buffer = []
-        elif self._capture == "snippet" and tag in {"a", "div", "td"}:
-            self._current["snippet"] = " ".join(" ".join(self._buffer).split())
-            self._capture = None
-            self._buffer = []
-
-    def close(self):
-        super().close()
-        self._finish_result()
 
 
 class _TextExtractor(HTMLParser):
@@ -112,9 +64,6 @@ def _normalize_result_url(raw_url: str) -> str | None:
         parsed_port = parsed.port
     except ValueError:
         return None
-    if parsed.hostname == "duckduckgo.com" and parsed.path.startswith("/l/"):
-        raw_url = parse_qs(parsed.query).get("uddg", [""])[0]
-        parsed = urlsplit(raw_url)
     try:
         parsed_port = parsed.port
     except ValueError:
