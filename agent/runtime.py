@@ -573,6 +573,165 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             parts.append(f"Erro observado:\n{stderr}")
         return "\n\n".join(part for part in parts if part)
 
+    @staticmethod
+    def _is_analysis_only_request(user_input: str) -> bool:
+        """Identifica pedidos analíticos que proíbem explicitamente operações.
+
+A classificação exige intenção de análise e uma restrição explícita de não
+execução. Menções a ferramentas ou alvos, isoladamente, não autorizam nem
+classificam uma solicitação como operacional.
+"""
+        analysis_intent = re.search(
+            r"\\b(?:analise|analisar|interprete|interpretar|resuma|resumir|"
+            r"avalie|avaliar|avaliação|avaliacao|validar|valide)\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        execution_prohibition = re.search(
+            r"\\b(?:não|nao)\\s+(?:executar|execute|executem|rodar|rode|"
+            r"chamar|chame|iniciar|inicie|realizar|realize)\\s+"
+            r"(?:(?:nenhuma|qualquer)\\s+)?"
+            r"(?:ferramentas?|operações?|comandos?|reconhecimento|processos?)\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        analysis_only_phrase = re.search(
+            r"\\b(?:apenas|somente)\\s+(?:analisar|interpretar|resumir|avaliar)\\b|"
+            r"\\b(?:não|nao)\\s+é\\s+(?:uma\\s+)?autoriza[cç][aã]o\\b",
+            user_input,
+            re.IGNORECASE,
+        )
+        return bool(analysis_intent and (execution_prohibition or analysis_only_phrase))
+
+    def _handle_analysis_only_request(self) -> str:
+        """Obtém análise textual sem disponibilizar ferramentas ao modelo.
+
+Mesmo que o modelo devolva chamadas estruturadas inesperadas, elas são
+registradas e rejeitadas antes de qualquer validação operacional ou executor.
+"""
+        self.audit.record(
+            "analysis_only_request_detected",
+            tool_definitions_provided=False,
+        )
+        try:
+            response = self.client.chat(self.messages, [])
+        except OllamaError as exc:
+            self.audit.record("model_request_failed", turn=1, error=str(exc))
+            answer = (
+                "A solicitação foi identificada como análise sem execução, mas "
+                "não foi possível obter uma resposta do modelo. Nenhuma ferramenta "
+                "foi disponibilizada ou executada."
+            )
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record(
+                "assistant_response",
+                content=answer,
+                status="analysis_only_model_error",
+                operation_ids=[],
+            )
+            return answer
+
+        if not isinstance(response, dict) or response.get("role", "assistant") != "assistant":
+            self.audit.record(
+                "model_response_invalid",
+                turn=1,
+                reason="A resposta não é uma mensagem assistant válida.",
+            )
+            answer = (
+                "O modelo retornou uma resposta inválida para a solicitação "
+                "analítica. Nenhuma ferramenta foi disponibilizada ou executada."
+            )
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record(
+                "assistant_response",
+                content=answer,
+                status="analysis_only_invalid_model_response",
+                operation_ids=[],
+            )
+            return answer
+
+        self.messages.append(response)
+        calls = response.get("tool_calls") or []
+        response_metadata = getattr(self.client, "last_response_metadata", {})
+        if not isinstance(response_metadata, dict):
+            response_metadata = {}
+        self.audit.record(
+            "model_response",
+            turn=1,
+            content=response.get("content", ""),
+            tool_call_count=len(calls) if isinstance(calls, list) else None,
+            response_metadata=response_metadata,
+        )
+
+        if not isinstance(calls, list):
+            self.audit.record(
+                "model_response_invalid",
+                turn=1,
+                reason="tool_calls não é uma lista.",
+            )
+            answer = (
+                "O modelo retornou chamadas de ferramenta em formato inválido. "
+                "A solicitação era exclusivamente analítica; nenhuma ferramenta "
+                "foi executada."
+            )
+            status = "analysis_only_invalid_tool_calls"
+        elif calls:
+            for index, call in enumerate(calls):
+                function = call.get("function", {}) if isinstance(call, dict) else {}
+                if not isinstance(function, dict):
+                    function = {}
+                self.audit.record(
+                    "tool_call_rejected",
+                    reason="analysis_only_request",
+                    tool_call_index=index,
+                    function=function.get("name"),
+                    arguments=function.get("arguments"),
+                )
+            answer = (
+                "A solicitação foi classificada como análise sem execução. O modelo "
+                "tentou solicitar uma ferramenta, mas o runtime bloqueou a chamada "
+                "porque nenhuma operação foi autorizada. Nenhuma ferramenta foi "
+                "executada. A análise textual não foi produzida nesta resposta."
+            )
+            status = "analysis_only_tool_call_blocked"
+        else:
+            content = response.get("content", "")
+            if not isinstance(content, str):
+                self.audit.record(
+                    "model_response_invalid",
+                    turn=1,
+                    reason="O campo content não é texto.",
+                    content_type=type(content).__name__,
+                )
+                answer = (
+                    "O modelo retornou conteúdo em formato inválido. Nenhuma "
+                    "ferramenta foi disponibilizada ou executada."
+                )
+                status = "analysis_only_invalid_model_content"
+            elif not content.strip():
+                self.audit.record(
+                    "model_response_empty",
+                    turn=1,
+                    response_metadata=response_metadata,
+                )
+                answer = (
+                    "O modelo concluiu a solicitação, mas não retornou análise "
+                    "textual. Nenhuma ferramenta foi disponibilizada ou executada."
+                )
+                status = "analysis_only_empty_model_response"
+            else:
+                answer = content.strip()
+                status = "analysis_only_completed"
+
+        self.messages.append({"role": "assistant", "content": answer})
+        self.audit.record(
+            "assistant_response",
+            content=answer,
+            status=status,
+            operation_ids=[],
+        )
+        return answer
+
     def handle_message(self, user_input: str) -> str:
         """Processa uma solicitação até resposta final, bloqueio ou limite de ciclos.
 
@@ -596,10 +755,14 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             )
         self._trim_history()
         self.plan_steps = 0
-        required_tool = self._explicit_tool_constraint(user_input)
-        explicit_target = self._explicit_ipv4_target(user_input)
+        analysis_only = self._is_analysis_only_request(user_input)
+        required_tool = None if analysis_only else self._explicit_tool_constraint(user_input)
+        explicit_target = None if analysis_only else self._explicit_ipv4_target(user_input)
         inherited_constraint = False
-        if (required_tool is None and explicit_target is None
+        if analysis_only:
+            self._last_operator_tool = None
+            self._last_operator_target = None
+        elif (required_tool is None and explicit_target is None
                 and self._is_confirmation(user_input)
                 and self._last_operator_tool is not None):
             required_tool = self._last_operator_tool
@@ -621,6 +784,11 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                           required_tool=required_tool, explicit_target=explicit_target,
                           inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
+
+        # Pedidos explicitamente analíticos não recebem definições de ferramentas.
+        # A barreira também rejeita qualquer tool call inesperada do modelo.
+        if analysis_only:
+            return self._handle_analysis_only_request()
 
         # Solicitação genérica sem alvo é resolvida localmente: não há motivo
         # para consumir uma inferência nem para pedir ao operador que escolha
