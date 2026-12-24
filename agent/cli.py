@@ -40,7 +40,7 @@ Entrada de prompts:
   Enter          Adiciona uma nova linha.
   :send          Envia o prompt multilinha.
   :cancel        Descarta o prompt atual.
-  Ctrl+D         Envia o conteúdo já digitado.
+  Ctrl+D         Envia o conteúdo após Enter, em uma linha vazia.
   Ctrl+C         Cancela a entrada atual.
 """.strip()
 
