@@ -99,6 +99,34 @@ def _select_model(runtime: AgentRuntime) -> str | None:
     print("Seleção inválida. Nenhuma alteração foi feita.")
     return None
 
+\n
+def _read_multiline_prompt(read_line=None, write_line=print) -> str | None:
+    """Lê um prompt multilinha; :send conclui e Ctrl+C cancela.
+
+    Ctrl+D também conclui quando já existe conteúdo. Uma linha vazia é
+    preservada para permitir parágrafos e formatação de prompts extensos.
+    """
+    reader = input if read_line is None else read_line
+    lines = []
+    write_line("  Entrada multilinha · Enter adiciona linha · :send envia · Ctrl+C cancela")
+    while True:
+        try:
+            line = reader("> " if not lines else "... ")
+        except KeyboardInterrupt:
+            write_line("\\n  Entrada cancelada.")
+            return None
+        except EOFError:
+            if lines:
+                return "\\n".join(lines).strip()
+            raise
+        if line == ":send":
+            return "\\n".join(lines).strip()
+        if line == ":cancel":
+            write_line("  Entrada cancelada.")
+            return None
+        lines.append(line)
+
+
 
 def run_cli(configuration: Settings) -> None:
     """Executa a sessão interativa com cabeçalho e conversa contínua."""
@@ -110,7 +138,7 @@ def run_cli(configuration: Settings) -> None:
 
     while True:
         try:
-            user_input = input(_paint(color, LIGHT_CYAN, "> ")).strip()
+            user_input = _read_multiline_prompt()\n            if user_input is None or not user_input.strip():\n                continue\n            user_input = user_input.strip()
         except (EOFError, KeyboardInterrupt):
             print("\nEncerrando sessão.")
             break
