@@ -280,3 +280,125 @@ Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 
 - **ADR 0005:** permanece como histórico da descoberta inicial, mas seus limites de catálogo fixo e dependência obrigatória de adaptadores individuais são substituídos pelo modelo evolutivo desta ADR.
 - **ADR 0004:** permanece válida quanto à evolução do agente, qualidade e evidências.
 - **ADR 0006 e ADR 0007:** continuam responsáveis pela pesquisa web e integração SearXNG; conteúdo externo é referência não confiável e nunca autorização de execução.
+
+
+## 8. Decisão detalhada — Fase 4C: executor de rede para engagements externos
+
+A Fase 4C será implementada como uma fronteira de execução independente da sandbox local da Fase 4B. O objetivo é permitir testes reais em infraestrutura externa de clientes, sem transformar o executor em um processo com acesso irrestrito à rede do host.
+
+### 8.1 Separação obrigatória de executores
+
+- **Executor local (4B):** tarefas locais sem conectividade de rede; mantém o namespace sem rede.
+- **Executor de rede (4C):** ferramentas que precisam alcançar alvos externos; recebe conectividade por uma infraestrutura de egress própria.
+- **Burp Proxy:** permanece um serviço local opcional. A seleção do proxy é decisão técnica do agente por operação HTTP; o tráfego originado pelo próprio Burp também precisa respeitar o escopo do engagement.
+
+A Fase 4C não reutilizará `--unshare-all` como executor de rede e não removerá a conectividade necessária aos testes autorizados.
+
+### 8.2 Escopo por engagement e por operação
+
+O escopo não ficará limitado a um IP fixo no código nem dependerá de uma única allowlist global para todos os clientes. A aplicação deverá carregar um perfil de engagement selecionado pelo operador e congelar uma cópia imutável desse perfil para cada operação.
+
+O perfil deverá comportar, conforme o que o cliente autorizou:
+
+- endereços IPv4 e IPv6 individuais;
+- redes CIDR;
+- domínios e subdomínios, com regras de correspondência por limite de rótulo DNS;
+- URLs e aplicações web, incluindo esquema e porta;
+- protocolos e portas TCP/UDP autorizados;
+- validade temporal, identificador do engagement e referência à autorização do cliente;
+- exclusões explícitas e observações operacionais.
+
+O perfil não será criado, ampliado nem alterado pelo modelo. O operador configura ou seleciona o engagement. A solicitação do agente define a operação pretendida, mas não concede autorização adicional.
+
+A configuração atual `allowed_targets` continuará sendo compatibilidade temporária durante a migração. Ela não será interpretada como autorização universal para qualquer porta, protocolo ou cliente. A transição deverá ser explícita e auditada.
+
+### 8.3 Autonomia do agente
+
+Dentro do engagement ativo, o agente mantém autonomia para:
+
+- descobrir ferramentas e capacidades instaladas;
+- consultar documentação e comparar adequação técnica;
+- selecionar, combinar e substituir ferramentas;
+- definir parâmetros técnicos compatíveis com a tarefa;
+- escolher conexão direta ou Burp quando tecnicamente útil;
+- analisar os resultados e replanejar após cada etapa.
+
+O agente não precisa pedir ao operador que escolha Nmap, Nikto, WhatWeb, Burp ou outra ferramenta em uma tarefa genérica. A política local valida a operação concreta e o destino efetivo, sem substituir a decisão técnica do agente por uma lista fixa de ferramentas.
+
+### 8.4 Enforcement de egress no sistema operacional
+
+A validação textual do alvo e dos argumentos é necessária, mas insuficiente. O executor de rede deverá aplicar a política também no caminho efetivo dos pacotes.
+
+A arquitetura de referência será um namespace de rede dedicado por execução ou por unidade de isolamento equivalente, conectado a um gateway de egress controlado pela aplicação. Regras no gateway deverão permitir somente os destinos, protocolos e portas derivados do snapshot do engagement. A implementação deverá avaliar nftables e a capacidade real de delegação de namespaces, interfaces virtuais e regras de firewall no host.
+
+Requisitos:
+
+1. Resolver nomes no contexto controlado e vincular a operação aos endereços efetivamente autorizados; não confiar apenas na string do hostname.
+2. Tratar A, AAAA, CNAME, respostas múltiplas, TTL, mudanças DNS e DNS rebinding.
+3. Revalidar cada destino após redirects HTTP e em conexões secundárias iniciadas pela ferramenta.
+4. Impedir que uma ferramenta alcance destinos fora do escopo por IP literal, hostname alternativo, IPv6, redirecionamento ou protocolo diferente.
+5. Aplicar limites de conexão, tempo, saída e processos sem reduzir silenciosamente a cobertura de portas/protocolos autorizada pelo engagement.
+6. Registrar destino solicitado, destino resolvido, destino efetivo, protocolo, porta e decisão do gateway.
+7. Não assumir que configurar HTTP_PROXY/HTTPS_PROXY basta: ferramentas podem ignorar proxies ou abrir sockets diretamente.
+8. Não considerar um proxy local como fronteira suficiente. O egress do próprio Burp também deverá passar por enforcement compatível com o engagement.
+
+Se o host não oferecer os privilégios ou mecanismos necessários para aplicar o enforcement, a operação genérica de rede não será executada com fallback para a rede irrestrita do host. O erro deverá identificar a capacidade ausente. Isso não impede pesquisa web separada nem tarefas locais que não dependam de rede.
+
+### 8.5 Contrato do executor genérico
+
+A futura interface de execução receberá dados estruturados, nunca uma linha de shell. O contrato deverá incluir:
+
+- identificador e snapshot do engagement;
+- identificador da operação e da etapa do plano;
+- executável identificado por caminho, fingerprint e descritor validado;
+- argv estruturado;
+- diretório de trabalho e ambiente mínimos;
+- requisitos de rede declarados pelo adaptador ou inferidos de documentação confiável, sujeitos ao enforcement real;
+- timeout, limites de saída e encerramento do grupo de processos;
+- política de proxy explícita quando selecionada pelo agente.
+
+A descoberta de um binário não o torna automaticamente executável. Ferramentas novas poderão ser conhecidas e avaliadas pelo agente; a execução genérica dependerá de um contrato verificável que permita determinar o processo, o alvo e a superfície de efeitos. Adaptadores específicos continuarão permitidos quando forem necessários para construir argv, interpretar resultados ou integrar protocolos especiais.
+
+### 8.6 Auditoria e evidências
+
+Cada etapa deverá correlacionar, no mínimo:
+
+- engagement, snapshot de escopo, sessão, plano e operation_id;
+- ferramenta, versão, caminho real e fingerprint;
+- rationale declarado pelo agente, armazenado como dado não confiável;
+- argv normalizado e parâmetros efetivos;
+- alvo solicitado, DNS observado e destino efetivo;
+- protocolo, porta, proxy utilizado e decisão de egress;
+- início, conclusão, código de saída, timeout, duração e saída limitada;
+- evidências originais e parser/normalizador aplicado.
+
+Os eventos deverão distinguir intenção, autorização, processo iniciado, tráfego observado, processo concluído e efeito confirmado. A saída da ferramenta, isoladamente, não será prova de impacto ou de comprometimento.
+
+### 8.7 Critérios de aceitação da Fase 4C
+
+A Fase 4C somente poderá ser integrada ao runtime depois de demonstrar:
+
+- acesso de rede a alvos externos incluídos no engagement;
+- bloqueio efetivo de IPv4 e IPv6 fora do escopo;
+- bloqueio de portas e protocolos não autorizados;
+- controle de DNS, CNAME, respostas múltiplas, rebinding e redirects;
+- impossibilidade de contornar o gateway por conexão direta;
+- respeito ao escopo pelo tráfego originado pelo Burp;
+- execução de ferramentas de rede reais sem desabilitar a conectividade necessária;
+- timeout, limites de saída e encerramento de processos;
+- auditoria correlacionada entre seleção, autorização, tráfego e resultado;
+- falha explícita e fechada quando o enforcement não puder ser aplicado.
+
+Os testes deverão usar alvos de laboratório controlados e, posteriormente, um engagement externo com autorização documentada. Não serão usados alvos de terceiros sem autorização.
+
+### 8.8 Ordem de implementação
+
+1. Modelar e validar o perfil de engagement, inclusive IPv4/IPv6, CIDR, domínios, portas e protocolos.
+2. Implementar o resolvedor de escopo e o snapshot imutável por operação.
+3. Prototipar o gateway de egress e comprovar enforcement no host antes de conectar ferramentas.
+4. Integrar primeiro uma ferramenta TCP e uma ferramenta HTTP, cobrindo conexão direta e proxy.
+5. Integrar Burp sem permitir que seu tráfego saia da política do engagement.
+6. Adicionar testes de DNS, redirects, IPv6, portas, protocolos e bypass.
+7. Integrar ao runtime e à seleção autônoma somente após os critérios de aceitação.
+
+**Estado:** decisão arquitetural registrada; implementação da Fase 4C ainda não iniciada. O executor local da Fase 4B permanece separado e não será usado para executar ferramentas que precisam de rede.
