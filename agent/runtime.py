@@ -1358,7 +1358,7 @@ registradas e rejeitadas antes de qualquer validação operacional ou executor.
                                   reason="unknown_search_arguments")
                 return {"ok": False, "blocked": True, "error": "Argumentos desconhecidos em web_search."}
             query = arguments.get("query")
-            max_results = arguments.get("max_results", 5)
+            max_results = arguments.get("max_results", 20)
             if not isinstance(query, str) or not query.strip() or len(query) > 2000:
                 self.audit.record("web_research_blocked", operation_id=operation_id,
                                   reason="invalid_query")
