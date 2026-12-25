@@ -211,6 +211,8 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 - Não criar `tmpfs` graváveis em `/tmp`, `/home`, `/root`, `/run` ou outros caminhos; ferramentas devem usar `/workspace` para arquivos temporários e resultados.
 - Mascarar arquivos sensíveis e remover capabilities no namespace.
 - Aplicar limites POSIX de CPU, memória, processos, descritores, tamanho de arquivo e core dumps; aplicar timeout ao grupo de processos.
+- Considerar que `RLIMIT_NPROC` é contabilizado por UID real no Linux, não por execução: contabilizar as threads já existentes para o UID e reservar headroom para a tarefa antes de iniciar o Bubblewrap, sem definir um limite inferior ao uso atual.
+- Não tratar esse headroom como isolamento estrito de quantidade de processos por tarefa: processos concorrentes do mesmo UID podem consumir a reserva. Um limite estrito por execução requer controle de PID por cgroup (por exemplo, `pids.max`) com delegação apropriada; isso permanece como evolução pendente.
 - Direcionar stdout/stderr para arquivos temporários com limite de tamanho do processo, retornando somente a cauda limitada da saída.
 - Criar testes unitários para validação de argumentos, identidade, workspace, flags da sandbox e limites.
 
