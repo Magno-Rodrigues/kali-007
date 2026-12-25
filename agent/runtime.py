@@ -1709,6 +1709,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
             tool_inventory,
             internet_enabled=self.internet_enabled,
             discovered_executables=() if web_research_only else tuple(self.executable_catalog),
+            local_documentation_enabled=not web_research_only,
         )
         if not definitions:
             answer = (
