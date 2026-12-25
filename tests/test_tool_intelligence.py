@@ -18,8 +18,9 @@ class TestToolIntelligence(unittest.TestCase):
             "status": "discovered",
         }
 
+    @patch("tools.intelligence._trusted_dpkg_query", return_value=None)
     @patch("tools.intelligence.subprocess.run")
-    def test_never_executes_discovered_binary(self, run):
+    def test_never_executes_discovered_binary(self, run, trusted_query):
         result = inspect_local_tool("example-tool", self.info, man_roots=())
         self.assertFalse(result["execution_performed"])
         self.assertEqual(result["help_status"], "not_executed_untrusted_binary")
@@ -42,7 +43,8 @@ class TestToolIntelligence(unittest.TestCase):
             self.assertIn("timeout", call.kwargs)
         self.assertTrue(all(call.args[0][0] == "/usr/bin/dpkg-query" for call in run.call_args_list))
 
-    def test_reads_plain_man_page_without_running_man_or_pager(self):
+    @patch("tools.intelligence._trusted_dpkg_query", return_value=None)
+    def test_reads_plain_man_page_without_running_man_or_pager(self, trusted_query):
         with tempfile.TemporaryDirectory() as directory:
             man_dir = Path(directory) / "man1"
             man_dir.mkdir()
@@ -53,7 +55,8 @@ class TestToolIntelligence(unittest.TestCase):
         self.assertIn("example-tool - sample utility", result["man_page_excerpt"])
         self.assertFalse(result["execution_performed"])
 
-    def test_reads_compressed_man_page(self):
+    @patch("tools.intelligence._trusted_dpkg_query", return_value=None)
+    def test_reads_compressed_man_page(self, trusted_query):
         with tempfile.TemporaryDirectory() as directory:
             man_dir = Path(directory) / "man8"
             man_dir.mkdir()
