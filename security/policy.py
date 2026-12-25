@@ -10,6 +10,7 @@ from enum import StrEnum
 from urllib.parse import urlsplit
 
 from config.settings import OperationMode
+from security.engagement import EngagementScope
 
 
 class RiskLevel(StrEnum):
@@ -88,3 +89,39 @@ A autonomia não altera a allowlist nem habilita ferramentas adicionais.
     if mode in {OperationMode.AUTO, OperationMode.MAX_AUTONOMY}:
         return PolicyDecision(True, "Operação autorizada dentro do escopo.")
     return PolicyDecision(False, "Modo operacional não reconhecido.")
+
+def authorize_engagement_operation(
+    mode: OperationMode,
+    risk: RiskLevel,
+    target: str,
+    protocol: str,
+    port: int,
+    engagement_scope: EngagementScope | None,
+    approved: bool | None = None,
+) -> PolicyDecision:
+    """Autoriza endpoint usando o perfil imutável de um engagement.
+
+    Esta decisão é uma validação de aplicação. Não substitui enforcement
+    de egress no sistema operacional nem comprova o destino real do socket.
+    """
+    if engagement_scope is None:
+        return PolicyDecision(False, "Nenhum engagement ativo foi configurado.")
+    if not engagement_scope.allows_endpoint(target, protocol, port):
+        return PolicyDecision(
+            False,
+            "Destino, protocolo ou porta fora do escopo do engagement ativo.",
+        )
+    if mode == OperationMode.MANUAL:
+        if approved is True:
+            return PolicyDecision(True, "Operação aprovada pelo usuário dentro do engagement.")
+        if approved is False:
+            return PolicyDecision(False, "Operação recusada pelo usuário.")
+        return PolicyDecision(False, "Aprovação manual necessária.", True)
+    if mode == OperationMode.AUTO_SAFE:
+        if risk == RiskLevel.LOW:
+            return PolicyDecision(True, "Endpoint de baixo risco autorizado no engagement.")
+        return PolicyDecision(False, "auto_safe bloqueia operações de risco médio.")
+    if mode in {OperationMode.AUTO, OperationMode.MAX_AUTONOMY}:
+        return PolicyDecision(True, "Endpoint autorizado no engagement ativo.")
+    return PolicyDecision(False, "Modo operacional não reconhecido.")
+
