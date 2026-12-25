@@ -27,8 +27,8 @@ TEXT_SUFFIXES = {
     ".conf", ".cfg", ".ini", ".yaml", ".yml", ".json",
 }
 PENTEST_CATEGORIES = {
-    "reconhecimento": ("reconnaissance", "recon", "port scan", "network scanner", "host discovery", "service detection"),
-    "web": ("web application", "web vulnerability", "http scanner", "web scanner", "web application security"),
+    "reconhecimento": ("reconnaissance", "recon", "port scan", "port scanner", "network scanner", "network exploration", "network mapper", "host discovery", "service detection"),
+    "web": ("web application", "web vulnerability", "http scanner", "web scanner", "web application security", "web server scanner", "website fingerprinting", "web application security testing"),
     "vulnerabilidades": ("vulnerability scanner", "vulnerability assessment", "exploit", "exploitation framework"),
     "senhas": ("password audit", "password cracking", "credential audit", "hash cracking"),
     "forense": ("digital forensics", "forensic", "disk analysis", "memory analysis"),
