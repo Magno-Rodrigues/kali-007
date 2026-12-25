@@ -949,6 +949,64 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             re.IGNORECASE,
         ))
 
+    def _requested_local_tool_name(self, user_input: str) -> str | None:
+        """Resolve uma ferramenta citada em pedido explícito de identificação local."""
+        intent = re.search(
+            r"\\b(?:identifique|identificar|localize|localizar|verifique|verificar|"
+            r"informe|informar|mostre|mostrar)\\b",
+            user_input, re.IGNORECASE,
+        )
+        detail = re.search(
+            r"\\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\\s+gen[eé]rico|"
+            r"metadados|ferramenta)\\b",
+            user_input, re.IGNORECASE,
+        )
+        if not intent or not detail:
+            return None
+        # Resolve pelo catálogo atual, sem depender do modelo nem da prévia de 40 nomes.
+        for name in sorted(self.executable_catalog, key=len, reverse=True):
+            if re.search(r"(?<![\\w.-])" + re.escape(name) + r"(?![\\w.-])", user_input, re.IGNORECASE):
+                return name
+        # Se o operador nomeou explicitamente um executável ausente, preserve o nome
+        # para que a resposta informe ausência em vez de pedir ao modelo para adivinhar.
+        match = re.search(
+            r"\\b(?:identifique|identificar|localize|localizar|verifique|verificar)\\s+"
+            r"(?:a\\s+ferramenta\\s+|o\\s+execut[aá]vel\\s+|o\\s+|a\\s+)?"
+            r"([A-Za-z0-9][A-Za-z0-9._+\\-]{0,127})",
+            user_input, re.IGNORECASE,
+        )
+        return match.group(1).lower() if match else None
+
+    def _format_local_tool_identification(self, name: str, operation_id: str) -> str:
+        """Formata proveniência e disponibilidade sem iniciar a ferramenta consultada."""
+        if name not in self.executable_catalog:
+            return (
+                f"Ferramenta solicitada: {name}.\\n"
+                "Resultado: não consta no catálogo atual de executáveis do PATH.\\n"
+                "Nenhum binário foi executado."
+            )
+        result = self._execute_tool_intelligence({"name": name}, operation_id)
+        if not result.get("ok"):
+            return (
+                f"Ferramenta solicitada: {name}.\\n"
+                f"Não foi possível consultar os metadados locais: {result.get('error', 'erro não especificado')}\\n"
+                "Nenhum binário foi executado."
+            )
+        specialized = result.get("catalog_status") == "supported"
+        lines = [
+            f"Identificação local: {name}",
+            f"Caminho no PATH: {result.get('path') or 'não disponível'}",
+            f"Caminho real: {result.get('real_path') or 'não disponível'}",
+            f"Versão do pacote (dpkg): {result.get('version') or 'não encontrada nos metadados locais'}",
+            f"Pacote: {result.get('package') or 'não identificado'}",
+            f"Adaptador especializado: {'sim (' + str(result.get('capability')) + ')' if specialized else 'não'}",
+            f"Executor genérico: {'não necessário; adaptador especializado disponível' if specialized else 'sim; consta no catálogo atual'}",
+            f"Fontes consultadas: {', '.join(result.get('sources') or []) or 'somente catálogo de executáveis'}",
+            "Método: catálogo PATH + metadados dpkg/página man; o executável solicitado não foi iniciado.",
+            "Nenhuma varredura foi realizada.",
+        ]
+        return "\\n".join(lines)
+
     def _format_capability_inventory(self, user_input: str = "") -> str:
         """Apresenta o inventário e detalha executáveis citados pelo operador."""
         lines = ["Inventário de capacidades desta sessão", ""]
@@ -1330,6 +1388,21 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                           required_tool=required_tool, explicit_target=explicit_target,
                           inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
+
+        # Identificação de executável é consulta local determinística; não delegar ao LLM.
+        requested_local_tool = self._requested_local_tool_name(user_input)
+        if requested_local_tool:
+            self._last_operator_tool = None
+            self._last_operator_target = None
+            operation_id = str(uuid4())
+            answer = self._format_local_tool_identification(requested_local_tool, operation_id)
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record(
+                "assistant_response", content=answer,
+                status="local_tool_identification_reported",
+                operation_id=operation_id, operation_ids=[],
+            )
+            return answer
 
         # Inventário é informação local determinística: não delegar ao modelo.
         if self._is_capability_inventory_request(user_input):
