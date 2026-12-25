@@ -1642,6 +1642,49 @@ class TestAgentRuntime(unittest.TestCase):
             operation_ids=[],
         )
 
+    def test_model_can_inspect_discovered_tool_without_executing_it(self):
+        name = next(iter(self.runtime.executable_catalog))
+        self.runtime.client.chat.side_effect = [
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{
+                    "function": {
+                        "name": "inspect_local_tool",
+                        "arguments": {"name": name},
+                    }
+                }],
+            },
+            {
+                "role": "assistant",
+                "content": f"Consultei os metadados locais de {name}; nenhuma execução foi realizada.",
+            },
+        ]
+        intelligence = {
+            "name": name, "package": "example-package", "version": "1.0",
+            "sources": ["local_package_database"], "confidence": "medium",
+            "help_status": "not_executed_untrusted_binary",
+            "execution_performed": False,
+        }
+        with patch("agent.runtime.inspect_local_tool", return_value=intelligence) as inspect:
+            answer = self.runtime.handle_message(
+                f"Identifique a origem e a documentação local do executável {name}."
+            )
+        self.assertIn("nenhuma execução", answer)
+        inspect.assert_called_once()
+        self.runtime.executor.execute.assert_not_called()
+        definitions = self.runtime.client.chat.call_args_list[0].args[1]
+        names = [item["function"]["name"] for item in definitions]
+        self.assertIn("inspect_local_tool", names)
+        self.runtime.audit.record.assert_any_call(
+            "tool_intelligence_completed",
+            operation_id=ANY, name=name, package="example-package",
+            version="1.0", sources=["local_package_database"],
+            confidence="medium", man_page_found=False,
+            help_status="not_executed_untrusted_binary",
+            execution_performed=False,
+        )
+
     def test_tool_intelligence_only_inspects_current_catalog_and_is_cached(self):
         name = next(iter(self.runtime.executable_catalog))
         info = self.runtime.executable_catalog[name]
