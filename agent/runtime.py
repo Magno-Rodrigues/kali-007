@@ -934,14 +934,17 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         return "\n\n".join(part for part in parts if part)
 
     @staticmethod
+    @staticmethod
     def _is_capability_inventory_request(user_input: str) -> bool:
-        """Reconhece perguntas diretas sobre o inventário da sessão."""
+        """Reconhece pedidos de listagem do inventário sem consultar o modelo."""
         return bool(re.search(
-            r"\b(?:quais|que)\s+(?:s[aã]o\s+)?(?:as\s+)?"
-            r"(?:ferramentas|capacidades)\s+(?:est[aã]o\s+)?"
-            r"(?:dispon[ií]veis|descobertas)\b|"
-            r"\b(?:invent[aá]rio|listar)\s+(?:de\s+)?"
-            r"(?:ferramentas|capacidades)\b",
+            r"\\b(?:quais|que)\\s+(?:s[aã]o\\s+)?(?:as\\s+)?"
+            r"(?:ferramentas|capacidades)\\s+(?:est[aã]o\\s+)?"
+            r"(?:dispon[ií]veis|descobertas)\\b|"
+            r"\\b(?:invent[aá]rio|listar|liste|listem)\\s+(?:de\\s+)?"
+            r"(?:ferramentas|capacidades)\\b|"
+            r"\\b(?:liste|listem)\\s+(?:as\\s+)?"
+            r"(?:ferramentas|capacidades)\\s+(?:dispon[ií]veis|descobertas)\\b",
             user_input,
             re.IGNORECASE,
         ))
@@ -960,7 +963,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             lines.append("Ferramentas locais: nenhuma ferramenta com adaptador compatível foi descoberta.")
         lines.append("")
         informational = [name for name, item in self.executable_catalog.items() if item["status"] != "supported"]
-        lines.append(f"Executáveis descobertos para uso dinâmico pelo agente: {len(informational)}.")
+        lines.append(f"Executáveis sem adaptador especializado (executor genérico): {len(informational)}.")
         if informational:
             preview = informational[:40]
             lines.append("Nomes: " + ", ".join(preview) + (" …" if len(informational) > len(preview) else ""))
