@@ -37,14 +37,22 @@ def extract_host(target: str) -> str:
     return parsed.hostname.rstrip(".").lower()
 
 
-def target_is_allowed(target: str, allowed_targets: tuple[str, ...]) -> bool:
-    """Verifica se o host corresponde a uma entrada explícita da allowlist.
+def target_is_allowed(
+    target: str,
+    allowed_targets: tuple[str, ...],
+    engagement_scope: EngagementScope | None = None,
+) -> bool:
+    """Verifica se o host pertence à allowlist legada ou ao engagement ativo.
 
 Endereços IP são comparados com IPs ou redes CIDR. Nomes são comparados
-por igualdade ou limite de subdomínio, evitando correspondência parcial
-por substring. Uma entrada de escopo não autoriza nomes semelhantes.
+por igualdade ou limite de subdomínio. Quando há um engagement configurado,
+suas regras de host também são consideradas.
 """
     host = extract_host(target)
+    if engagement_scope is not None and any(
+        item.matches_host(host) for item in engagement_scope.targets
+    ):
+        return True
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
@@ -63,7 +71,8 @@ por substring. Uma entrada de escopo não autoriza nomes semelhantes.
 
 def authorize_operation(mode: OperationMode, risk: RiskLevel, target: str,
                         allowed_targets: tuple[str, ...],
-                        approved: bool | None = None) -> PolicyDecision:
+                        approved: bool | None = None,
+                        engagement_scope: EngagementScope | None = None) -> PolicyDecision:
     """Aplica primeiro o escopo e depois a regra do modo operacional.
 
 Alvos fora do escopo são negados em todos os modos. No modo manual, o
@@ -71,7 +80,7 @@ valor approved precisa refletir uma confirmação explícita do operador.
 A autonomia não altera a allowlist nem habilita ferramentas adicionais.
 """
     try:
-        in_scope = target_is_allowed(target, allowed_targets)
+        in_scope = target_is_allowed(target, allowed_targets, engagement_scope)
     except ValueError as exc:
         return PolicyDecision(False, str(exc))
     if not in_scope:
