@@ -53,6 +53,23 @@ class TestCommandRegistry(unittest.TestCase):
 
         self.assertEqual(properties["tool"]["enum"], ["http_head", "nmap"])
 
+    def test_dynamic_schema_exposes_discovered_executables_for_execution(self):
+        definitions = ollama_tool_definitions(
+            ["http_head"],
+            discovered_executables=["sqlmap", "burpsuite"],
+        )
+        dynamic = next(
+            item["function"] for item in definitions
+            if item["function"]["name"] == "run_discovered_tool"
+        )
+        properties = dynamic["parameters"]["properties"]
+        self.assertEqual(properties["name"]["enum"], ["burpsuite", "sqlmap"])
+        self.assertEqual(properties["arguments"]["type"], "array")
+        self.assertEqual(
+            dynamic["parameters"]["required"],
+            ["name", "target", "arguments"],
+        )
+
     def test_empty_discovery_exposes_no_execution_tool(self):
         self.assertEqual(ollama_tool_definitions([], internet_enabled=False), [])
 
