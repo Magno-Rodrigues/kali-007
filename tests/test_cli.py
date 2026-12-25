@@ -1,7 +1,29 @@
 """Testes da entrada de solicitações da CLI."""
 import unittest
 
-from agent.cli import _read_multiline_prompt
+from types import SimpleNamespace
+
+from agent.cli import _read_multiline_prompt, _scope_target_labels
+from security.engagement import EngagementScope
+
+
+class TestScopeTargetLabels(unittest.TestCase):
+    def test_lists_engagement_targets_when_legacy_allowlist_is_empty(self):
+        scope = EngagementScope.from_dict({
+            "engagement_id": "ENG-CLI",
+            "client": "Cliente",
+            "authorization_reference": "OS-CLI",
+            "targets": [{
+                "host": "app.example.org",
+                "protocols": ["tcp"],
+                "ports": [80, 443],
+            }],
+        })
+        configuration = SimpleNamespace(
+            allowed_targets=(),
+            engagement_scope=scope,
+        )
+        self.assertEqual(_scope_target_labels(configuration), ("app.example.org",))
 
 
 class TestMultilinePrompt(unittest.TestCase):
