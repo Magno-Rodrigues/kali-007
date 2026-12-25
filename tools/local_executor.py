@@ -144,37 +144,37 @@ def execute_local_task(executable_info: dict, arguments: Sequence[str], workspac
             raise ValueError(f"Limite inválido: {name}.")
     command = build_local_command(executable_info, arguments, workspace, bwrap_path)
     started = time.perf_counter()
-    process = subprocess.Popen(
-        command, shell=False, cwd="/", env={}, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
-        start_new_session=True,
-        preexec_fn=_resource_limiter(
-            cpu_seconds, memory_bytes, max_processes, max_open_files, max_file_bytes
-        ),
-    )
-    try:
-        stdout, stderr = process.communicate(timeout=timeout_seconds)
-        return LocalExecutionResult(
-            executable=executable_info["real_path"],
-            return_code=process.returncode,
-            stdout=stdout[-max_output_chars:],
-            stderr=stderr[-max_output_chars:],
-            timed_out=False,
-            duration_seconds=time.perf_counter() - started,
-            workspace="/workspace",
+    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+        process = subprocess.Popen(
+            command, shell=False, cwd="/", env={}, stdin=subprocess.DEVNULL,
+            stdout=stdout_file, stderr=stderr_file,
+            start_new_session=True,
+            preexec_fn=_resource_limiter(
+                cpu_seconds, memory_bytes, max_processes, max_open_files, max_file_bytes
+            ),
         )
-    except subprocess.TimeoutExpired:
+        timed_out = False
         try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        stdout, stderr = process.communicate()
+            process.wait(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+        def read_tail(stream):
+            stream.flush()
+            stream.seek(0, os.SEEK_END)
+            size = stream.tell()
+            stream.seek(max(0, size - max_output_chars))
+            return stream.read().decode("utf-8", errors="replace")
         return LocalExecutionResult(
             executable=executable_info["real_path"],
-            return_code=None,
-            stdout=stdout[-max_output_chars:],
-            stderr=stderr[-max_output_chars:],
-            timed_out=True,
+            return_code=None if timed_out else process.returncode,
+            stdout=read_tail(stdout_file),
+            stderr=read_tail(stderr_file),
+            timed_out=timed_out,
             duration_seconds=time.perf_counter() - started,
             workspace="/workspace",
         )
