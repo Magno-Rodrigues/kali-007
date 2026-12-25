@@ -132,9 +132,9 @@ O Burp continua opcional e selecionável por operação. O agente pode decidir u
 
 Rejeitada porque impede que uma instalação nova seja reconhecida sem alteração no projeto e transfere ao operador a manutenção do catálogo.
 
-### Executar qualquer binário com argumentos livres ou shell arbitrária
+### Executar executáveis descobertos com argv estruturado
 
-Rejeitada porque a descoberta não determina semântica, alvo, risco ou efeitos colaterais. Essa alternativa permitiria que conteúdo do modelo ou de documentação se transformasse em execução irrestrita, além de dificultar a atribuição de efeitos e a aplicação da allowlist.
+A decisão anterior de exigir adaptador individual foi superada pela implementação da Fase 4C e pela exigência operacional do operador de permitir o uso autônomo de ferramentas recém-instaladas. O runtime agora oferece `run_discovered_tool`, com nome restrito ao inventário atual, argumentos em lista (sem `shell=True`), alvo declarado, timeout, limite de saída, fingerprint e auditoria. Isso não equivale a uma sandbox: um executável descoberto roda com as permissões do usuário da Kali e pode iniciar processos auxiliares ou interpretar argumentos como comandos. A validação atual confere o alvo declarado, mas não inspeciona semanticamente todos os argumentos nem impõe egress por socket. Portanto, a trilha de auditoria registra o que foi solicitado e o comando iniciado, sem afirmar que todos os destinos efetivos foram limitados ao engagement. A decisão substitui o requisito de adaptador dedicado, não transforma `shell=True` ou uma string de comando shell em interface do executor.
 
 ### Depender exclusivamente de adaptadores escritos manualmente no runtime
 
@@ -316,7 +316,7 @@ O processo é iniciado diretamente na Kali, com argv separado e sem interpretaç
 
 ### 8.4 Engagement e auditoria
 
-O perfil de engagement continua sendo carregado pela configuração local e utilizado pela política da aplicação para reconhecer os alvos autorizados. O agente não altera o perfil: sua autonomia está na escolha e no encadeamento das ferramentas e parâmetros dentro do trabalho solicitado.
+O perfil de engagement continua sendo carregado pela configuração local e utilizado pela política da aplicação para reconhecer os alvos autorizados. O agente não altera o perfil: sua autonomia está na escolha e no encadeamento das ferramentas e parâmetros dentro do trabalho solicitado. A validação de escopo nesta etapa incide sobre o alvo declarado na chamada; não constitui enforcement de rede e não prova que todos os destinos acessados pela ferramenta correspondam ao alvo declarado.
 
 Cada operação mantém correlação por `operation_id` e registra a justificativa declarada pelo agente, a ferramenta escolhida, os argumentos, o alvo, a decisão da política e o resultado real do processo. A saída da ferramenta é evidência observada, não confirmação automática de impacto.
 
@@ -330,4 +330,4 @@ Cada operação mantém correlação por `operation_id` e registra a justificati
 - O agente analisa a saída e consegue selecionar ou trocar de ferramenta na etapa seguinte.
 - Timeout, código de saída, stdout, stderr e duração ficam registrados na auditoria.
 
-**Estado:** implementação inicial concluída e integrada ao runtime. A validação operacional na Kali ainda precisa ser executada.
+**Estado:** implementação inicial concluída e integrada ao runtime. O executor genérico roda com as permissões do usuário da Kali; a validação de escopo é feita sobre o alvo declarado, sem enforcement de egress por socket. A validação operacional na Kali ainda precisa ser executada.
