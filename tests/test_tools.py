@@ -92,7 +92,10 @@ class TestCommandRegistry(unittest.TestCase):
         )
 
     def test_empty_discovery_exposes_no_execution_tool(self):
-        self.assertEqual(ollama_tool_definitions([], internet_enabled=False), [])
+        self.assertEqual(
+            [item["function"]["name"] for item in ollama_tool_definitions([], internet_enabled=False)],
+            ["search_local_documentation"],
+        )
 
     def test_missing_tool_is_reported(self):
         with patch("tools.registry.shutil.which", return_value=None):
@@ -103,12 +106,12 @@ class TestCommandRegistry(unittest.TestCase):
     def test_web_research_tools_are_exposed_without_local_tools(self):
         definitions = ollama_tool_definitions([], internet_enabled=True)
         names = [item["function"]["name"] for item in definitions]
-        self.assertEqual(names, ["web_search", "web_fetch"])
+        self.assertEqual(names, ["search_local_documentation", "web_search", "web_fetch"])
 
     def test_web_research_tools_can_be_disabled(self):
         definitions = ollama_tool_definitions(["http_head"], internet_enabled=False)
         self.assertEqual([item["function"]["name"] for item in definitions],
-                         ["run_security_tool"])
+                         ["search_local_documentation", "run_security_tool"])
 
 
 if __name__ == "__main__":
