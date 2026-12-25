@@ -98,8 +98,17 @@ class TestLocalExecutor(unittest.TestCase):
     def test_nproc_limit_accounts_for_existing_uid_tasks(self):
         self.assertEqual(
             _calculate_nproc_soft_limit(258, 128, 31497),
-            388,
+            389,
         )
+
+
+    def test_nproc_limit_reserves_exact_additional_child_capacity(self):
+        for max_processes, expected in ((1, 262), (2, 263), (3, 264), (4, 265), (6, 267)):
+            with self.subTest(max_processes=max_processes):
+                self.assertEqual(
+                    _calculate_nproc_soft_limit(258, max_processes, 31497),
+                    expected,
+                )
 
     def test_nproc_limit_fails_when_inherited_hard_limit_is_insufficient(self):
         with self.assertRaisesRegex(ValueError, "RLIMIT_NPROC herdado"):
