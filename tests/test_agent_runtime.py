@@ -297,10 +297,13 @@ class TestAgentRuntime(unittest.TestCase):
             "sources": ["local_package_database"],
             "confidence": "medium", "execution_performed": False,
         }
-        with patch("agent.runtime.inspect_local_tool", return_value=metadata) as inspect:
+        with patch(
+            "agent.runtime.discover_executable_catalog",
+            return_value=self.runtime.executable_catalog.copy(),
+        ), patch("agent.runtime.inspect_local_tool", return_value=metadata) as inspect:
             answer = self.runtime.handle_message(
-                "Identifique o SQLMap e informe caminho, versão nos metadados locais, "
-                "adaptador especializado e executor genérico. Não execute o SQLMap."
+                "Informe caminho, versão nos metadados locais, adaptador especializado "
+                "e executor genérico para SQLMap. Não execute o SQLMap."
             )
         self.assertIn("Caminho no PATH: /usr/bin/sqlmap", answer)
         self.assertIn("Caminho real: /usr/share/sqlmap/sqlmap.py", answer)
