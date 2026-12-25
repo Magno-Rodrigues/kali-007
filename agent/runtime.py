@@ -1442,7 +1442,6 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     "assistant_response",
                     content=answer,
                     operation_ids=operation_ids,
-                    plan_id=plan_id,
                 )
                 return answer
 
