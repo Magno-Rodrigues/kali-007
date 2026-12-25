@@ -961,7 +961,9 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             r"metadados|ferramenta)\b",
             user_input, re.IGNORECASE,
         )
-        if not intent or not detail:
+        # Perguntas estruturadas por campos (caminho/versão/adaptador) também
+        # são identificação, mesmo que o início da frase tenha sido omitido.
+        if not detail:
             return None
         # Resolve pelo catálogo atual, sem depender do modelo nem da prévia de 40 nomes.
         for name in sorted(self.executable_catalog, key=len, reverse=True):
