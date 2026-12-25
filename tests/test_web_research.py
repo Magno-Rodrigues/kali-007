@@ -20,7 +20,7 @@ class TestWebResearch(unittest.TestCase):
         with self.assertRaises(WebResearchError):
             search_web(" ", api_key="tvly-test")
         with self.assertRaises(WebResearchError):
-            search_web("x" * 301, api_key="tvly-test")
+            search_web("x" * 2001, api_key="tvly-test")
 
     @patch("tools.web_research._search_duckduckgo_html", return_value=[
         {"title": "Official docs", "url": "https://example.org/docs", "snippet": "Reference"}
