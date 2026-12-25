@@ -968,7 +968,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         # a prévia alfabética de 40 itens não é evidência de ausência.
         mentioned = [
             name for name in self.executable_catalog
-            if re.search(r"(?<![\\w.-])" + re.escape(name) + r"(?![\\w.-])", user_input, re.IGNORECASE)
+            if re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", user_input, re.IGNORECASE)
         ]
         if mentioned:
             lines.append("")
@@ -984,7 +984,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         else:
             # Uma solicitação que nomeia um binário ausente deve ser distinguida
             # de uma lista truncada; não alegar que o PATH foi pesquisado por nome.
-            requested = re.findall(r"\\b(?:identifique|localize|verifique)\\s+(?:o\\s+)?execut[aá]vel\\s+([\\w.-]+)", user_input, re.IGNORECASE)
+            requested = re.findall(r"\b(?:identifique|localize|verifique)\s+(?:o\s+)?execut[aá]vel\s+([\w.-]+)", user_input, re.IGNORECASE)
             if requested:
                 lines.append("")
                 lines.append("Executáveis solicitados:")
