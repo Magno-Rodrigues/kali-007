@@ -89,6 +89,58 @@ class TestAgentRuntime(unittest.TestCase):
             network="native",
         )
 
+    def test_model_can_select_and_execute_discovered_tool_through_runtime(self):
+        self.runtime.mode = OperationMode.AUTO
+        catalog = {
+            "sqlmap": {
+                "path": "/usr/bin/sqlmap",
+                "real_path": "/usr/bin/sqlmap",
+                "fingerprint": "1:2:3:4:5",
+                "capability": "",
+                "status": "discovered",
+            }
+        }
+        self.runtime.executable_catalog = catalog
+        self.runtime.client.chat.side_effect = [
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{
+                    "function": {
+                        "name": "run_discovered_tool",
+                        "arguments": {
+                            "name": "sqlmap",
+                            "target": "http://192.168.56.102/",
+                            "arguments": ["-u", "{target}", "--batch"],
+                            "rationale": "Avaliar parâmetros HTTP identificados.",
+                        },
+                    }
+                }],
+            },
+            {"role": "assistant", "content": "A ferramenta concluiu a etapa e retornou evidência."},
+        ]
+        self.runtime.executor.execute_discovered_tool.return_value = SimpleNamespace(
+            command=("/usr/bin/sqlmap", "-u", "http://192.168.56.102/", "--batch"),
+            return_code=0, stdout="parameter test completed", stderr="",
+            timed_out=False, duration_seconds=1.25,
+        )
+
+        with patch("agent.runtime.discover_executable_catalog", return_value=catalog), \
+             patch("agent.runtime.compare_executable_catalog", return_value={
+                 "added": [], "removed": [], "changed": [],
+             }):
+            answer = self.runtime.handle_message(
+                "Avalie os parâmetros HTTP do alvo 192.168.56.102."
+            )
+
+        self.assertIn("sqlmap", answer)
+        self.runtime.executor.execute_discovered_tool.assert_called_once()
+        definitions = self.runtime.client.chat.call_args_list[0].args[1]
+        self.assertIn(
+            "run_discovered_tool",
+            [item["function"]["name"] for item in definitions],
+        )
+
     def test_discovered_tool_accepts_host_from_engagement_without_legacy_allowlist(self):
         from dataclasses import replace
         from security.engagement import EngagementScope
