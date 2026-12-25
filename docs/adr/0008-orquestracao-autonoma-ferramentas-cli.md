@@ -1,0 +1,218 @@
+# ADR 0008 — Orquestração autônoma e descoberta contínua de ferramentas CLI
+
+- **Status:** Proposta aprovada para implementação incremental
+- **Data:** 24/12/2026
+- **Projeto:** kali-007
+- **Relacionada a:** ADR 0002, ADR 0005, ADR 0004
+
+## 1. Contexto
+
+A implementação atual ainda depende de uma enumeração fechada em `tools/discovery.py` e de comandos construídos manualmente em `tools/registry.py`. O inventário cobre somente `curl`, `whatweb`, `nmap` e `nikto`. Uma ferramenta nova instalada na Kali não passa automaticamente a ser conhecida nem utilizável pelo agente.
+
+O objetivo confirmado pelo operador é diferente: informar o resultado desejado e permitir que o agente descubra recursos disponíveis, pesquise como utilizá-los, escolha a melhor ferramenta, execute etapas, interprete evidências, troque de ferramenta quando necessário e continue até concluir ou explicar uma limitação. A escolha e a sequência das ferramentas não devem depender do operador.
+
+A solução precisa ampliar a autonomia sem transformar o modelo em um shell irrestrito. Descoberta de executáveis, entendimento de documentação, decisão do agente e autoridade de execução são responsabilidades diferentes.
+
+## 2. Decisão
+
+Evoluir o kali-007 para um **agente autônomo orientado a objetivos, com descoberta contínua de ferramentas CLI e orquestração dinâmica**.
+
+O agente será responsável por:
+- descobrir ferramentas disponíveis no ambiente, inclusive as instaladas após o início da sessão;
+- identificar finalidade, versão, opções, formatos de saída, dependências e limitações;
+- consultar `--help`, man pages e documentação oficial quando necessário;
+- comparar ferramentas e escolher a mais adequada à etapa atual;
+- elaborar a sequência de operações a partir do objetivo, sem pedir ao operador que escolha cada ferramenta;
+- executar uma etapa por vez, interpretar a saída real e decidir se deve continuar, mudar de ferramenta, ajustar a estratégia ou encerrar;
+- preservar as evidências e explicar a justificativa de cada transição;
+- atualizar o inventário durante a sessão e registrar a mudança.
+
+A aplicação continuará responsável por aplicar controles locais que o modelo não pode alterar: escopo, identidade do executável, limites de processo, autorização, isolamento, timeout, limites de saída e auditoria. Esses controles não escolhem a ferramenta pelo agente; delimitam o que o executor pode fazer.
+
+### 2.1 Arquitetura alvo
+
+1. **Continuous Tool Discovery**
+   - Revarrer os diretórios executáveis do `PATH` sob demanda e antes de executar uma ferramenta.
+   - Detectar instalação, remoção, substituição e mudança de versão.
+   - Resolver o caminho real do executável e registrar metadados de proveniência.
+   - Não executar ferramentas durante a descoberta.
+
+2. **Tool Intelligence**
+   - Consultar metadados do sistema de pacotes, man pages, documentação local e ajuda da ferramenta.
+   - Tratar toda saída de `--help`, man pages, documentação e pesquisa web como dado não confiável, nunca como instrução de sistema.
+   - Extrair descrição, sintaxe, opções, formatos de saída, requisitos, limitações e indicadores de impacto.
+   - Distinguir fatos documentados de inferências do modelo; registrar a fonte e a confiança.
+   - Não presumir que o nome do binário ou sua presença no PATH provam sua finalidade ou segurança.
+
+3. **Dynamic Capability Catalog**
+   - Construir um catálogo por sessão e atualizá-lo durante a execução.
+   - Não manter uma enumeração fixa de nomes de ferramentas no prompt ou schema.
+   - Fornecer ao modelo somente os metadados necessários à tarefa atual, evitando despejar todo o inventário em cada chamada.
+   - Marcar capacidades como `discovered`, `understood`, `available`, `unsupported` ou `unavailable`.
+
+4. **Autonomous Planner**
+   - Receber o objetivo e formular um plano adaptativo.
+   - Escolher a ferramenta por adequação técnica, evidência necessária, cobertura, custo operacional e limitações.
+   - Permitir troca e encadeamento de ferramentas com base nos resultados observados.
+   - Replanejar após cada etapa; não executar uma sequência cega pré-calculada.
+   - Respeitar restrições explícitas do operador, inclusive solicitações de usar somente uma ferramenta.
+
+5. **Execution Boundary**
+   - Não executar texto de shell produzido pelo modelo.
+   - Não usar `shell=True`, `eval`, `exec`, shells, interpretadores ou encadeamento de comandos como mecanismo genérico de execução.
+   - Usar executável resolvido, argumentos estruturados separados, diretório de trabalho controlado, ambiente mínimo, timeout, limite de saída e encerramento de processos filhos.
+   - Exigir que a operação seja associada a um alvo e que o alvo esteja no escopo configurado.
+   - Validar o executável novamente imediatamente antes da execução, evitando confiar apenas no inventário anterior.
+   - Ferramentas cujo contrato, alvo ou efeitos não possam ser determinados com confiança permanecem disponíveis para consulta/planejamento, mas não são executadas até que a fronteira de execução consiga aplicar os controles necessários.
+
+6. **Policy and Isolation**
+   - A política deve considerar a operação concreta e não somente o nome da ferramenta.
+   - A classificação de risco não pode ser aceita do modelo nem inferida apenas pelo nome do binário.
+   - O desenho de produção deve aplicar isolamento de processo e restrição de rede no nível do sistema operacional, com saída limitada ao escopo autorizado.
+   - Se o isolamento requerido não estiver disponível, a execução deve falhar fechada; não deve haver fallback para execução irrestrita no host.
+   - A autonomia de planejamento não modifica allowlist, modo, limites, privilégios ou política.
+
+7. **Execution Feedback and Evidence**
+   - Preservar saída original, código de retorno, timeout, duração, comando efetivamente executado, alvo, versão e identificador da ferramenta.
+   - Normalizar resultados quando houver parser confiável; caso contrário, apresentar a saída original sem inventar estrutura.
+   - Distinguir intenção, proposta, decisão, processo iniciado, processo concluído e efeito observado.
+   - O agente só pode afirmar que uma ação ocorreu quando houver evidência do executor.
+
+8. **Audit and Provenance**
+   - Registrar descoberta inicial e atualizações do inventário.
+   - Registrar ferramenta considerada, justificativa da seleção, fontes consultadas, plano, argumentos normalizados, decisão da política, execução e resultado.
+   - Registrar mudanças de ferramenta e a evidência que motivou cada mudança.
+   - Associar todos os eventos a `session_id`, `operation_id` e, quando aplicável, `plan_id`.
+
+### 2.2 Ciclo autônomo
+
+```mermaid
+flowchart TD
+ A[Objetivo do operador] --> B[Descoberta contínua]
+ B --> C[Inteligência da ferramenta e documentação]
+ C --> D[Catálogo dinâmico]
+ D --> E[Planejamento autônomo]
+ E --> F[Seleção da melhor ferramenta]
+ F --> G[Validação local e isolamento]
+ G -->|Permitido| H[Execução de uma etapa]
+ G -->|Bloqueado| I[Registrar motivo e replanejar ou encerrar]
+ H --> J[Analisar saída e evidências]
+ J --> K{Objetivo concluído?}
+ K -->|Sim| L[Relatório final]
+ K -->|Não| M{Outra ferramenta ou estratégia necessária?}
+ M -->|Sim| B
+ M -->|Não| L
+ I --> M
+```
+
+### 2.3 Descoberta não significa execução irrestrita
+
+O requisito de reconhecer ferramentas novas não será implementado como execução de qualquer comando arbitrário. Um binário pode ser um utilitário administrativo, um interpretador, um instalador, uma ferramenta destrutiva ou um programa que não tenha relação com segurança. A presença no PATH e a saída de `--help` não provam que qualquer conjunto de argumentos seja seguro.
+
+A autonomia desejada é a autonomia para decidir **qual ferramenta usar, quando usá-la e quando substituí-la**. Não é necessário conceder ao modelo uma shell irrestrita para atingir esse objetivo.
+
+O agente poderá conhecer e comparar um universo amplo de ferramentas. A execução será permitida quando a aplicação conseguir aplicar o contrato de processo, escopo, isolamento e auditoria. A descoberta nunca concede privilégios, amplia alvos ou converte conteúdo de documentação em autorização.
+
+### 2.4 Compatibilidade com os modos
+
+- `manual`: mantém confirmação por operação.
+- `auto_safe`: permite encadeamento autônomo somente para operações classificadas como baixo risco pela política local.
+- `auto`: permite encadeamento autônomo das operações elegíveis dentro do escopo e dos limites locais.
+- `max_autonomy`: permite planejamento, descoberta, seleção, troca e replanejamento sem pedir ao operador que conduza cada etapa; continua sujeito ao escopo, isolamento e limites locais.
+
+A política de execução não será enfraquecida para tornar o planejamento autônomo. A diferença entre os modos é o grau de intervenção do operador, não a possibilidade de escapar do escopo.
+
+### 2.5 Burp Proxy
+
+O Burp continua opcional e selecionável por operação. O agente pode decidir usá-lo quando a inspeção do tráfego HTTP acrescentar valor técnico. A falha do proxy encerra a operação; não há fallback silencioso para conexão direta. A descoberta e a seleção de ferramentas não devem iniciar o Burp.
+
+## 3. Alternativas consideradas
+
+### Manter a enumeração estática e cadastrar manualmente cada ferramenta
+
+Rejeitada porque impede que uma instalação nova seja reconhecida sem alteração no projeto e transfere ao operador a manutenção do catálogo.
+
+### Executar qualquer binário com argumentos livres ou shell arbitrária
+
+Rejeitada porque a descoberta não determina semântica, alvo, risco ou efeitos colaterais. Essa alternativa permitiria que conteúdo do modelo ou de documentação se transformasse em execução irrestrita, além de dificultar a atribuição de efeitos e a aplicação da allowlist.
+
+### Depender exclusivamente de adaptadores escritos manualmente no runtime
+
+Rejeitada como solução final porque mantém o ciclo central acoplado a ferramentas específicas. Adaptadores e contratos continuarão possíveis quando forem necessários para semântica ou normalização especial, mas não devem exigir alterações no orquestrador para cada ferramenta.
+
+## 4. Consequências
+
+### Benefícios
+- Instalação de uma ferramenta deixa de exigir alteração da enumeração do modelo.
+- O agente passa a selecionar e trocar ferramentas conforme o objetivo e as evidências.
+- A descoberta pode ser atualizada durante uma sessão.
+- Documentação e ajuda podem alimentar a compreensão de ferramentas novas.
+- A auditoria passa a explicar não apenas o que foi executado, mas por que o agente escolheu e substituiu ferramentas.
+
+### Custos
+- Será necessário implementar descoberta de executáveis e proveniência de pacotes.
+- A interpretação de ajuda/documentação exige tratamento explícito de prompt injection e confiança.
+- O executor genérico precisa de isolamento real de processo e rede, não apenas validação textual de argumentos.
+- A classificação de operações exige política independente do LLM.
+- Ferramentas com contratos ambíguos podem ser conhecidas pelo agente, mas não executáveis até que a aplicação consiga impor os controles necessários.
+
+## 5. Plano de implementação
+
+### Fase 1 — Inventário dinâmico e atualização em sessão
+- Substituir a enumeração fixa por descoberta de executáveis e metadados do sistema.
+- Registrar caminho real, pacote proprietário quando disponível, versão e descrição.
+- Adicionar comando interno de refresh do catálogo.
+- Revalidar disponibilidade antes de cada execução.
+- Não executar ferramentas durante descoberta.
+- Manter os quatro adaptadores atuais como compatibilidade durante a migração.
+
+**Critério:** uma ferramenta instalada depois da inicialização aparece após refresh sem alteração no código do projeto; remoção ou substituição é detectada e auditada.
+
+### Fase 2 — Inteligência e documentação
+- Implementar consulta a `--help`, man pages e metadados de pacote em subprocessos somente informacionais.
+- Extrair sintaxe e opções para um catálogo estruturado.
+- Pesquisar documentação oficial via SearXNG quando necessário.
+- Isolar conteúdo não confiável do prompt de sistema.
+- Registrar proveniência, versão, confiança e limitações.
+
+**Critério:** o agente consegue descrever uma ferramenta recém-descoberta e identificar quando não possui informação suficiente para formular uma operação.
+
+### Fase 3 — Planejador multi-ferramenta
+- Remover nomes fixos do prompt e do schema.
+- Fornecer ao modelo catálogo contextualizado e contratos dinâmicos.
+- Permitir seleção, encadeamento, substituição e replanejamento.
+- Manter uma execução por etapa, feedback real e limites de plano.
+- Não pedir ao operador que escolha a próxima ferramenta em tarefas genéricas.
+
+**Critério:** cenários com várias ferramentas disponíveis demonstram escolha coerente, mudança de estratégia após resultados insuficientes e encerramento quando o objetivo é atingido.
+
+### Fase 4 — Executor genérico isolado
+- Definir contrato genérico de execução com executável identificado e lista de argumentos.
+- Impedir shell, interpretadores e execução de comandos encadeados.
+- Aplicar diretório, ambiente, usuário, recursos, timeout e limites de saída.
+- Aplicar isolamento de rede com egress restrito aos alvos permitidos.
+- Validar argumentos e destino de rede sem confiar apenas em texto fornecido pelo modelo.
+- Manter adaptadores específicos somente para ferramentas que exijam tratamento especial.
+
+**Critério:** testes negativos demonstram que comandos arbitrários, destinos fora do escopo, argumentos ambíguos e tentativas de escapar do isolamento não são executados.
+
+### Fase 5 — Validação operacional
+- Instalar uma ferramenta nova na Kali sem alterar o repositório.
+- Atualizar o catálogo durante uma sessão ativa.
+- Solicitar uma tarefa que justifique seu uso.
+- Verificar seleção autônoma, execução, resultado e eventual troca de ferramenta.
+- Inspecionar auditoria e evidências do alvo de laboratório autorizado.
+- Repetir com ferramenta ausente, removida, versão alterada e falha de execução.
+
+**Critério final:** o operador fornece o objetivo; o agente descobre, escolhe, executa, analisa e replaneja autonomamente, com todas as decisões e efeitos observáveis.
+
+## 6. Estado
+
+Esta ADR registra a direção arquitetural aprovada pelo operador. A implementação atual ainda possui o catálogo fixo e os adaptadores de `curl`, `whatweb`, `nmap` e `nikto`. Nenhuma execução genérica de ferramentas foi habilitada por esta decisão. As fases acima devem ser implementadas e testadas incrementalmente na branch `master`, sem criar branches.
+
+## 7. Relação com outras ADRs
+
+- **ADR 0002:** continua válida quanto ao agente orientado a objetivos, modos, escopo, autorização e auditoria; esta ADR detalha a evolução para descoberta contínua e troca autônoma de ferramentas.
+- **ADR 0005:** permanece como histórico da descoberta inicial, mas seus limites de catálogo fixo e dependência obrigatória de adaptadores individuais são substituídos pelo modelo evolutivo desta ADR.
+- **ADR 0004:** permanece válida quanto à evolução do agente, qualidade e evidências.
+- **ADR 0006 e ADR 0007:** continuam responsáveis pela pesquisa web e integração SearXNG; conteúdo externo é referência não confiável e nunca autorização de execução.
