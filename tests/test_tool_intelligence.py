@@ -18,22 +18,20 @@ class TestToolIntelligence(unittest.TestCase):
             "status": "discovered",
         }
 
-    @patch("tools.intelligence.shutil.which", return_value=None)
     @patch("tools.intelligence.subprocess.run")
-    def test_never_executes_discovered_binary(self, run, which):
+    def test_never_executes_discovered_binary(self, run):
         result = inspect_local_tool("example-tool", self.info, man_roots=())
         self.assertFalse(result["execution_performed"])
         self.assertEqual(result["help_status"], "not_executed_untrusted_binary")
         run.assert_not_called()
 
-    @patch("tools.intelligence.shutil.which", return_value="/usr/bin/dpkg-query")
     @patch("tools.intelligence.subprocess.run")
-    def test_reads_package_owner_and_version_using_dpkg_query(self, run, which):
+    def test_reads_package_owner_and_version_using_dpkg_query(self, run):
         run.side_effect = [
             Mock(returncode=0, stdout="example-package: /usr/bin/example-tool\n", stderr=""),
             Mock(returncode=0, stdout="example-package\t1.2.3-4\tExample utility description\n", stderr=""),
         ]
-        result = inspect_local_tool("example-tool", self.info, man_roots=())
+        result = inspect_local_tool("example-tool", self.info, man_roots=(), dpkg_query_path="/usr/bin/dpkg-query")
         self.assertEqual(result["package"], "example-package")
         self.assertEqual(result["version"], "1.2.3-4")
         self.assertEqual(result["package_description"], "Example utility description")
@@ -44,8 +42,7 @@ class TestToolIntelligence(unittest.TestCase):
             self.assertIn("timeout", call.kwargs)
         self.assertTrue(all(call.args[0][0] == "/usr/bin/dpkg-query" for call in run.call_args_list))
 
-    @patch("tools.intelligence.shutil.which", return_value=None)
-    def test_reads_plain_man_page_without_running_man_or_pager(self, which):
+    def test_reads_plain_man_page_without_running_man_or_pager(self):
         with tempfile.TemporaryDirectory() as directory:
             man_dir = Path(directory) / "man1"
             man_dir.mkdir()
@@ -56,8 +53,7 @@ class TestToolIntelligence(unittest.TestCase):
         self.assertIn("example-tool - sample utility", result["man_page_excerpt"])
         self.assertFalse(result["execution_performed"])
 
-    @patch("tools.intelligence.shutil.which", return_value=None)
-    def test_reads_compressed_man_page(self, which):
+    def test_reads_compressed_man_page(self):
         with tempfile.TemporaryDirectory() as directory:
             man_dir = Path(directory) / "man8"
             man_dir.mkdir()
@@ -67,17 +63,15 @@ class TestToolIntelligence(unittest.TestCase):
             result = inspect_local_tool("example-tool", self.info, man_roots=(directory,))
         self.assertIn("admin utility", result["man_page_excerpt"])
 
-    @patch("tools.intelligence.shutil.which", return_value=None)
-    def test_rejects_unsafe_names_and_unvalidated_paths(self, which):
+    def test_rejects_unsafe_names_and_unvalidated_paths(self):
         with self.assertRaises(ValueError):
             inspect_local_tool("../evil", self.info)
         invalid = {**self.info, "real_path": "relative/tool"}
         with self.assertRaises(ValueError):
             inspect_local_tool("example-tool", invalid)
 
-    @patch("tools.intelligence.shutil.which", return_value="/usr/bin/dpkg-query")
     @patch("tools.intelligence.subprocess.run", side_effect=__import__("subprocess").TimeoutExpired("dpkg-query", 4))
-    def test_package_query_timeout_is_handled(self, run, which):
-        result = inspect_local_tool("example-tool", self.info, man_roots=())
+    def test_package_query_timeout_is_handled(self, run):
+        result = inspect_local_tool("example-tool", self.info, man_roots=(), dpkg_query_path="/usr/bin/dpkg-query")
         self.assertEqual(result["sources"], [])
         self.assertFalse(result["execution_performed"])
