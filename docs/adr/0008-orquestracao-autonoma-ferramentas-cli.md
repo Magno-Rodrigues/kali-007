@@ -190,14 +190,30 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 **Critério:** testes demonstram encadeamento e troca autônoma entre capacidades, justificativa correlacionada, feedback real e auditoria de replanejamento. A Fase 3 opera com os adaptadores executáveis existentes; a execução de ferramentas recém-descobertas depende da Fase 4.
 
 ### Fase 4 — Executor genérico isolado
-- Definir contrato genérico de execução com executável identificado e lista de argumentos.
-- Impedir shell, interpretadores e execução de comandos encadeados.
-- Aplicar diretório, ambiente, usuário, recursos, timeout e limites de saída.
-- Aplicar isolamento de rede com egress restrito aos alvos permitidos.
-- Validar argumentos e destino de rede sem confiar apenas em texto fornecido pelo modelo.
-- Manter adaptadores específicos somente para ferramentas que exijam tratamento especial.
 
-**Critério:** testes negativos demonstram que comandos arbitrários, destinos fora do escopo, argumentos ambíguos e tentativas de escapar do isolamento não são executados.
+#### Fase 4A — Sondagem documental isolada (implementada)
+- Adicionar `probe_local_tool` para consultar somente `--help` e `--version` de executáveis descobertos.
+- Executar via `bubblewrap` com `--unshare-all`, filesystem raiz somente leitura, diretórios pessoais e `/run` mascarados, `/tmp` efêmero, ambiente mínimo, timeout e saída limitada.
+- Revalidar caminho real e fingerprint imediatamente antes da execução.
+- Não aceitar argumentos livres, shell, comandos encadeados ou outros parâmetros.
+- Falhar sem fallback quando `bubblewrap` estiver ausente ou não passar na validação.
+- Auditar início, conclusão e bloqueio da sonda, distinguindo execução documental de execução operacional.
+
+**Critério 4A:** testes verificam isolamento de rede, filesystem somente leitura, validação de identidade, timeout, limite de saída, rejeição de argumentos e ausência de fallback.
+
+#### Fase 4B — Execução genérica de tarefas locais (pendente)
+- Definir contratos estruturados a partir de documentação, com argumentos tipados e sem shell.
+- Classificar efeitos e capacidades sem confiar na classificação declarada pelo modelo.
+- Permitir execução somente quando a sandbox limitar filesystem, privilégios, recursos e processos filhos de forma verificável.
+- Fornecer ao agente capacidades descobertas e documentadas sem cadastrar adaptadores no runtime.
+
+#### Fase 4C — Execução genérica de operações de rede (pendente)
+- Implementar isolamento de rede com egress efetivamente restrito ao alvo autorizado por operação.
+- Não considerar `--unshare-all` uma solução para operações que precisam de rede: essa opção desabilita a rede da sandbox.
+- Validar destino real, redirecionamentos, resolução DNS e conexões subsequentes no limite de rede, não apenas nos argumentos iniciais.
+- Manter adaptadores específicos somente para ferramentas que exijam semântica ou integração especial, como proxy Burp.
+
+**Critério geral:** testes negativos demonstram que comandos arbitrários, destinos fora do escopo, argumentos ambíguos, acesso fora do filesystem permitido e tentativas de escapar do isolamento não são executados.
 
 ### Fase 5 — Validação operacional
 - Instalar uma ferramenta nova na Kali sem alterar o repositório.
