@@ -1642,5 +1642,47 @@ class TestAgentRuntime(unittest.TestCase):
             operation_ids=[],
         )
 
+    def test_tool_intelligence_only_inspects_current_catalog_and_is_cached(self):
+        name = next(iter(self.runtime.executable_catalog))
+        info = self.runtime.executable_catalog[name]
+        expected = {
+            "name": name, "fingerprint": info["fingerprint"],
+            "package": "example-package", "version": "1.0",
+            "sources": ["local_package_database"], "confidence": "medium",
+            "help_status": "not_executed_untrusted_binary",
+            "execution_performed": False,
+        }
+        with patch("agent.runtime.inspect_local_tool", return_value=expected) as inspect:
+            first = self.runtime._execute_tool_intelligence({"name": name}, "op-1")
+            second = self.runtime._execute_tool_intelligence({"name": name}, "op-2")
+        self.assertTrue(first["ok"])
+        self.assertTrue(second["ok"])
+        self.assertFalse(first["cache_hit"])
+        self.assertTrue(second["cache_hit"])
+        inspect.assert_called_once_with(name, info)
+        self.runtime.audit.record.assert_any_call(
+            "tool_intelligence_completed", operation_id="op-1", name=name,
+            package="example-package", version="1.0",
+            sources=["local_package_database"], confidence="medium",
+            man_page_found=False, help_status="not_executed_untrusted_binary",
+            execution_performed=False,
+        )
+
+    def test_tool_intelligence_rejects_names_outside_catalog(self):
+        result = self.runtime._execute_tool_intelligence({"name": "not-installed"}, "op-1")
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+        self.runtime.audit.record.assert_any_call(
+            "tool_intelligence_blocked", operation_id="op-1",
+            name="not-installed", reason="executable_not_in_current_catalog",
+        )
+
+    def test_tool_intelligence_rejects_extra_arguments(self):
+        name = next(iter(self.runtime.executable_catalog))
+        result = self.runtime._execute_tool_intelligence({"name": name, "command": "--help"}, "op-1")
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -169,8 +169,9 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 **Critério:** uma ferramenta instalada depois da inicialização aparece após refresh sem alteração no código do projeto; remoção ou substituição é detectada e auditada.
 
 ### Fase 2 — Inteligência e documentação
-- Implementar consulta a `--help`, man pages e metadados de pacote em subprocessos somente informacionais.
-- Extrair sintaxe e opções para um catálogo estruturado.
+- Consultar páginas man locais e metadados do gerenciador de pacotes sem iniciar o executável inspecionado.
+- Não executar automaticamente `--help` ou `--version` de binários recém-descobertos: esses parâmetros não tornam um programa desconhecido seguro. A coleta dessas saídas fica condicionada à futura fronteira de isolamento da Fase 4 ou a uma origem explicitamente confiável.
+- Extrair sintaxe e opções documentadas para um catálogo estruturado, preservando a fonte e sinalizando lacunas.
 - Pesquisar documentação oficial via SearXNG quando necessário.
 - Isolar conteúdo não confiável do prompt de sistema.
 - Registrar proveniência, versão, confiança e limitações.
