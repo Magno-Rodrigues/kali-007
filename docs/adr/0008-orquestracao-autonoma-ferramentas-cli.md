@@ -2,7 +2,7 @@
 
 - **Status:** Proposta aprovada para implementação incremental
 - **Data:** 24/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 - **Relacionada a:** ADR 0002, ADR 0005, ADR 0004
 
 ## 1. Contexto
@@ -15,7 +15,7 @@ A solução precisa ampliar a autonomia sem transformar o modelo em um shell irr
 
 ## 2. Decisão
 
-Evoluir o kali-007 para um **agente autônomo orientado a objetivos, com descoberta contínua de ferramentas CLI e orquestração dinâmica**.
+Evoluir o caramelo para um **agente autônomo orientado a objetivos, com descoberta contínua de ferramentas CLI e orquestração dinâmica**.
 
 O agente será responsável por:
 - descobrir ferramentas disponíveis no ambiente, inclusive as instaladas após o início da sessão;
