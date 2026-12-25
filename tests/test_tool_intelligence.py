@@ -37,7 +37,7 @@ class TestToolIntelligence(unittest.TestCase):
                 "example-package: /usr/bin/example-tool\n"
                 "example-package: /usr/bin/second-tool\n"
             ), stderr=""),
-            Mock(returncode=0, stdout="example-package\t1.2.3-4\n", stderr=""),
+            Mock(returncode=0, stdout="example-package\t1.2.3-4\tnetwork scanner for security auditing\n", stderr=""),
         ]
         result = inspect_local_tool_inventory(catalog, man_roots=(), dpkg_query_path="/usr/bin/dpkg-query")
         self.assertEqual(set(result), {"example-tool", "second-tool"})
