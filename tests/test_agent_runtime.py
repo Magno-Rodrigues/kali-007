@@ -109,8 +109,6 @@ class TestAgentRuntime(unittest.TestCase):
                     "function": {
                         "name": "run_discovered_tool",
                         "arguments": {
-                            "name": "sqlmap",
-                            "target": "http://192.168.56.102/",
                             "arguments": ["-u", "{target}", "--batch"],
                             "rationale": "Avaliar parâmetros HTTP identificados.",
                         },
@@ -130,7 +128,7 @@ class TestAgentRuntime(unittest.TestCase):
                  "added": [], "removed": [], "changed": [],
              }):
             answer = self.runtime.handle_message(
-                "Avalie os parâmetros HTTP do alvo 192.168.56.102."
+                "Use apenas sqlmap para avaliar os parâmetros HTTP do alvo 192.168.56.102."
             )
 
         self.assertIn("sqlmap", answer)
