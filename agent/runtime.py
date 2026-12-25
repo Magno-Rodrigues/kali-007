@@ -22,7 +22,8 @@ from tools.discovery import (
     discover_executable_catalog,
 )
 from tools.executor import ToolExecutor
-from tools.intelligence import inspect_local_tool, inspect_local_tool_inventory\nfrom tools.documentation import classify_tool_security_relevance, search_local_documentation
+from tools.intelligence import inspect_local_tool, inspect_local_tool_inventory
+from tools.documentation import classify_tool_security_relevance, search_local_documentation
 from tools.sandbox import SandboxUnavailableError, probe_local_tool as run_sandboxed_probe
 from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
 from tools.web_research import WebResearchError, fetch_web_page, search_web
