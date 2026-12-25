@@ -17,8 +17,8 @@ from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Re
 USER_AGENT = "kali-007/1.0 (+read-only security research)"
 TAVILY_SEARCH_ENDPOINT = "https://api.tavily.com/search"
 DUCKDUCKGO_HTML_ENDPOINT = "https://html.duckduckgo.com/html/"
-MAX_QUERY_CHARS = 300
-MAX_RESULTS = 5
+MAX_QUERY_CHARS = 2_000
+MAX_RESULTS = 20
 MAX_PAGE_BYTES = 1_000_000
 MAX_PAGE_CHARS = 12_000
 TIMEOUT_SECONDS = 15
@@ -383,7 +383,7 @@ def search_web(query: str, max_results: int = MAX_RESULTS, *, api_key: str | Non
 
 
 def fetch_web_page(url: str) -> dict:
-    """Lê uma página pública com limites de rede, tamanho e extração de texto."""
+    """Lê qualquer URL HTTP(S) pública com limites de rede, tamanho e extração de texto."""
     safe_url = _validate_public_url(url)
     request = Request(
         safe_url,
