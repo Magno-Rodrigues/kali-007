@@ -9,6 +9,7 @@ import shutil
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from security.engagement import EngagementScope
 from security.policy import RiskLevel, extract_host, target_is_allowed
 
 
@@ -43,7 +44,8 @@ def _web_url(target: str) -> str:
 
 def build_command(tool_name: str, arguments: dict,
                   allowed_targets: tuple[str, ...],
-                  proxy_url: str | None = None) -> tuple[list[str], str, RiskLevel]:
+                  proxy_url: str | None = None,
+                  engagement_scope: EngagementScope | None = None) -> tuple[list[str], str, RiskLevel]:
     """Valida ferramenta, alvo e escopo antes de construir os argumentos.
 
 Cada ramo define uma lista de argumentos fixa para a ferramenta. O alvo é
@@ -58,7 +60,7 @@ registro, não da resposta do modelo.
     target = arguments.get("target")
     if not isinstance(target, str) or not target.strip():
         raise ValueError("O argumento 'target' é obrigatório.")
-    if not target_is_allowed(target, allowed_targets):
+    if not target_is_allowed(target, allowed_targets, engagement_scope):
         raise ValueError("O alvo solicitado não pertence ao escopo autorizado.")
     risk = TOOL_SPECS[tool_name].risk
     if tool_name == "http_head":
