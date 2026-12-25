@@ -72,7 +72,7 @@ def _iter_document_files(roots):
                 lowered = filename.lower()
                 if lowered.endswith((".gz", ".xz", ".bz2")):
                     lowered = lowered.rsplit(".", 1)[0]
-                if Path(lowered).suffix in TEXT_SUFFIXES or "/man" in str(path):
+                if (Path(lowered).suffix in TEXT_SUFFIXES or "/man" in str(path)\n                        or lowered.startswith(("readme", "changelog", "changes", "news", "copyright", "install"))):
                     yield path
 
 
