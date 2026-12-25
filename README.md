@@ -8,6 +8,7 @@ Agente CLI local para reconhecimento e análise de segurança em laboratórios a
 - Ollama acessível pela Kali.
 - Nmap, WhatWeb, curl e Nikto instalados conforme a operação.
 - Burp Suite Community Edition para inspeção opcional do tráfego HTTP.
+- `bubblewrap` (`bwrap`) recomendado para sondar `--help`/`--version` de ferramentas descobertas em sandbox; sem ele, essas sondas não são executadas.
 - Nenhuma dependência Python externa.
 
 ## Início rápido
