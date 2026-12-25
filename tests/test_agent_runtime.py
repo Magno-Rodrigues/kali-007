@@ -257,6 +257,29 @@ class TestAgentRuntime(unittest.TestCase):
             operation_ids=[],
         )
 
+    def test_capability_inventory_reports_a_named_generic_executable(self):
+        self.runtime.executable_catalog["sqlmap"] = {
+            "path": "/usr/bin/sqlmap",
+            "real_path": "/usr/share/sqlmap/sqlmap.py",
+            "fingerprint": "test-fingerprint",
+            "capability": "",
+            "status": "discovered",
+        }
+
+        answer = self.runtime.handle_message(
+            "Liste as ferramentas descobertas nesta sessão. Identifique o SQLMap e informe "
+            "o caminho do executável, se possui adaptador especializado e se está disponível "
+            "pelo executor genérico. Não execute nenhuma ferramenta."
+        )
+
+        self.assertIn("sqlmap", answer)
+        self.assertIn("caminho no PATH: /usr/bin/sqlmap", answer)
+        self.assertIn("caminho real: /usr/share/sqlmap/sqlmap.py", answer)
+        self.assertIn("adaptador especializado: não", answer)
+        self.assertIn("executor genérico: sim", answer)
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+
     def test_runtime_uses_explicit_searxng_provider_and_configured_endpoint(self):
         from dataclasses import replace
         configuration = replace(
