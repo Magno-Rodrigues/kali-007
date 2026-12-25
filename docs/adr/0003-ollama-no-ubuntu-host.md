@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O kali-007 executa na Kali Guest e consome a API de um Ollama hospedado no Ubuntu Host. A configuração padrão do agente aponta para `http://192.168.56.1:11435`, endereço do host na rede host-only do VirtualBox.
+O caramelo executa na Kali Guest e consome a API de um Ollama hospedado no Ubuntu Host. A configuração padrão do agente aponta para `http://192.168.56.1:11435`, endereço do host na rede host-only do VirtualBox.
 
 A instância Ollama do host é executada em container Docker. Uma falha no estado de rede de um container anterior deixou a porta declarada em `HostConfig.PortBindings`, mas sem endpoint efetivo em `NetworkSettings`; a API não respondia apesar de o processo Ollama e os modelos locais estarem disponíveis.
 
