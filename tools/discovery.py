@@ -1,8 +1,9 @@
 """Descoberta contínua de executáveis e capacidades com adaptadores conhecidos.
 
 Encontrar um binário no PATH registra disponibilidade, mas não concede
-permissão para executá-lo. Somente capacidades com adaptador e política
-explícitos são expostas como operações executáveis.
+permissão por si só. O runtime expõe executáveis descobertos para seleção
+autônoma via executor genérico, além das capacidades com adaptadores
+especializados. A autorização de cada chamada continua no runtime/política.
 """
 import os
 import shutil
