@@ -211,7 +211,7 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 
 ## 6. Estado
 
-Esta ADR registra a direção arquitetural aprovada pelo operador. A implementação atual ainda possui o catálogo fixo e os adaptadores de `curl`, `whatweb`, `nmap` e `nikto`. Nenhuma execução genérica de ferramentas foi habilitada por esta decisão. As fases acima devem ser implementadas e testadas incrementalmente na branch `master`, sem criar branches.
+Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 2 estão implementadas: descoberta contínua de executáveis e inteligência local baseada em metadados/páginas man. A Fase 3 está implementada incrementalmente: o runtime mantém um plano por solicitação, registra seleções, justificativas declaradas, resultados e mudanças de capacidade, e permite que o modelo escolha a etapa seguinte após receber feedback. O padrão é de 32 rodadas configuráveis. A execução operacional ainda usa os quatro adaptadores (`curl`, `whatweb`, `nmap` e `nikto`); o executor genérico para ferramentas recém-descobertas permanece pendente na Fase 4. Todas as alterações continuam sendo feitas diretamente na branch `master`, sem criar branches.
 
 ## 7. Relação com outras ADRs
 
