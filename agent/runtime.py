@@ -992,6 +992,61 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         ]
         return "\n".join(lines)
 
+    def _format_full_executable_inventory(self) -> str:
+        """Gera inventário completo de PATH e metadados sem iniciar binários."""
+        try:
+            metadata = inspect_local_tool_inventory(self.executable_catalog)
+        except (OSError, ValueError) as exc:
+            self.audit.record("executable_inventory_metadata_failed", error=str(exc), execution_performed=False)
+            return f"Não foi possível concluir o inventário completo: {exc}"
+
+        names = sorted(self.executable_catalog)
+        specialized_count = sum(1 for item in self.executable_catalog.values() if item.get("status") == "supported")
+        complete_metadata = sum(1 for item in metadata.values() if len(item.get("sources", [])) == 2)
+        partial_metadata = len(names) - complete_metadata
+        lines = [
+            "INVENTÁRIO COMPLETO DE EXECUTÁVEIS DO PATH",
+            "Escopo: todos os executáveis descobertos nos diretórios PATH desta sessão.",
+            "Método: catálogo PATH + consulta em lote ao banco dpkg + leitura de páginas man.",
+            "Segurança: nenhum executável inventariado foi iniciado; nenhuma varredura foi realizada.",
+            "", "RESUMO",
+            f"Total de executáveis encontrados: {len(names)}",
+            f"Executáveis identificados no catálogo: {len(names)}",
+            f"Com adaptador especializado: {specialized_count}",
+            f"Disponíveis pelo executor genérico: {len(names)}",
+            f"Com metadados completos (pacote e página man): {complete_metadata}",
+            f"Com metadados incompletos: {partial_metadata}",
+            "", "INVENTÁRIO DETALHADO",
+            "Legenda: adaptador = integração especializada; genérico = consta no catálogo de run_discovered_tool.",
+            "",
+        ]
+        for name in names:
+            item = metadata.get(name, {})
+            specialized = item.get("catalog_status") == "supported"
+            sources = ", ".join(item.get("sources") or []) or "nenhuma fonte confirmada"
+            lines.extend([
+                f"[{name}]",
+                f"  PATH: {item.get('path') or 'não identificado'}",
+                f"  Real: {item.get('real_path') or 'não identificado'}",
+                f"  Versão: {item.get('version') or 'não encontrada nos metadados locais'}",
+                f"  Pacote: {item.get('package') or 'não identificado'}",
+                f"  Adaptador especializado: {'sim (' + str(item.get('capability')) + ')' if specialized else 'não'}",
+                "  Executor genérico: sim; consta no catálogo atual",
+                f"  Página man: {item.get('man_page_path') or 'não localizada'}",
+                f"  Fontes: {sources}",
+                f"  Confiança dos metadados: {item.get('confidence', 'não avaliada')}",
+                "  Executado: não",
+                "",
+            ])
+        self.audit.record(
+            "assistant_response", content="Inventário completo de executáveis gerado.",
+            status="full_executable_inventory_reported", executable_count=len(names),
+            specialized_count=specialized_count, generic_executor_count=len(names),
+            complete_metadata_count=complete_metadata, partial_metadata_count=partial_metadata,
+            execution_performed=False, operation_ids=[],
+        )
+        return "\n".join(lines)
+
     def _format_capability_inventory(self, user_input: str = "") -> str:
         """Apresenta o inventário e detalha executáveis citados pelo operador."""
         lines = ["Inventário de capacidades desta sessão", ""]
