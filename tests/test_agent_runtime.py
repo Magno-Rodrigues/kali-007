@@ -385,7 +385,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(runtime.web_search_provider, "searxng")
         search.assert_called_once_with(
             "official documentation",
-            max_results=5,
+            max_results=20,
             api_key=None,
             provider="searxng",
             searxng_url="http://127.0.0.1:8080",
@@ -394,7 +394,7 @@ class TestAgentRuntime(unittest.TestCase):
             "web_search_started",
             operation_id="operation-searxng",
             query="official documentation",
-            max_results=5,
+            max_results=20,
             provider="searxng",
             read_only=True,
         )
