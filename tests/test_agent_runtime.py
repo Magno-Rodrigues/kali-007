@@ -266,11 +266,15 @@ class TestAgentRuntime(unittest.TestCase):
             "status": "discovered",
         }
 
-        answer = self.runtime.handle_message(
-            "Liste as ferramentas descobertas nesta sessão. Identifique o SQLMap e informe "
-            "o caminho do executável, se possui adaptador especializado e se está disponível "
-            "pelo executor genérico. Não execute nenhuma ferramenta."
-        )
+        with patch(
+            "agent.runtime.discover_executable_catalog",
+            return_value=self.runtime.executable_catalog.copy(),
+        ):
+            answer = self.runtime.handle_message(
+                "Liste as ferramentas descobertas nesta sessão. Identifique o SQLMap e informe "
+                "o caminho do executável, se possui adaptador especializado e se está disponível "
+                "pelo executor genérico. Não execute nenhuma ferramenta."
+            )
 
         self.assertIn("sqlmap", answer)
         self.assertIn("caminho no PATH: /usr/bin/sqlmap", answer)
