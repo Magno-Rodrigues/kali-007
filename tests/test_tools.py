@@ -27,6 +27,27 @@ class TestCommandRegistry(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_command("nmap", {"target": "192.168.56.103"}, ("192.168.56.102",))
 
+    def test_specialized_tool_accepts_engagement_target_without_legacy_allowlist(self):
+        from security.engagement import EngagementScope
+
+        scope = EngagementScope.from_dict({
+            "engagement_id": "ENG-001",
+            "client": "Cliente",
+            "authorization_reference": "OS-001",
+            "targets": [{
+                "host": "app.example.org",
+                "protocols": ["tcp"],
+                "ports": [80, 443],
+            }],
+        })
+        with patch("tools.registry.shutil.which", return_value="/usr/bin/curl"):
+            command, target, _ = build_command(
+                "http_head", {"target": "https://app.example.org/"},
+                (), engagement_scope=scope,
+            )
+        self.assertEqual(target, "https://app.example.org/")
+        self.assertEqual(command[0], "/usr/bin/curl")
+
     def test_extra_arguments_cannot_change_command(self):
         with patch("tools.registry.shutil.which", return_value="/usr/bin/nmap"):
             command, _, _ = build_command(
