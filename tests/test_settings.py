@@ -269,6 +269,7 @@ class TestEngagementConfiguration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
             path.write_text(
+                '[scope]\\nallowed_targets = []\\n'
                 '[engagement]\\n'
                 'engagement_id = "ENG-CLIENT-001"\\n'
                 'client = "Cliente Exemplo"\\n'
@@ -318,6 +319,16 @@ class TestEngagementConfiguration(unittest.TestCase):
             path.write_text('[engagement]\\nengagement_id = "ENG-001"\\nunknown = true\\n',
                             encoding="utf-8")
             with self.assertRaisesRegex(ConfigurationError, "Parâmetros desconhecidos"):
+                load_settings(path, environ={})
+
+
+
+
+    def test_empty_legacy_scope_is_allowed_only_with_complete_engagement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text('[scope]\\nallowed_targets = []\\n', encoding="utf-8")
+            with self.assertRaisesRegex(ConfigurationError, "perfil completo"):
                 load_settings(path, environ={})
 
 
