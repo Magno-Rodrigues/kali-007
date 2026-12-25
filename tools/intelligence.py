@@ -108,7 +108,7 @@ def _package_metadata(real_path: str, dpkg_query: str | None) -> dict:
         return {}
     try:
         metadata = subprocess.run(
-            [dpkg_query, "-W", "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\t" + "$" + "{Description}\\n", package],
+            [dpkg_query, "-W", "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\n", package],
             shell=False, capture_output=True, text=True, errors="replace",
             timeout=PACKAGE_TIMEOUT_SECONDS, check=False, cwd="/", env=MINIMAL_ENV,
         )
@@ -239,7 +239,6 @@ def inspect_local_tool_inventory(
                         versions[fields[0]] = {
                             "package": fields[0],
                             **({"version": fields[1]} if len(fields) > 1 and fields[1] else {}),
-                            **({"package_description": fields[2].splitlines()[0][:500]} if len(fields) > 2 and fields[2] else {}),
                             "package_source": "dpkg-query",
                         }
 
