@@ -401,4 +401,4 @@ Os testes deverão usar alvos de laboratório controlados e, posteriormente, um 
 6. Adicionar testes de DNS, redirects, IPv6, portas, protocolos e bypass.
 7. Integrar ao runtime e à seleção autônoma somente após os critérios de aceitação.
 
-**Estado:** decisão arquitetural registrada; implementação da Fase 4C ainda não iniciada. O executor local da Fase 4B permanece separado e não será usado para executar ferramentas que precisam de rede.
+**Estado:** decisão arquitetural registrada. O modelo imutável inicial de engagement foi criado em `security/engagement.py`, com testes em `tests/test_engagement_scope.py`; ele valida destinos IP/CIDR/domínio, protocolos e portas e não realiza resolução DNS nem execução de rede. Ainda não está conectado ao carregamento de configuração, à política ou ao runtime. O gateway de egress e a execução genérica de rede ainda não foram implementados. O executor local da Fase 4B permanece separado e não será usado para executar ferramentas que precisam de rede.
