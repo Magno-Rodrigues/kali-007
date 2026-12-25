@@ -207,8 +207,8 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 - Adicionar `tools/local_executor.py` com `build_local_command` e `execute_local_task`.
 - Aceitar somente argv estruturado (lista de strings), sem shell, com limites de quantidade e tamanho dos argumentos.
 - Revalidar caminho real e fingerprint do executável imediatamente antes da execução.
-- Desabilitar rede via `--unshare-all`; montar a raiz do host como somente leitura e expor um workspace explícito como único diretório de dados gravável (além dos pseudo-filesystems isolados `/dev` e `/proc`).
-- Não criar `tmpfs` graváveis em `/tmp`, `/home`, `/root`, `/run` ou outros caminhos; ferramentas devem usar `/workspace` para arquivos temporários e resultados.
+- Desabilitar rede via `--unshare-all`; montar a raiz do host como somente leitura e expor um workspace explícito sobre o ponto de montagem `/tmp` como único diretório de dados gravável (além dos pseudo-filesystems isolados `/dev` e `/proc`).
+- Não criar `tmpfs` graváveis em `/tmp`, `/home`, `/root`, `/run` ou outros caminhos. Como a raiz do host é montada somente leitura, usar o diretório `/tmp` já existente como ponto de montagem do workspace explícito: o bind substitui seu conteúdo visível dentro da sandbox, e somente o diretório host fornecido pela aplicação permanece gravável. Ferramentas devem usar `/tmp` para arquivos temporários e resultados.
 - Mascarar arquivos sensíveis e remover capabilities no namespace.
 - Aplicar limites POSIX de CPU, memória, processos, descritores, tamanho de arquivo e core dumps; aplicar timeout ao grupo de processos.
 - Considerar que `RLIMIT_NPROC` é contabilizado por UID real no Linux, não por execução: contabilizar as threads já existentes para o UID e reservar headroom para a tarefa antes de iniciar o Bubblewrap, sem definir um limite inferior ao uso atual.
