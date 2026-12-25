@@ -93,3 +93,15 @@ def test_scope_snapshot_is_immutable():
         scope.engagement_id = "CHANGED"
     with pytest.raises(AttributeError):
         scope.targets[0].value = "other.test"
+
+
+def test_url_scheme_and_explicit_port_must_match_effective_endpoint():
+    scope = _scope([{
+        "host": "example.test",
+        "protocols": ["tcp"],
+        "ports": [80, 443, 8080],
+    }])
+    assert not scope.allows_endpoint("https://example.test", "tcp", 80)
+    assert not scope.allows_endpoint("http://example.test:8080", "tcp", 80)
+    assert not scope.allows_endpoint("https://example.test", "udp", 443)
+    assert scope.allows_endpoint("http://example.test:8080", "tcp", 8080)
