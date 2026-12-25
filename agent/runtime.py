@@ -81,6 +81,7 @@ nunca inferidas de uma resposta textual do modelo.
             if capability_lines
             else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
+        self._capability_context = capability_context
         provider_labels = {
             "tavily": "Tavily Search API",
             "duckduckgo_html": "DuckDuckGo HTML (sem chave de API)",
@@ -147,6 +148,20 @@ nunca inferidas de uma resposta textual do modelo.
         }
         self.executable_catalog = current_catalog
         self.available_tools = current_capabilities
+        capability_lines = [
+            f"- {name}: {details['description']} (risco {details['risk']}; executável {details['executable']})"
+            for name, details in current_capabilities.items()
+        ]
+        new_context = (
+            "Capacidades descobertas nesta sessão:\\n" + "\\n".join(capability_lines) + "\\n"
+            if capability_lines
+            else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\\n"
+        )
+        if new_context != self._capability_context:
+            self.messages[0]["content"] = self.messages[0]["content"].replace(
+                self._capability_context, new_context
+            )
+            self._capability_context = new_context
         if any(changes.values()) or any(capability_changes.values()):
             self.audit.record(
                 "executable_catalog_refreshed",
