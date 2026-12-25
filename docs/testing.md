@@ -187,6 +187,8 @@ Os testes de `tools/web_research.py` e `AgentRuntime` devem validar:
 - timeout, tamanho máximo e truncamento são respeitados;
 - desabilitar `internet.enabled` remove as ferramentas web do schema e bloqueia chamadas;
 - o runtime registra pesquisa, fontes, leitura, falhas e bloqueios;
-- o agente pode pesquisar, ler uma fonte retornada e continuar o raciocínio em ciclos subsequentes sem executar ferramentas locais.
+- o agente pode pesquisar, ler uma fonte retornada e continuar o raciocínio em ciclos subsequentes sem executar ferramentas locais;
+- o planejador correlaciona seleção, justificativa, resultado e replanejamento entre ferramentas;
+- o agente troca de ferramenta após feedback real e não classifica uma etapa bloqueada como execução concluída.
 
 A pesquisa web é somente leitura e não solicita aprovação manual individual. Essa exceção não se aplica a instalação de software, alteração local ou operações contra alvos.
