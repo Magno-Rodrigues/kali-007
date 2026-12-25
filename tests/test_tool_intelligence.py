@@ -49,6 +49,35 @@ class TestToolIntelligence(unittest.TestCase):
         self.assertEqual(run.call_args_list[1].args[0][1], "-W")
         self.assertTrue(all(call.kwargs["shell"] is False for call in run.call_args_list))
         self.assertEqual(read_man.call_count, 2)
+    @patch("tools.intelligence._read_man_page", return_value=(None, None))
+    @patch("tools.intelligence._trusted_dpkg_query", return_value=None)
+    def test_bulk_inventory_accepts_valid_posix_names_without_man_page_lookup(self, trusted_query, read_man):
+        from tools.intelligence import inspect_local_tool_inventory
+        unusual = {
+            "path": "/usr/bin/[",
+            "real_path": "/usr/bin/[",
+            "fingerprint": "1:2:3:4:5",
+            "capability": "",
+            "status": "discovered",
+        }
+        catalog = {
+            "[": unusual,
+            "tool with spaces": {
+                "path": "/opt/tools/tool with spaces",
+                "real_path": "/opt/tools/tool with spaces",
+                "fingerprint": "2:3:4:5:6",
+                "capability": "",
+                "status": "discovered",
+            },
+        }
+        result = inspect_local_tool_inventory(catalog, man_roots=())
+        self.assertEqual(set(result), {"[", "tool with spaces"})
+        self.assertFalse(result["["]["execution_performed"])
+        self.assertFalse(result["tool with spaces"]["execution_performed"])
+        self.assertEqual(result["["]["sources"], [])
+        self.assertEqual(read_man.call_count, 2)
+        trusted_query.assert_called_once_with()
+
     @patch("tools.intelligence._trusted_dpkg_query", return_value=None)
     @patch("tools.intelligence.subprocess.run")
     def test_never_executes_discovered_binary(self, run, trusted_query):
