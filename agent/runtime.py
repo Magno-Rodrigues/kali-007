@@ -949,8 +949,8 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             re.IGNORECASE,
         ))
 
-    def _format_capability_inventory(self) -> str:
-        """Apresenta capacidades descobertas sem depender de uma inferência do modelo."""
+    def _format_capability_inventory(self, user_input: str = "") -> str:
+        """Apresenta o inventário e detalha executáveis citados pelo operador."""
         lines = ["Inventário de capacidades desta sessão", ""]
         if self.available_tools:
             lines.append("Ferramentas locais:")
@@ -964,6 +964,32 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         lines.append("")
         informational = [name for name, item in self.executable_catalog.items() if item["status"] != "supported"]
         lines.append(f"Executáveis sem adaptador especializado (executor genérico): {len(informational)}.")
+        # Se o operador nomear um executável, mostre sua entrada completa;
+        # a prévia alfabética de 40 itens não é evidência de ausência.
+        mentioned = [
+            name for name in self.executable_catalog
+            if re.search(r"(?<![\\w.-])" + re.escape(name) + r"(?![\\w.-])", user_input, re.IGNORECASE)
+        ]
+        if mentioned:
+            lines.append("")
+            lines.append("Executáveis solicitados:")
+            for name in mentioned:
+                item = self.executable_catalog[name]
+                specialized = item.get("status") == "supported"
+                lines.append(f"- {name}:")
+                lines.append(f"  caminho no PATH: {item.get('path', 'não informado')}")
+                lines.append(f"  caminho real: {item.get('real_path', 'não informado')}")
+                lines.append(f"  adaptador especializado: {'sim (' + item.get('capability', '') + ')' if specialized else 'não'}")
+                lines.append(f"  executor genérico: {'não necessário; adaptador especializado disponível' if specialized else 'sim; executável consta no catálogo atual'}")
+        else:
+            # Uma solicitação que nomeia um binário ausente deve ser distinguida
+            # de uma lista truncada; não alegar que o PATH foi pesquisado por nome.
+            requested = re.findall(r"\\b(?:identifique|localize|verifique)\\s+(?:o\\s+)?execut[aá]vel\\s+([\\w.-]+)", user_input, re.IGNORECASE)
+            if requested:
+                lines.append("")
+                lines.append("Executáveis solicitados:")
+                for name in requested:
+                    lines.append(f"- {name}: não consta no catálogo atual do PATH.")
         if informational:
             preview = informational[:40]
             lines.append("Nomes: " + ", ".join(preview) + (" …" if len(informational) > len(preview) else ""))
@@ -1307,7 +1333,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
 
         # Inventário é informação local determinística: não delegar ao modelo.
         if self._is_capability_inventory_request(user_input):
-            answer = self._format_capability_inventory()
+            answer = self._format_capability_inventory(user_input)
             self.messages.append({"role": "assistant", "content": answer})
             self.audit.record(
                 "assistant_response",
