@@ -17,6 +17,7 @@ class TestSettings(unittest.TestCase):
         self.assertFalse(result.ollama_think)
         self.assertEqual(result.allowed_targets, ("192.168.56.102",))
         self.assertEqual(result.max_history_turns, 6)
+        self.assertEqual(result.max_turns, 32)
         self.assertEqual(result.max_input_chars, 100000)
         self.assertIsNone(result.tavily_api_key)
 
