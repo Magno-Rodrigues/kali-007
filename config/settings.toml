@@ -13,7 +13,7 @@ timeout_seconds = 300
 
 [agent]
 # manual, auto_safe, auto ou max_autonomy.
-default_mode = "manual"
+default_mode = "max_autonomy"
 # Máximo de ciclos do modelo por solicitação.
 max_turns = 32
 # Quantidade máxima de solicitações anteriores mantidas no contexto.
