@@ -58,7 +58,7 @@ class TestCommandRegistry(unittest.TestCase):
         self.assertNotIn("id", command)
 
     def test_tool_schema_exposes_optional_burp_selection(self):
-        definition = ollama_tool_definitions()[0]["function"]
+        definition = next(item["function"] for item in ollama_tool_definitions() if item["function"]["name"] == "run_security_tool")
         properties = definition["parameters"]["properties"]
 
         self.assertIn("use_burp", properties)
@@ -69,7 +69,7 @@ class TestCommandRegistry(unittest.TestCase):
         )
 
     def test_model_schema_contains_only_discovered_capabilities(self):
-        definition = ollama_tool_definitions(["http_head", "nmap"])[0]["function"]
+        definition = next(item["function"] for item in ollama_tool_definitions(["http_head", "nmap"]) if item["function"]["name"] == "run_security_tool")
         properties = definition["parameters"]["properties"]
 
         self.assertEqual(properties["tool"]["enum"], ["http_head", "nmap"])
