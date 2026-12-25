@@ -124,6 +124,42 @@ def ollama_tool_definitions(available_tools=None, internet_enabled: bool = True,
         definitions.append({
             "type": "function",
             "function": {
+                "name": "run_discovered_tool",
+                "description": (
+                    "Executa uma ferramenta instalada e descoberta na Kali, escolhida autonomamente. "
+                    "Informe o nome exato do executável, o alvo e os argumentos como lista de strings. "
+                    "Use {target} no argumento que recebe o alvo; se não usar o marcador, o alvo será "
+                    "acrescentado ao final. A execução usa a rede normal da Kali e não usa shell."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "enum": executable_names,
+                            "description": "Nome exato de um executável presente no inventário atual."
+                        },
+                        "target": {
+                            "type": "string",
+                            "description": "IP, hostname, rede ou URL do alvo da operação."
+                        },
+                        "arguments": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Argumentos da ferramenta em elementos separados; use {target} para inserir o alvo."
+                        },
+                        "rationale": {
+                            "type": "string",
+                            "description": "Justificativa técnica breve para a seleção da ferramenta e dos argumentos."
+                        }
+                    },
+                    "required": ["name", "target", "arguments"]
+                }
+            }
+        })
+        definitions.append({
+            "type": "function",
+            "function": {
                 "name": "inspect_local_tool",
                 "description": (
                     "Consulta metadados locais, pacote e página man de um executável já descoberto. "
