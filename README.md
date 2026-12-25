@@ -64,7 +64,7 @@ A OWASP Broken Web Applications (OWASPBWA) é um alvo de laboratório opcional. 
 
 Edite `[scope].allowed_targets` para incluir somente ativos controlados ou com autorização explícita. Estar na rede local, por si só, não concede autorização.
 
-O kali-007 descobre no início da sessão quais executáveis dos adaptadores suportados estão disponíveis no PATH. O inventário encontrado é enviado ao modelo e o schema de ferramentas é filtrado dinamicamente; capacidades ausentes não são oferecidas. Atualmente os adaptadores internos cobrem `curl` (HTTP HEAD), `whatweb` (identificação web), `nmap` (TCP e serviços nos 100 principais ports) e `nikto` (verificações web de risco médio). O agente escolhe a capacidade em função do objetivo, sem exigir que o operador escolha uma ferramenta. A presença de outros binários no sistema não os torna automaticamente executáveis: novas ferramentas exigem adaptadores validados. Os comandos são construídos localmente como argumentos separados; o modelo nunca fornece uma linha de shell.
+**Estado atual:** a implementação ainda descobre somente os quatro adaptadores internos (`curl`, `whatweb`, `nmap` e `nikto`) no início da sessão. Uma ferramenta recém-instalada ainda não fica automaticamente executável pelo agente. A evolução aprovada para descoberta contínua, inteligência de ferramentas, seleção/troca autônoma e execução genérica isolada está especificada na [ADR 0008 — Orquestração autônoma e descoberta contínua de ferramentas CLI](docs/adr/0008-orquestracao-autonoma-ferramentas-cli.md). A ADR define a arquitetura-alvo e as fases de implementação; não representa funcionalidades já entregues.
 
 ### Pesquisa técnica autônoma na internet
 
@@ -111,6 +111,7 @@ Consulte a estratégia em [docs/testing.md](docs/testing.md).
 - [ADR 0005 — Descoberta dinâmica de capacidades](docs/adr/0005-descoberta-dinamica-de-capacidades.md)
 - [ADR 0006 — Pesquisa web independente de provedor](docs/adr/0006-pesquisa-web-independente-de-provedor.md)
 - [ADR 0007 — Integração SearXNG como provedor configurável](docs/adr/0007-integracao-searxng.md)
+- [ADR 0008 — Orquestração autônoma e descoberta contínua de ferramentas CLI](docs/adr/0008-orquestracao-autonoma-ferramentas-cli.md)
 
 ## Limitações do MVP
 
