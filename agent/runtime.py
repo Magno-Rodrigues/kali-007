@@ -953,26 +953,26 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         """Resolve uma ferramenta citada em pedido explícito de identificação local."""
         intent = re.search(
             r"\b(?:identifique|identificar|localize|localizar|verifique|verificar|"
-            r"informe|informar|mostre|mostrar)\\b",
+            r"informe|informar|mostre|mostrar)\b",
             user_input, re.IGNORECASE,
         )
         detail = re.search(
-            r"\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\\s+gen[eé]rico|"
-            r"metadados|ferramenta)\\b",
+            r"\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\s+gen[eé]rico|"
+            r"metadados|ferramenta)\b",
             user_input, re.IGNORECASE,
         )
         if not intent or not detail:
             return None
         # Resolve pelo catálogo atual, sem depender do modelo nem da prévia de 40 nomes.
         for name in sorted(self.executable_catalog, key=len, reverse=True):
-            if re.search(r"(?<![\\w.-])" + re.escape(name) + r"(?![\\w.-])", user_input, re.IGNORECASE):
+            if re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", user_input, re.IGNORECASE):
                 return name
         # Se o operador nomeou explicitamente um executável ausente, preserve o nome
         # para que a resposta informe ausência em vez de pedir ao modelo para adivinhar.
         match = re.search(
-            r"\b(?:identifique|identificar|localize|localizar|verifique|verificar)\\s+"
-            r"(?:a\\s+ferramenta\\s+|o\\s+execut[aá]vel\\s+|o\\s+|a\\s+)?"
-            r"([A-Za-z0-9][A-Za-z0-9._+\\-]{0,127})",
+            r"\b(?:identifique|identificar|localize|localizar|verifique|verificar)\s+"
+            r"(?:a\s+ferramenta\s+|o\s+execut[aá]vel\s+|o\s+|a\s+)?"
+            r"([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})",
             user_input, re.IGNORECASE,
         )
         return match.group(1).lower() if match else None
@@ -989,7 +989,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         if not result.get("ok"):
             return (
                 f"Ferramenta solicitada: {name}.\n"
-                f"Não foi possível consultar os metadados locais: {result.get('error', 'erro não especificado')}\\n"
+                f"Não foi possível consultar os metadados locais: {result.get('error', 'erro não especificado')}\n"
                 "Nenhum binário foi executado."
             )
         specialized = result.get("catalog_status") == "supported"
@@ -1005,7 +1005,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             "Método: catálogo PATH + metadados dpkg/página man; o executável solicitado não foi iniciado.",
             "Nenhuma varredura foi realizada.",
         ]
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def _format_capability_inventory(self, user_input: str = "") -> str:
         """Apresenta o inventário e detalha executáveis citados pelo operador."""
