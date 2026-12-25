@@ -18,6 +18,37 @@ class TestToolIntelligence(unittest.TestCase):
             "status": "discovered",
         }
 
+    @patch("tools.intelligence._read_man_page", return_value=(None, None))
+    @patch("tools.intelligence.subprocess.run")
+    def test_bulk_inventory_reads_all_package_metadata_without_running_tools(self, run, read_man):
+        from tools.intelligence import inspect_local_tool_inventory
+        catalog = {
+            "example-tool": {**self.info},
+            "second-tool": {
+                "path": "/usr/bin/second-tool",
+                "real_path": "/usr/bin/second-tool",
+                "fingerprint": "6:7:8:9:10",
+                "capability": "",
+                "status": "discovered",
+            },
+        }
+        run.side_effect = [
+            Mock(returncode=0, stdout=(
+                "example-package: /usr/bin/example-tool\\n"
+                "example-package: /usr/bin/second-tool\\n"
+            ), stderr=""),
+            Mock(returncode=0, stdout="example-package\\t1.2.3-4\\n", stderr=""),
+        ]
+        result = inspect_local_tool_inventory(catalog, man_roots=(), dpkg_query_path="/usr/bin/dpkg-query")
+        self.assertEqual(set(result), {"example-tool", "second-tool"})
+        self.assertEqual(result["example-tool"]["package"], "example-package")
+        self.assertEqual(result["second-tool"]["version"], "1.2.3-4")
+        self.assertFalse(result["example-tool"]["execution_performed"])
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_args_list[0].args[0][1:3], ["-S", "--"])
+        self.assertEqual(run.call_args_list[1].args[0][1], "-W")
+        self.assertTrue(all(call.kwargs["shell"] is False for call in run.call_args_list))
+        self.assertEqual(read_man.call_count, 2)
     @patch("tools.intelligence._trusted_dpkg_query", return_value=None)
     @patch("tools.intelligence.subprocess.run")
     def test_never_executes_discovered_binary(self, run, trusted_query):
