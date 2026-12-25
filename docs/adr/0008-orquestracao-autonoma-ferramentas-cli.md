@@ -207,13 +207,14 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 - Adicionar `tools/local_executor.py` com `build_local_command` e `execute_local_task`.
 - Aceitar somente argv estruturado (lista de strings), sem shell, com limites de quantidade e tamanho dos argumentos.
 - Revalidar caminho real e fingerprint do executável imediatamente antes da execução.
-- Desabilitar rede via `--unshare-all`; montar a raiz do host como somente leitura e expor um workspace explícito como único diretório gravável.
-- Mascarar diretórios sensíveis e remover capacidades no namespace.
+- Desabilitar rede via `--unshare-all`; montar a raiz do host como somente leitura e expor um workspace explícito como único diretório de dados gravável (além dos pseudo-filesystems isolados `/dev` e `/proc`).
+- Não criar `tmpfs` graváveis em `/tmp`, `/home`, `/root`, `/run` ou outros caminhos; ferramentas devem usar `/workspace` para arquivos temporários e resultados.
+- Mascarar arquivos sensíveis e remover capabilities no namespace.
 - Aplicar limites POSIX de CPU, memória, processos, descritores, tamanho de arquivo e core dumps; aplicar timeout ao grupo de processos.
 - Direcionar stdout/stderr para arquivos temporários com limite de tamanho do processo, retornando somente a cauda limitada da saída.
 - Criar testes unitários para validação de argumentos, identidade, workspace, flags da sandbox e limites.
 
-**Limitações ainda abertas antes de habilitar no runtime:** validar em Kali real as opções do Bubblewrap, confirmar que todos os pontos de montagem mascarados existem nas distribuições suportadas, avaliar a superfície residual de leitura do sistema raiz e testar os limites POSIX sob diferentes UIDs. O executor ainda não é exposto ao modelo nem integrado ao planejador. A classificação independente de efeitos e os contratos derivados da inteligência de ferramenta continuam pendentes.
+**Limitações ainda abertas antes de habilitar no runtime:** validar em Kali real as opções do Bubblewrap, confirmar que todos os pontos de montagem mascarados existem nas distribuições suportadas, avaliar a superfície residual de leitura do sistema raiz e testar os limites POSIX sob diferentes UIDs. O executor ainda não é exposto ao modelo nem integrado ao planejador. A primeira versão foi ajustada para não criar mounts `tmpfs` graváveis adicionais; a confirmação dessa propriedade depende da validação operacional em Kali. A classificação independente de efeitos e os contratos derivados da inteligência de ferramenta continuam pendentes.
 
 - Integrar o executor ao runtime somente após revisão das limitações e testes operacionais.
 - Classificar efeitos e capacidades sem confiar na classificação declarada pelo modelo.
