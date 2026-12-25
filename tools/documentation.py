@@ -14,8 +14,17 @@ from pathlib import Path
 DEFAULT_DOCUMENTATION_ROOTS = (
     "/usr/share",
     "/usr/local/share",
+    "/usr/local/doc",
+    "/usr/local/man",
+    "/usr/local/info",
     "/opt",
+    str(Path.home() / "Documents"),
+    str(Path.home() / "docs"),
+    str(Path.home() / "doc"),
     str(Path.home() / ".local/share"),
+    str(Path.home() / ".local/doc"),
+    str(Path.home() / ".local/man"),
+    str(Path.home() / ".local/info"),
 )
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
 MAX_MATCHES = 100
