@@ -34,10 +34,10 @@ class TestToolIntelligence(unittest.TestCase):
         }
         run.side_effect = [
             Mock(returncode=0, stdout=(
-                "example-package: /usr/bin/example-tool\\n"
-                "example-package: /usr/bin/second-tool\\n"
+                "example-package: /usr/bin/example-tool\n"
+                "example-package: /usr/bin/second-tool\n"
             ), stderr=""),
-            Mock(returncode=0, stdout="example-package\\t1.2.3-4\\n", stderr=""),
+            Mock(returncode=0, stdout="example-package\t1.2.3-4\n", stderr=""),
         ]
         result = inspect_local_tool_inventory(catalog, man_roots=(), dpkg_query_path="/usr/bin/dpkg-query")
         self.assertEqual(set(result), {"example-tool", "second-tool"})
