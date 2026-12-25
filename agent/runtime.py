@@ -952,12 +952,12 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
     def _requested_local_tool_name(self, user_input: str) -> str | None:
         """Resolve uma ferramenta citada em pedido explícito de identificação local."""
         intent = re.search(
-            r"\\b(?:identifique|identificar|localize|localizar|verifique|verificar|"
+            r"\b(?:identifique|identificar|localize|localizar|verifique|verificar|"
             r"informe|informar|mostre|mostrar)\\b",
             user_input, re.IGNORECASE,
         )
         detail = re.search(
-            r"\\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\\s+gen[eé]rico|"
+            r"\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\\s+gen[eé]rico|"
             r"metadados|ferramenta)\\b",
             user_input, re.IGNORECASE,
         )
@@ -970,7 +970,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         # Se o operador nomeou explicitamente um executável ausente, preserve o nome
         # para que a resposta informe ausência em vez de pedir ao modelo para adivinhar.
         match = re.search(
-            r"\\b(?:identifique|identificar|localize|localizar|verifique|verificar)\\s+"
+            r"\b(?:identifique|identificar|localize|localizar|verifique|verificar)\\s+"
             r"(?:a\\s+ferramenta\\s+|o\\s+execut[aá]vel\\s+|o\\s+|a\\s+)?"
             r"([A-Za-z0-9][A-Za-z0-9._+\\-]{0,127})",
             user_input, re.IGNORECASE,
@@ -981,14 +981,14 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         """Formata proveniência e disponibilidade sem iniciar a ferramenta consultada."""
         if name not in self.executable_catalog:
             return (
-                f"Ferramenta solicitada: {name}.\\n"
-                "Resultado: não consta no catálogo atual de executáveis do PATH.\\n"
+                f"Ferramenta solicitada: {name}.\n"
+                "Resultado: não consta no catálogo atual de executáveis do PATH.\n"
                 "Nenhum binário foi executado."
             )
         result = self._execute_tool_intelligence({"name": name}, operation_id)
         if not result.get("ok"):
             return (
-                f"Ferramenta solicitada: {name}.\\n"
+                f"Ferramenta solicitada: {name}.\n"
                 f"Não foi possível consultar os metadados locais: {result.get('error', 'erro não especificado')}\\n"
                 "Nenhum binário foi executado."
             )
