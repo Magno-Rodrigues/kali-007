@@ -26,6 +26,7 @@ RESET = "\033[0m"
 HELP_TEXT = """
 Comandos:
   /help          Exibe esta ajuda.
+  /about         Apresenta a identidade e as capacidades do Caramelo.
   /mode          Mostra o modo atual.
   /mode MODO     manual, auto_safe, auto ou max_autonomy.
   /models        Lista e permite trocar o modelo Ollama.
@@ -164,6 +165,9 @@ def run_cli(configuration: Settings) -> None:
             break
         if user_input == "/help":
             print(HELP_TEXT)
+            continue
+        if user_input == "/about":
+            print(runtime.handle_message("Quem é você?"))
             continue
         if user_input == "/scope":
             print("Alvos autorizados: " + ", ".join(_scope_target_labels(configuration)))
