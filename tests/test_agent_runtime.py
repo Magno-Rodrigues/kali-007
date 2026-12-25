@@ -213,9 +213,7 @@ class TestAgentRuntime(unittest.TestCase):
         self.assertEqual(self.runtime.client.chat.call_count, 3)
         first_definitions = self.runtime.client.chat.call_args_list[0].args[1]
         names = [item["function"]["name"] for item in first_definitions]
-        self.assertIn("search_local_documentation", names)
-        self.assertIn("web_search", names)
-        self.assertIn("web_fetch", names)
+        self.assertEqual(names, ["web_search", "web_fetch"])
         search.assert_called_once()
         fetch.assert_called_once_with("https://nmap.org/book/intro.html")
         self.runtime.executor.execute.assert_not_called()
