@@ -68,7 +68,7 @@ A aplicação continuará responsável por aplicar controles locais que o modelo
 6. **Policy and Isolation**
    - A política deve considerar a operação concreta e não somente o nome da ferramenta.
    - A classificação de risco não pode ser aceita do modelo nem inferida apenas pelo nome do binário.
-   - O desenho de produção deve aplicar isolamento de processo e restrição de rede no nível do sistema operacional, com saída limitada ao escopo autorizado.
+   - Ferramentas que precisam de rede são executadas diretamente na Kali e usam a conectividade já configurada na VM; o executor local da Fase 4B permanece separado para tarefas sem rede.
    - Se o isolamento requerido não estiver disponível, a execução deve falhar fechada; não deve haver fallback para execução irrestrita no host.
    - A autonomia de planejamento não modifica allowlist, modo, limites, privilégios ou política.
 
@@ -273,7 +273,7 @@ A margem operacional `uid_task_count + max_processes + 3` passou nos cenários 1
 - Atualizar o catálogo durante uma sessão ativa.
 - Solicitar uma tarefa que justifique seu uso.
 - Verificar seleção autônoma, execução, resultado e eventual troca de ferramenta.
-- Inspecionar auditoria e evidências do alvo de laboratório autorizado.
+- Inspecionar auditoria e evidências de alvos de laboratório ou engagements externos autorizados.
 - Repetir com ferramenta ausente, removida, versão alterada e falha de execução.
 
 **Critério final:** o operador fornece o objetivo; o agente descobre, escolhe, executa, analisa e replaneja autonomamente, com todas as decisões e efeitos observáveis.
