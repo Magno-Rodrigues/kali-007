@@ -41,12 +41,14 @@ def discover_executable_catalog(path_value: str | None = None) -> dict[str, dict
                     real_path = os.path.realpath(candidate)
                     if not os.path.isfile(real_path) or not os.access(real_path, os.X_OK):
                         continue
+                    file_stat = os.stat(real_path)
                 except OSError:
                     continue
                 capability = next((key for key, value in EXECUTABLES.items() if value == entry.name), "")
                 catalog[entry.name] = {
                     "path": candidate,
                     "real_path": real_path,
+                    "fingerprint": ":".join(str(value) for value in (file_stat.st_dev, file_stat.st_ino, file_stat.st_size, file_stat.st_mtime_ns, file_stat.st_mode)),
                     "capability": capability,
                     "status": "supported" if capability in TOOL_SPECS else "discovered",
                 }

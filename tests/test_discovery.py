@@ -46,6 +46,16 @@ class TestCapabilityDiscovery(unittest.TestCase):
             catalog = discover_executable_catalog(os.pathsep.join((first, second)))
         self.assertEqual(catalog["same-tool"]["path"], str(Path(first) / "same-tool"))
 
+    def test_catalog_fingerprint_detects_in_place_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            executable = Path(directory) / "mutable-tool"
+            executable.write_text("#!/bin/sh\\necho one\\n", encoding="utf-8")
+            executable.chmod(0o755)
+            before = discover_executable_catalog(directory)
+            executable.write_text("#!/bin/sh\\necho replacement with different size\\n", encoding="utf-8")
+            after = discover_executable_catalog(directory)
+        self.assertEqual(compare_executable_catalog(before, after)["changed"], ["mutable-tool"])
+
     def test_catalog_diff_reports_added_removed_and_changed(self):
         previous = {"stable": {"path": "/a/stable"}, "removed": {"path": "/a/removed"},
                     "changed": {"path": "/a/old"}}
