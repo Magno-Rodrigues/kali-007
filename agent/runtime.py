@@ -1228,8 +1228,9 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
     def _is_web_research_only_request(user_input: str) -> bool:
         """Permite pesquisa externa, suprimindo ferramentas locais quando o operador assim restringe."""
         research_intent = re.search(
-            r"\b(?:pesquise|pesquisar|pesquisa|consulte|consultar|busque|buscar|"
-            r"documenta[cç][aã]o|fontes\s+oficiais|p[aá]gina\s+oficial|pesquisa\s+web)\b",
+            r"\b(?:pesquise\s+(?:na\s+)?(?:internet|web)|pesquisar\s+(?:na\s+)?(?:internet|web)|"
+            r"pesquisa\s+web|documenta[cç][aã]o\s+oficial|fontes\s+oficiais|"
+            r"p[aá]gina\s+oficial|na\s+internet|na\s+web|online|site\s+oficial)\b",
             user_input,
             re.IGNORECASE,
         )
