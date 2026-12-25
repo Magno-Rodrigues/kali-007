@@ -99,8 +99,9 @@ def _calculate_nproc_soft_limit(uid_task_count: int, max_processes: int,
                                 hard_limit: int) -> int:
     """Reserva headroom para a tarefa sem definir RLIMIT abaixo do uso atual do UID.
 
-    RLIMIT_NPROC é contabilizado por UID real no Linux. Dois slots adicionais
-    cobrem o processo do executor e a inicialização do processo isolado.
+    RLIMIT_NPROC é contabilizado por UID real no Linux. Três slots adicionais
+    cobrem a sobrecarga do executor/sandbox observada na validação operacional;
+    essa margem é compartilhada por processos concorrentes do mesmo UID.
     """
     if uid_task_count < 0 or max_processes <= 0:
         raise ValueError("Contagem de tarefas ou limite de processos inválido.")
