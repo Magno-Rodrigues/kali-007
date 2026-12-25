@@ -1661,7 +1661,9 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     )
                 # Uma chamada válida sem alvo não deve voltar ao modelo:
                 # isso cria um ciclo de tentativas repetidas sem possibilidade de execução.
-                proposed_tool = proposed_arguments.get("tool") or proposed_arguments.get("name")
+                proposed_tool = proposed_arguments.get("tool")
+                if function.get("name") == "run_discovered_tool":
+                    proposed_tool = proposed_arguments.get("name")
                 proposed_target = proposed_arguments.get("target")
                 if (
                     index == 0
