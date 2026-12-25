@@ -297,6 +297,92 @@ class TestAgentRuntime(unittest.TestCase):
         names = [message.get("tool_name") for message in self.runtime.messages if message.get("role") == "tool"]
         self.assertEqual(names, ["web_search", "web_fetch"])
 
+    def test_agent_switches_tools_autonomously_after_observing_first_result(self):
+        self.runtime.client.chat.side_effect = [
+            {
+                "role": "assistant", "content": "", "tool_calls": [{
+                    "function": {"name": "run_security_tool", "arguments": {
+                        "tool": "http_head",
+                        "target": "192.168.56.102",
+                        "rationale": "Confirmar a resposta HTTP antes de identificar tecnologias.",
+                    }}
+                }]
+            },
+            {
+                "role": "assistant", "content": "", "tool_calls": [{
+                    "function": {"name": "run_security_tool", "arguments": {
+                        "tool": "whatweb",
+                        "target": "192.168.56.102",
+                        "rationale": "A resposta HTTP confirmou um serviço; identificar tecnologias expostas.",
+                    }}
+                }]
+            },
+            {"role": "assistant", "content": "A análise identificou a resposta HTTP e as tecnologias reportadas."},
+        ]
+        from security.policy import RiskLevel
+        self.runtime.executor.execute.side_effect = [
+            SimpleNamespace(
+                command=("/usr/bin/curl", "--head"), return_code=0,
+                timed_out=False, stdout="HTTP/1.1 200 OK", stderr="",
+                duration_seconds=0.2,
+            ),
+            SimpleNamespace(
+                command=("/usr/bin/whatweb",), return_code=0,
+                timed_out=False, stdout="Apache[2.4]", stderr="",
+                duration_seconds=0.3,
+            ),
+        ]
+
+        with patch("agent.runtime.build_command") as build:
+            build.side_effect = [
+                (["/usr/bin/curl", "--head"], "192.168.56.102", RiskLevel.LOW),
+                (["/usr/bin/whatweb"], "192.168.56.102", RiskLevel.LOW),
+            ]
+            answer = self.runtime.handle_message(
+                "Faça reconhecimento do alvo autorizado 192.168.56.102."
+            )
+
+        self.assertIn("Análise do agente:", answer)
+        self.assertIn("HTTP/1.1 200 OK", answer)
+        self.assertIn("Apache", answer)
+        self.assertEqual(self.runtime.executor.execute.call_count, 2)
+        self.assertEqual(self.runtime.client.chat.call_count, 3)
+        self.runtime.audit.record.assert_any_call(
+            "plan_replanned",
+            plan_id=ANY,
+            from_step=1,
+            from_capability="http_head",
+            from_status="succeeded",
+            to_step=2,
+            to_capability="whatweb",
+            trigger_operation_id=ANY,
+            operation_id=ANY,
+            rationale="A resposta HTTP confirmou um serviço; identificar tecnologias expostas.",
+        )
+        selected = [
+            call.kwargs for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] == "plan_step_selected"
+        ]
+        completed = [
+            call.kwargs for call in self.runtime.audit.record.call_args_list
+            if call.args and call.args[0] == "plan_step_completed"
+        ]
+        self.assertEqual([item["capability"] for item in selected], ["http_head", "whatweb"])
+        self.assertEqual([item["status"] for item in completed], ["succeeded", "succeeded"])
+        self.assertEqual(selected[0]["plan_id"], selected[1]["plan_id"])
+        self.assertEqual(selected[0]["operation_id"], completed[0]["operation_id"])
+        self.assertEqual(selected[1]["operation_id"], completed[1]["operation_id"])
+
+    def test_run_security_tool_schema_accepts_optional_selection_rationale(self):
+        definitions = ollama_tool_definitions(self.runtime.available_tools)
+        run_definition = next(
+            item for item in definitions
+            if item["function"]["name"] == "run_security_tool"
+        )
+        properties = run_definition["function"]["parameters"]["properties"]
+        self.assertIn("rationale", properties)
+        self.assertNotIn("rationale", run_definition["function"]["parameters"]["required"])
+
     def _call(self, tool="http_head", target="192.168.56.102", use_burp=None):
         arguments = {"tool": tool, "target": target}
         if use_burp is not None:
