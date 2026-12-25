@@ -252,13 +252,21 @@ A margem operacional `uid_task_count + max_processes + 3` passou nos cenários 1
 
 **Estado:** esses três pontos permanecem bloqueadores para integrar `execute_local_task` ao runtime ou expô-lo ao modelo. A correção documental da margem `+3` foi registrada no código; o CI do commit correspondente deve permanecer verde. A Fase 4C continua separada e não deve reutilizar a sandbox sem rede para ferramentas que precisam de conectividade.
 
-#### Fase 4C — Execução genérica de operações de rede (pendente)
-- Implementar isolamento de rede com egress efetivamente restrito ao alvo autorizado por operação.
-- Não considerar `--unshare-all` uma solução para operações que precisam de rede: essa opção desabilita a rede da sandbox.
-- Validar destino real, redirecionamentos, resolução DNS e conexões subsequentes no limite de rede, não apenas nos argumentos iniciais.
-- Manter adaptadores específicos somente para ferramentas que exijam semântica ou integração especial, como proxy Burp.
+#### Fase 4C — Execução genérica de ferramentas de rede na Kali (em implementação)
 
-**Critério geral:** testes negativos demonstram que comandos arbitrários, destinos fora do escopo, argumentos ambíguos, acesso fora do filesystem permitido e tentativas de escapar do isolamento não são executados.
+- Executar ferramentas de rede diretamente no ambiente Kali, aproveitando a conectividade já existente da VM.
+- Usar a saída NAT normal do VirtualBox para alvos externos na Internet.
+- Manter o acesso atual ao OWASP Broken Web Applications sem alterações de rede ou infraestrutura.
+- Expor ao agente os executáveis descobertos no PATH e permitir que ele selecione ferramentas novas sem exigir um adaptador dedicado para cada binário.
+- Construir argv a partir de argumentos estruturados e executar o binário diretamente na Kali, sem montar uma linha de shell.
+- Inserir o alvo no argumento indicado por `{target}` ou acrescentá-lo ao final quando não houver marcador.
+- Preservar adaptadores especializados quando agregarem valor, como os adaptadores HTTP existentes e a integração opcional com Burp.
+- Registrar ferramenta, caminho, fingerprint, argumentos, alvo, duração, código de saída, timeout e saídas observadas.
+- Usar o perfil de engagement configurado para reconhecer os alvos autorizados; a seleção e a sequência de ferramentas permanecem decisões autônomas do agente.
+
+**Não fazem parte desta fase:** criação de gateway, alteração de NAT, nftables, namespaces de rede, proxy obrigatório ou nova VM.
+
+**Critério:** instalar uma ferramenta nova na Kali, observar sua descoberta, permitir que o agente consulte sua documentação, selecione seus argumentos, execute-a contra o OWASP BWA ou um alvo externo autorizado pela conectividade normal da Kali e use os resultados para escolher a próxima ferramenta.
 
 ### Fase 5 — Validação operacional
 - Instalar uma ferramenta nova na Kali sem alterar o repositório.
@@ -272,7 +280,7 @@ A margem operacional `uid_task_count + max_processes + 3` passou nos cenários 1
 
 ## 6. Estado
 
-Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 2 estão implementadas: descoberta contínua de executáveis e inteligência local baseada em metadados/páginas man. A Fase 3 está implementada incrementalmente: o runtime mantém um plano por solicitação, registra seleções, justificativas declaradas, resultados e mudanças de capacidade, e permite que o modelo escolha a etapa seguinte após receber feedback. O padrão é de 32 rodadas configuráveis. A Fase 4A está implementada: `probe_local_tool` consulta `--help`/`--version` de ferramentas descobertas em sandbox `bubblewrap` sem rede e com filesystem somente leitura; ausência da sandbox não provoca fallback. A execução operacional de rede ainda usa os quatro adaptadores (`curl`, `whatweb`, `nmap` e `nikto`). A Fase 4B.1 adicionou um executor local genérico isolado e testes unitários iniciais; ele ainda não está integrado ao runtime nem exposto ao modelo. A integração, classificação independente de efeitos e validação operacional da Fase 4B permanecem pendentes. A execução genérica de rede com egress restrito (Fase 4C) também permanece pendente. Todas as alterações continuam sendo feitas diretamente na branch `master`, sem criar branches.
+Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 2 estão implementadas: descoberta contínua de executáveis e inteligência local baseada em metadados/páginas man. A Fase 3 está implementada incrementalmente: o runtime mantém um plano por solicitação, registra seleções, justificativas declaradas, resultados e mudanças de capacidade, e permite que o modelo escolha a etapa seguinte após receber feedback. O padrão é de 32 rodadas configuráveis. A Fase 4A está implementada: `probe_local_tool` consulta `--help`/`--version` de ferramentas descobertas em sandbox `bubblewrap` sem rede e com filesystem somente leitura; ausência da sandbox não provoca fallback. A execução operacional de rede ainda usa os quatro adaptadores (`curl`, `whatweb`, `nmap` e `nikto`). A Fase 4B.1 adicionou um executor local genérico isolado e testes unitários iniciais; ele ainda não está integrado ao runtime nem exposto ao modelo. A integração, classificação independente de efeitos e validação operacional da Fase 4B permanecem pendentes. A Fase 4C está em implementação para execução genérica de ferramentas descobertas diretamente na Kali, usando a conectividade existente da VM (NAT para Internet e acesso atual ao OWASP BWA), sem gateway ou infraestrutura adicional. Todas as alterações continuam sendo feitas diretamente na branch `master`, sem criar branches.
 
 ## 7. Relação com outras ADRs
 
@@ -282,123 +290,44 @@ Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 
 - **ADR 0006 e ADR 0007:** continuam responsáveis pela pesquisa web e integração SearXNG; conteúdo externo é referência não confiável e nunca autorização de execução.
 
 
-## 8. Decisão detalhada — Fase 4C: executor de rede para engagements externos
+## 8. Decisão detalhada — Fase 4C: execução de ferramentas diretamente na Kali
 
-A Fase 4C será implementada como uma fronteira de execução independente da sandbox local da Fase 4B. O objetivo é permitir testes reais em infraestrutura externa de clientes, sem transformar o executor em um processo com acesso irrestrito à rede do host.
+### 8.1 Ambiente de execução
 
-### 8.1 Separação obrigatória de executores
+A Kali Linux é o ambiente de execução do agente e das ferramentas. A Fase 4C utiliza a rede que já está configurada na VM:
 
-- **Executor local (4B):** tarefas locais sem conectividade de rede; mantém o namespace sem rede.
-- **Executor de rede (4C):** ferramentas que precisam alcançar alvos externos; recebe conectividade por uma infraestrutura de egress própria.
-- **Burp Proxy:** permanece um serviço local opcional. A seleção do proxy é decisão técnica do agente por operação HTTP; o tráfego originado pelo próprio Burp também precisa respeitar o escopo do engagement.
+- A saída NAT existente do VirtualBox fornece conectividade para alvos externos na Internet.
+- O acesso já utilizado ao OWASP Broken Web Applications permanece como está.
+- O Ubuntu Host não será transformado em gateway de egress.
+- Não serão criadas VMs, namespaces de rede, regras nftables ou proxies obrigatórios.
+- A Fase 4B continua sendo um executor separado para tarefas locais que não precisam de rede.
 
-A Fase 4C não reutilizará `--unshare-all` como executor de rede e não removerá a conectividade necessária aos testes autorizados.
+### 8.2 Descoberta e seleção autônoma
 
-### 8.2 Escopo por engagement e por operação
+O catálogo de executáveis descobertos no PATH será disponibilizado ao agente. Para cada objetivo, ele poderá consultar documentação, comparar opções, selecionar a ferramenta adequada, construir seus argumentos, executar, interpretar o resultado e decidir a próxima etapa.
 
-O escopo não ficará limitado a um IP fixo no código nem dependerá de uma única allowlist global para todos os clientes. A aplicação deverá carregar um perfil de engagement selecionado pelo operador e congelar uma cópia imutável desse perfil para cada operação.
+Os adaptadores especializados existentes continuam disponíveis. Uma ferramenta recém-instalada não dependerá de alteração do código ou criação prévia de um adaptador para ser selecionada e executada.
 
-O perfil deverá comportar, conforme o que o cliente autorizou:
+### 8.3 Contrato de execução
 
-- endereços IPv4 e IPv6 individuais;
-- redes CIDR;
-- domínios e subdomínios, com regras de correspondência por limite de rótulo DNS;
-- URLs e aplicações web, incluindo esquema e porta;
-- protocolos e portas TCP/UDP autorizados;
-- validade temporal, identificador do engagement e referência à autorização do cliente;
-- exclusões explícitas e observações operacionais.
+A execução genérica recebe o nome exato de um executável presente no inventário, o alvo e uma lista estruturada de argumentos. O marcador `{target}` permite inserir o alvo na posição exigida pela ferramenta; sem marcador, o executor acrescenta o alvo ao final.
 
-O perfil não será criado, ampliado nem alterado pelo modelo. O operador configura ou seleciona o engagement. A solicitação do agente define a operação pretendida, mas não concede autorização adicional.
+O processo é iniciado diretamente na Kali, com argv separado e sem interpretação de shell. A conectividade é a conectividade normal do ambiente Kali. O executor registra o comando efetivo, ferramenta, caminho, fingerprint, alvo, duração, código de saída, timeout, stdout e stderr.
 
-A configuração atual `allowed_targets` continuará sendo compatibilidade temporária durante a migração. Ela não será interpretada como autorização universal para qualquer porta, protocolo ou cliente. A transição deverá ser explícita e auditada.
+### 8.4 Engagement e auditoria
 
-### 8.3 Autonomia do agente
+O perfil de engagement continua sendo carregado pela configuração local e utilizado pela política da aplicação para reconhecer os alvos autorizados. O agente não altera o perfil: sua autonomia está na escolha e no encadeamento das ferramentas e parâmetros dentro do trabalho solicitado.
 
-Dentro do engagement ativo, o agente mantém autonomia para:
+Cada operação mantém correlação por `operation_id` e registra a justificativa declarada pelo agente, a ferramenta escolhida, os argumentos, o alvo, a decisão da política e o resultado real do processo. A saída da ferramenta é evidência observada, não confirmação automática de impacto.
 
-- descobrir ferramentas e capacidades instaladas;
-- consultar documentação e comparar adequação técnica;
-- selecionar, combinar e substituir ferramentas;
-- definir parâmetros técnicos compatíveis com a tarefa;
-- escolher conexão direta ou Burp quando tecnicamente útil;
-- analisar os resultados e replanejar após cada etapa.
+### 8.5 Critérios de validação
 
-O agente não precisa pedir ao operador que escolha Nmap, Nikto, WhatWeb, Burp ou outra ferramenta em uma tarefa genérica. A política local valida a operação concreta e o destino efetivo, sem substituir a decisão técnica do agente por uma lista fixa de ferramentas.
+- Uma ferramenta recém-instalada aparece no inventário sem alteração do repositório.
+- O agente consegue consultar sua documentação e selecionar argumentos adequados.
+- A ferramenta executa diretamente na Kali e utiliza a rede já existente.
+- O OWASP BWA continua acessível como antes.
+- Um alvo externo autorizado é alcançado pela saída NAT normal da Kali.
+- O agente analisa a saída e consegue selecionar ou trocar de ferramenta na etapa seguinte.
+- Timeout, código de saída, stdout, stderr e duração ficam registrados na auditoria.
 
-### 8.4 Enforcement de egress no sistema operacional
-
-A validação textual do alvo e dos argumentos é necessária, mas insuficiente. O executor de rede deverá aplicar a política também no caminho efetivo dos pacotes.
-
-A arquitetura de referência será um namespace de rede dedicado por execução ou por unidade de isolamento equivalente, conectado a um gateway de egress controlado pela aplicação. Regras no gateway deverão permitir somente os destinos, protocolos e portas derivados do snapshot do engagement. A implementação deverá avaliar nftables e a capacidade real de delegação de namespaces, interfaces virtuais e regras de firewall no host.
-
-Requisitos:
-
-1. Resolver nomes no contexto controlado e vincular a operação aos endereços efetivamente autorizados; não confiar apenas na string do hostname.
-2. Tratar A, AAAA, CNAME, respostas múltiplas, TTL, mudanças DNS e DNS rebinding.
-3. Revalidar cada destino após redirects HTTP e em conexões secundárias iniciadas pela ferramenta.
-4. Impedir que uma ferramenta alcance destinos fora do escopo por IP literal, hostname alternativo, IPv6, redirecionamento ou protocolo diferente.
-5. Aplicar limites de conexão, tempo, saída e processos sem reduzir silenciosamente a cobertura de portas/protocolos autorizada pelo engagement.
-6. Registrar destino solicitado, destino resolvido, destino efetivo, protocolo, porta e decisão do gateway.
-7. Não assumir que configurar HTTP_PROXY/HTTPS_PROXY basta: ferramentas podem ignorar proxies ou abrir sockets diretamente.
-8. Não considerar um proxy local como fronteira suficiente. O egress do próprio Burp também deverá passar por enforcement compatível com o engagement.
-
-Se o host não oferecer os privilégios ou mecanismos necessários para aplicar o enforcement, a operação genérica de rede não será executada com fallback para a rede irrestrita do host. O erro deverá identificar a capacidade ausente. Isso não impede pesquisa web separada nem tarefas locais que não dependam de rede.
-
-### 8.5 Contrato do executor genérico
-
-A futura interface de execução receberá dados estruturados, nunca uma linha de shell. O contrato deverá incluir:
-
-- identificador e snapshot do engagement;
-- identificador da operação e da etapa do plano;
-- executável identificado por caminho, fingerprint e descritor validado;
-- argv estruturado;
-- diretório de trabalho e ambiente mínimos;
-- requisitos de rede declarados pelo adaptador ou inferidos de documentação confiável, sujeitos ao enforcement real;
-- timeout, limites de saída e encerramento do grupo de processos;
-- política de proxy explícita quando selecionada pelo agente.
-
-A descoberta de um binário não o torna automaticamente executável. Ferramentas novas poderão ser conhecidas e avaliadas pelo agente; a execução genérica dependerá de um contrato verificável que permita determinar o processo, o alvo e a superfície de efeitos. Adaptadores específicos continuarão permitidos quando forem necessários para construir argv, interpretar resultados ou integrar protocolos especiais.
-
-### 8.6 Auditoria e evidências
-
-Cada etapa deverá correlacionar, no mínimo:
-
-- engagement, snapshot de escopo, sessão, plano e operation_id;
-- ferramenta, versão, caminho real e fingerprint;
-- rationale declarado pelo agente, armazenado como dado não confiável;
-- argv normalizado e parâmetros efetivos;
-- alvo solicitado, DNS observado e destino efetivo;
-- protocolo, porta, proxy utilizado e decisão de egress;
-- início, conclusão, código de saída, timeout, duração e saída limitada;
-- evidências originais e parser/normalizador aplicado.
-
-Os eventos deverão distinguir intenção, autorização, processo iniciado, tráfego observado, processo concluído e efeito confirmado. A saída da ferramenta, isoladamente, não será prova de impacto ou de comprometimento.
-
-### 8.7 Critérios de aceitação da Fase 4C
-
-A Fase 4C somente poderá ser integrada ao runtime depois de demonstrar:
-
-- acesso de rede a alvos externos incluídos no engagement;
-- bloqueio efetivo de IPv4 e IPv6 fora do escopo;
-- bloqueio de portas e protocolos não autorizados;
-- controle de DNS, CNAME, respostas múltiplas, rebinding e redirects;
-- impossibilidade de contornar o gateway por conexão direta;
-- respeito ao escopo pelo tráfego originado pelo Burp;
-- execução de ferramentas de rede reais sem desabilitar a conectividade necessária;
-- timeout, limites de saída e encerramento de processos;
-- auditoria correlacionada entre seleção, autorização, tráfego e resultado;
-- falha explícita e fechada quando o enforcement não puder ser aplicado.
-
-Os testes deverão usar alvos de laboratório controlados e, posteriormente, um engagement externo com autorização documentada. Não serão usados alvos de terceiros sem autorização.
-
-### 8.8 Ordem de implementação
-
-1. Modelar e validar o perfil de engagement, inclusive IPv4/IPv6, CIDR, domínios, portas e protocolos.
-2. Implementar o resolvedor de escopo e o snapshot imutável por operação.
-3. Prototipar o gateway de egress e comprovar enforcement no host antes de conectar ferramentas.
-4. Integrar primeiro uma ferramenta TCP e uma ferramenta HTTP, cobrindo conexão direta e proxy.
-5. Integrar Burp sem permitir que seu tráfego saia da política do engagement.
-6. Adicionar testes de DNS, redirects, IPv6, portas, protocolos e bypass.
-7. Integrar ao runtime e à seleção autônoma somente após os critérios de aceitação.
-
-**Estado:** decisão arquitetural registrada. O modelo imutável inicial de engagement está em `security/engagement.py`; o carregamento opcional via `[engagement]` em `config/settings.py` e a função de política `authorize_engagement_operation` foram adicionados, com testes em `tests/test_engagement_scope.py`, `tests/test_settings.py` e `tests/test_policy.py`. A política verifica host, protocolo e porta, mas ainda não está conectada ao fluxo de execução do runtime e não prova o destino real dos sockets. DNS controlado, gateway de egress, enforcement no sistema operacional, execução genérica de rede e integração Burp sob o gateway ainda não foram implementados. O executor local da Fase 4B permanece separado e não será usado para executar ferramentas que precisam de rede.
+**Estado:** o executor genérico de ferramentas descobertas e a chamada estruturada `run_discovered_tool` estão em implementação. A validação operacional na Kali ainda precisa ser executada.
