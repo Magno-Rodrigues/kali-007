@@ -131,7 +131,6 @@ def ollama_tool_definitions(available_tools=None, internet_enabled: bool = True,
                     "properties": {
                         "name": {
                             "type": "string",
-                            "enum": executable_names,
                             "description": "Nome exato de um executável presente no inventário local."
                         }
                     },
