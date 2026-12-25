@@ -22,7 +22,7 @@ from tools.discovery import (
     discover_executable_catalog,
 )
 from tools.executor import ToolExecutor
-from tools.intelligence import inspect_local_tool
+from tools.intelligence import inspect_local_tool, inspect_local_tool_inventory
 from tools.sandbox import SandboxUnavailableError, probe_local_tool as run_sandboxed_probe
 from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
 from tools.web_research import WebResearchError, fetch_web_page, search_web
@@ -934,50 +934,33 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         return "\n\n".join(part for part in parts if part)
 
     @staticmethod
-    @staticmethod
     def _is_capability_inventory_request(user_input: str) -> bool:
-        """Reconhece pedidos de listagem do inventário sem consultar o modelo."""
+        """Reconhece pedidos de inventário local sem consultar o modelo."""
         return bool(re.search(
-            r"\b(?:quais|que)\s+(?:s[aã]o\s+)?(?:as\s+)?"
-            r"(?:ferramentas|capacidades)\s+(?:est[aã]o\s+)?"
-            r"(?:dispon[ií]veis|descobertas)\b|"
-            r"\b(?:invent[aá]rio|listar|liste|listem)\s+(?:de\s+)?"
-            r"(?:ferramentas|capacidades)\b|"
-            r"\b(?:liste|listem)\s+(?:as\s+)?"
-            r"(?:ferramentas|capacidades)\s+(?:dispon[ií]veis|descobertas)\b",
-            user_input,
-            re.IGNORECASE,
+            r"\b(?:invent[aá]rio|listar|liste|listem)\b"
+            r"(?=[\s\S]{0,240}\b(?:ferramentas|execut[aá]veis|bin[aá]rios|capacidades)\b)|"
+            r"\b(?:quais|que)\s+(?:s[aã]o\s+)?(?:as\s+)?(?:ferramentas|capacidades)\s+(?:est[aã]o\s+)?(?:dispon[ií]veis|descobertas)\b",
+            user_input, re.IGNORECASE,
         ))
 
+    @staticmethod
+    def _is_full_executable_inventory_request(user_input: str) -> bool:
+        """Distingue inventário completo de uma prévia resumida."""
+        return bool(
+            AgentRuntime._is_capability_inventory_request(user_input)
+            and re.search(r"\b(?:completo|completa|integral|todas|todos|totalidade)\b", user_input, re.IGNORECASE)
+        )
+
     def _requested_local_tool_name(self, user_input: str) -> str | None:
-        """Resolve uma ferramenta citada em pedido explícito de identificação local."""
-        intent = re.search(
-            r"\b(?:identifique|identificar|localize|localizar|verifique|verificar|"
-            r"informe|informar|mostre|mostrar)\b",
-            user_input, re.IGNORECASE,
-        )
-        detail = re.search(
-            r"\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\s+gen[eé]rico|"
-            r"metadados|ferramenta)\b",
-            user_input, re.IGNORECASE,
-        )
-        # Perguntas estruturadas por campos (caminho/versão/adaptador) também
-        # são identificação, mesmo que o início da frase tenha sido omitido.
-        if not detail:
+        """Resolve somente o nome associado explicitamente a uma consulta individual."""
+        if not re.search(r"\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\s+gen[eé]rico|metadados|documenta[cç][aã]o)\b", user_input, re.IGNORECASE):
             return None
-        # Resolve pelo catálogo atual, sem depender do modelo nem da prévia de 40 nomes.
-        for name in sorted(self.executable_catalog, key=len, reverse=True):
-            if re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", user_input, re.IGNORECASE):
-                return name
-        # Se o operador nomeou explicitamente um executável ausente, preserve o nome
-        # para que a resposta informe ausência em vez de pedir ao modelo para adivinhar.
         match = re.search(
-            r"\b(?:identifique|identificar|localize|localizar|verifique|verificar)\s+"
-            r"(?:a\s+ferramenta\s+|o\s+execut[aá]vel\s+|o\s+|a\s+)?"
-            r"([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})",
+            r"\b(?:identifique|identificar|localize|localizar|verifique|verificar)\s+(?:a\s+ferramenta\s+|o\s+execut[aá]vel\s+|o\s+|a\s+)?([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})|"
+            r"\b(?:do\s+execut[aá]vel|da\s+ferramenta|execut[aá]vel|ferramenta|para)\s+([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})",
             user_input, re.IGNORECASE,
         )
-        return match.group(1).lower() if match else None
+        return (match.group(1) or match.group(2)).lower() if match else None
 
     def _format_local_tool_identification(self, name: str, operation_id: str) -> str:
         """Formata proveniência e disponibilidade sem iniciar a ferramenta consultada."""
