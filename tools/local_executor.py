@@ -7,14 +7,12 @@ gravável é um workspace explícito fornecido pela aplicação.
 
 import os
 import resource
-import shutil
 import signal
 import stat
 import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Sequence
 
 from tools.sandbox import SandboxUnavailableError, _fingerprint, _trusted_bwrap
@@ -126,7 +124,7 @@ def build_local_command(executable_info: dict, arguments: Sequence[str],
 def execute_local_task(executable_info: dict, arguments: Sequence[str], workspace: str,
                        *, timeout_seconds: int = 30, max_output_chars: int = 20000,
                        cpu_seconds: int = 25, memory_bytes: int = 512 * 1024 * 1024,
-                       max_processes: int = 32, max_open_files: int = 64,
+                       max_processes: int = 128, max_open_files: int = 64,
                        max_file_bytes: int = 64 * 1024 * 1024,
                        bwrap_path: str | None = None) -> LocalExecutionResult:
     """Executa tarefa local com limites POSIX, sandbox sem rede e timeout."""
