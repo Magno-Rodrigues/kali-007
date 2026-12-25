@@ -9,7 +9,7 @@ import gzip
 import lzma
 import os
 import re
-import shutil
+import stat
 import subprocess
 from pathlib import Path
 
@@ -18,6 +18,23 @@ MAX_MAN_CHARS = 8_000
 PACKAGE_TIMEOUT_SECONDS = 4
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+\-]{0,127}$")
 MINIMAL_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
+
+
+def _trusted_dpkg_query() -> str | None:
+    """Resolve dpkg-query only from system paths with root-owned, non-writable files."""
+    for candidate in ("/usr/bin/dpkg-query", "/bin/dpkg-query", "/usr/sbin/dpkg-query", "/sbin/dpkg-query"):
+        try:
+            metadata = os.stat(candidate)
+        except OSError:
+            continue
+        if (
+            stat.S_ISREG(metadata.st_mode)
+            and metadata.st_uid == 0
+            and not metadata.st_mode & 0o022
+            and os.access(candidate, os.X_OK)
+        ):
+            return candidate
+    return None
 
 
 def _read_man_page(name: str, roots: tuple[str, ...]) -> tuple[str | None, str | None]:
@@ -111,7 +128,7 @@ def inspect_local_tool(
         "help_status": "not_executed_untrusted_binary",
         "execution_performed": False,
     }
-    dpkg_query = dpkg_query_path if dpkg_query_path is not None else shutil.which("dpkg-query")
+    dpkg_query = dpkg_query_path if dpkg_query_path is not None else _trusted_dpkg_query()
     result.update(_package_metadata(real_path, dpkg_query))
     man_text, man_path = _read_man_page(name, man_roots)
     if man_path:
