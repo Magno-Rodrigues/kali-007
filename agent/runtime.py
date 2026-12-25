@@ -953,7 +953,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
 
     def _requested_local_tool_name(self, user_input: str) -> str | None:
         """Resolve somente o nome associado explicitamente a uma consulta individual."""
-        if not re.search(r"\b(?:caminho|execut[aá]vel|vers[aã]o|adaptador|executor\s+gen[eé]rico|metadados|documenta[cç][aã]o)\b", user_input, re.IGNORECASE):
+        if not re.search(r"\b(?:caminho|vers[aã]o|adaptador|executor\s+gen[eé]rico|metadados)\b", user_input, re.IGNORECASE):
             return None
         match = re.search(
             r"\b(?:identifique|identificar|localize|localizar|verifique|verificar)\s+(?:a\s+ferramenta\s+|o\s+execut[aá]vel\s+|o\s+|a\s+)?([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})|"
