@@ -12,7 +12,7 @@ A configuração padrão está em config/settings.toml e é carregada por config
 | ollama.model | Modelo local | qwen2.5:3b |
 | ollama.timeout_seconds | Timeout de comunicação | 300 |
 | ollama.think | Habilita o thinking do modelo quando suportado | false |
-| agent.default_mode | Modo inicial | manual |
+| agent.default_mode | Modo inicial | max_autonomy |
 | agent.max_turns | Ciclos do modelo por solicitação (inclui seleção, feedback e análise) | 32 |
 | agent.max_history_turns | Solicitações anteriores mantidas | 6 |
 | execution.max_command_timeout_seconds | Duração máxima de uma ferramenta | 300 |
