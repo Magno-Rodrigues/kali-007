@@ -585,6 +585,7 @@ class TestAgentRuntime(unittest.TestCase):
             {"tool": "http_head", "target": "192.168.56.102", "use_burp": True},
             self.settings.allowed_targets,
             proxy_url="http://127.0.0.1:8080",
+            engagement_scope=self.settings.engagement_scope,
         )
         self.runtime.executor.execute.assert_called_once_with(
             "http_head",
