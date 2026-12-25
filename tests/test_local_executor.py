@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools.local_executor import (
+    _calculate_nproc_soft_limit,
     _validate_arguments,
     build_local_command,
     execute_local_task,
@@ -90,6 +91,16 @@ class TestLocalExecutor(unittest.TestCase):
         self.assertFalse(popen.call_args.kwargs["shell"])
         self.assertEqual(popen.call_args.kwargs["env"], {})
         self.assertIsNotNone(popen.call_args.kwargs["preexec_fn"])
+
+    def test_nproc_limit_accounts_for_existing_uid_tasks(self):
+        self.assertEqual(
+            _calculate_nproc_soft_limit(258, 128, 31497),
+            388,
+        )
+
+    def test_nproc_limit_fails_when_inherited_hard_limit_is_insufficient(self):
+        with self.assertRaisesRegex(ValueError, "RLIMIT_NPROC herdado"):
+            _calculate_nproc_soft_limit(258, 128, 300)
 
     def test_invalid_resource_limits_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "timeout_seconds"):
