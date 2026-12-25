@@ -256,16 +256,6 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
     audit = Path(audit)
     if not audit.is_absolute():
         audit = PROJECT_ROOT / audit
-    targets = values["allowed_targets"]
-    if not isinstance(targets, (list, tuple)) or not targets:
-        raise ConfigurationError("Configure ao menos um alvo autorizado em [scope].")
-    normalized = []
-    for target in targets:
-        if not isinstance(target, str) or not target.strip() or any(ch.isspace() for ch in target):
-            raise ConfigurationError("Cada alvo autorizado deve ser host, IP ou rede válida.")
-        normalized.append(target.strip())
-    if len(set(normalized)) != len(normalized):
-        raise ConfigurationError("A lista de alvos autorizados contém duplicatas.")
     engagement_scope = None
     engagement_fields = (
         "engagement_id", "engagement_client",
@@ -274,6 +264,18 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
     supplied_engagement_fields = [
         field for field in engagement_fields if field in values and values[field] is not None
     ]
+    targets = values["allowed_targets"]
+    if not isinstance(targets, (list, tuple)) or (not targets and not supplied_engagement_fields):
+        raise ConfigurationError(
+            "Configure [scope].allowed_targets ou um perfil completo em [engagement]."
+        )
+    normalized = []
+    for target in targets:
+        if not isinstance(target, str) or not target.strip() or any(ch.isspace() for ch in target):
+            raise ConfigurationError("Cada alvo autorizado deve ser host, IP ou rede válida.")
+        normalized.append(target.strip())
+    if len(set(normalized)) != len(normalized):
+        raise ConfigurationError("A lista de alvos autorizados contém duplicatas.")
     if supplied_engagement_fields:
         if len(supplied_engagement_fields) != len(engagement_fields):
             missing = sorted(set(engagement_fields) - set(supplied_engagement_fields))
