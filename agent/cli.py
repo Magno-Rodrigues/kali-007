@@ -1,4 +1,4 @@
-"""Interface conversacional do kali-007 para terminal.
+"""Interface conversacional do caramelo para terminal.
 
 A interface segue um fluxo de sessão compacto: mascote ASCII, estado do
 modelo, conversa contínua e blocos de ferramenta. Não requer dependências
@@ -57,7 +57,7 @@ def _scope_target_labels(configuration: Settings) -> tuple[str, ...]:
 
 
 def _show_session(mode: OperationMode, model: str, color: bool) -> None:
-    """Exibe a identidade ASCII do kali-007 e os metadados da sessão."""
+    """Exibe a identidade ASCII do caramelo e os metadados da sessão."""
     logo = (
         "⠀⠀⢀⣤⣤⣤⡀⠀⠀⢀⣠⣤⣤⡀⠀⣠⣤⣤⣤⣤⣤⡄⣠⣤⣤⣤⣤⣤⣤⣤",
         "⠀⣴⣿⠟⠀⣿⣧⠀⣰⣿⡟⠁⣸⣿⡰⠿⠁⠀⢀⣿⣿⢃⣉⣉⣉⠉⠉⠀⠀⠀",
@@ -73,12 +73,12 @@ def _show_session(mode: OperationMode, model: str, color: bool) -> None:
         f"{_paint(color, MUTED, '· ollama')} {_paint(color, GREEN, model)}"
     )
     print(
-        f"  {_paint(color, CYAN, 'kali-007')} "
+        f"  {_paint(color, CYAN, 'caramelo')} "
         f"{_paint(color, MUTED, '· mode')} {_paint(color, WHITE, mode.value)}"
     )
     print(
         f"  {_paint(color, GREEN, '✓')} "
-        f"{_paint(color, MUTED, 'kali-007 is ready')}"
+        f"{_paint(color, MUTED, 'caramelo is ready')}"
     )
     print(f"  {_paint(color, MUTED, 'Digite /help para ver os comandos disponíveis.')}")
     print()
