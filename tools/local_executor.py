@@ -1,8 +1,7 @@
 """Execução genérica de tarefas locais em sandbox Bubblewrap.
 
 O executor aceita somente argv estruturado, revalida o executável descoberto
-e executa sem rede em um filesystem de host somente leitura. O único ponto
-gravável é um workspace explícito fornecido pela aplicação.
+e executa sem rede em um filesystem de host somente leitura. O único diretório de dados gravável é um workspace explícito fornecido pela aplicação; /dev e /proc são pseudo-filesystems isolados.
 """
 
 import os
@@ -76,7 +75,7 @@ def _resource_limiter(cpu_seconds: int, memory_bytes: int, max_processes: int,
 
 def build_local_command(executable_info: dict, arguments: Sequence[str],
                         workspace: str, bwrap_path: str | None = None) -> list[str]:
-    """Constrói argv sem shell, sem rede e com um único workspace gravável."""
+    """Constrói argv sem shell/rede; raiz somente leitura e workspace gravável."""
     executable = _validate_executable(executable_info)
     normalized = _validate_arguments(arguments)
     if not isinstance(workspace, str) or not os.path.isabs(workspace):
@@ -95,17 +94,6 @@ def build_local_command(executable_info: dict, arguments: Sequence[str],
         "--new-session",
         "--cap-drop", "ALL",
         "--ro-bind", "/", "/",
-        "--tmpfs", "/tmp",
-        "--tmpfs", "/home",
-        "--tmpfs", "/root",
-        "--tmpfs", "/run",
-        "--tmpfs", "/var/tmp",
-        "--tmpfs", "/mnt",
-        "--tmpfs", "/media",
-        "--tmpfs", "/var/log",
-        "--tmpfs", "/var/cache",
-        "--tmpfs", "/var/lib",
-        "--tmpfs", "/etc/ssh",
         "--ro-bind", "/dev/null", "/etc/shadow",
         "--ro-bind", "/dev/null", "/etc/gshadow",
         "--dev", "/dev",
