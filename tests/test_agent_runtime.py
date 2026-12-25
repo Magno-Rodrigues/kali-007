@@ -222,6 +222,48 @@ class TestAgentRuntime(unittest.TestCase):
             reason="operator_requested_web_research_without_local_tools",
         )
 
+    def test_full_executable_inventory_precedes_individual_identification_and_is_read_only(self):
+        catalog = {
+            "curl": {"path": "/usr/bin/curl", "real_path": "/usr/bin/curl", "fingerprint": "curl", "capability": "http_head", "status": "supported"},
+            "nmap": {"path": "/usr/bin/nmap", "real_path": "/usr/bin/nmap", "fingerprint": "nmap", "capability": "nmap", "status": "supported"},
+            "sqlmap": {"path": "/usr/bin/sqlmap", "real_path": "/usr/share/sqlmap/sqlmap.py", "fingerprint": "sqlmap", "capability": "", "status": "discovered"},
+        }
+        self.runtime.executable_catalog = catalog
+        details = {
+            name: {
+                "path": item["path"], "real_path": item["real_path"],
+                "catalog_status": item["status"], "capability": item["capability"],
+                "package": name, "version": "1.0",
+                "man_page_path": f"/usr/share/man/man1/{name}.1",
+                "sources": ["local_package_database", "local_man_page"],
+                "confidence": "high",
+            }
+            for name, item in catalog.items()
+        }
+        with patch(
+            "agent.runtime.discover_executable_catalog", return_value=catalog.copy()
+        ), patch(
+            "agent.runtime.inspect_local_tool_inventory", return_value=details
+        ) as inspect_inventory:
+            answer = self.runtime.handle_message(
+                "Faça um inventário completo de todas as ferramentas disponíveis no ambiente Kali. "
+                "Não execute nenhuma ferramenta nem faça varreduras."
+            )
+        self.assertIn("Total de executáveis encontrados: 3", answer)
+        self.assertIn("[curl]", answer)
+        self.assertIn("[nmap]", answer)
+        self.assertIn("[sqlmap]", answer)
+        self.assertIn("Executor genérico: sim", answer)
+        self.assertIn("Nenhuma varredura", answer)
+        inspect_inventory.assert_called_once_with(catalog)
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response", content="Inventário completo de executáveis gerado.",
+            status="full_executable_inventory_reported", executable_count=3,
+            specialized_count=2, generic_executor_count=3, complete_metadata_count=3,
+            partial_metadata_count=0, execution_performed=False, operation_ids=[],
+        )
     def test_capability_inventory_is_deterministic_and_includes_burp_separately(self):
         from dataclasses import replace
         self.runtime.configuration = replace(self.settings, burp_enabled=True)
