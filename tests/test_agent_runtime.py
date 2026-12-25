@@ -363,6 +363,7 @@ class TestAgentRuntime(unittest.TestCase):
             "execution_performed": False,
         }
         docs = {
+            "ok": True,
             "documents_scanned": 120,
             "match_count": 1,
             "results": [{
