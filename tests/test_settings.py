@@ -20,6 +20,7 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(result.max_turns, 32)
         self.assertEqual(result.max_input_chars, 100000)
         self.assertIsNone(result.tavily_api_key)
+        self.assertIsNone(result.engagement_scope)
 
     def test_internet_research_is_enabled_by_default(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -257,6 +258,67 @@ class TestConfigurationValidation(unittest.TestCase):
     def test_boolean_is_not_an_integer(self):
         with self.assertRaises(ConfigurationError):
             load_settings(overrides={"max_plan_steps": True})
+
+
+
+
+class TestEngagementConfiguration(unittest.TestCase):
+    """Valida o carregamento do perfil de engagement no TOML."""
+
+    def test_complete_engagement_profile_is_loaded_as_immutable_scope(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(
+                '[engagement]\\n'
+                'engagement_id = "ENG-CLIENT-001"\\n'
+                'client = "Cliente Exemplo"\\n'
+                'authorization_reference = "OS-2026-001"\\n'
+                'targets = ['
+                '{ host = "198.51.100.10", protocols = ["tcp"], ports = [80, 443] },'
+                '{ host = "apps.example.test", protocols = ["tcp"], ports = ["8080-8090"] }'
+                ']\\n',
+                encoding="utf-8",
+            )
+            result = load_settings(path, environ={})
+        scope = result.engagement_scope
+        self.assertEqual(scope.engagement_id, "ENG-CLIENT-001")
+        self.assertEqual(scope.client, "Cliente Exemplo")
+        self.assertEqual(scope.authorization_reference, "OS-2026-001")
+        self.assertTrue(scope.allows_endpoint("198.51.100.10", "tcp", 443))
+        self.assertTrue(scope.allows_endpoint("portal.apps.example.test", "tcp", 8085))
+        self.assertFalse(scope.allows_endpoint("198.51.100.10", "tcp", 22))
+
+    def test_partial_engagement_profile_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(
+                '[engagement]\\nengagement_id = "ENG-001"\\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ConfigurationError, "incompleto"):
+                load_settings(path, environ={})
+
+    def test_invalid_engagement_profile_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text(
+                '[engagement]\\n'
+                'engagement_id = "ENG-001"\\n'
+                'client = "Cliente"\\n'
+                'authorization_reference = "OS-001"\\n'
+                'targets = [{ host = "example.test", protocols = ["icmp"], ports = [443] }]\\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ConfigurationError, "Perfil de engagement inválido"):
+                load_settings(path, environ={})
+
+    def test_engagement_section_rejects_unknown_fields(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.toml"
+            path.write_text('[engagement]\\nengagement_id = "ENG-001"\\nunknown = true\\n',
+                            encoding="utf-8")
+            with self.assertRaisesRegex(ConfigurationError, "Parâmetros desconhecidos"):
+                load_settings(path, environ={})
 
 
 if __name__ == "__main__":
