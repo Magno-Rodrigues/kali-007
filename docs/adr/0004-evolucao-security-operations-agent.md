@@ -1,12 +1,12 @@
-# ADR 0004 — Evolução do kali-007 como agente profissional de operações de segurança
+# ADR 0004 — Evolução do caramelo como agente profissional de operações de segurança
 
 - **Status:** Aceita
 - **Data:** 23/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 
 ## 1. Contexto
 
-O objetivo estratégico do kali-007 é evoluir de uma CLI conversacional que seleciona e executa ferramentas de reconhecimento para um agente de operações de segurança capaz de conduzir investigações técnicas de forma metódica, contextual e orientada por evidências.
+O objetivo estratégico do caramelo é evoluir de uma CLI conversacional que seleciona e executa ferramentas de reconhecimento para um agente de operações de segurança capaz de conduzir investigações técnicas de forma metódica, contextual e orientada por evidências.
 
 A ambição é atingir um padrão de competência comparável ao de um profissional experiente de segurança ofensiva e avaliação de segurança, atuando exclusivamente em ambientes e ativos para os quais exista autorização. O valor do agente não será medido pela quantidade de comandos executados ou pelo grau de autonomia aparente, mas pela qualidade do raciocínio, precisão das conclusões, confiabilidade operacional e rastreabilidade.
 
@@ -16,7 +16,7 @@ O projeto está em fase de validação da fundação. O runtime, a seleção de 
 
 ## 2. Decisão
 
-Adotar como direção estratégica a evolução incremental do kali-007 para um **Security Operations Agent** especializado em investigação e avaliação de segurança autorizadas.
+Adotar como direção estratégica a evolução incremental do caramelo para um **Security Operations Agent** especializado em investigação e avaliação de segurança autorizadas.
 
 O agente deverá combinar raciocínio técnico, planejamento, execução controlada, interpretação de resultados, correlação de evidências e comunicação profissional. A evolução será guiada pelos princípios e fases descritos nesta ADR.
 
