@@ -1293,7 +1293,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         operation_ids = []
 
         planner = AutonomousPlanner(user_input, self.audit)
-        plan_id = planner.start()
+        planner.start()
 
         def include_tool_results(message: str) -> str:
             """Preserva resultados reais mesmo se a análise posterior do modelo falhar."""
@@ -1367,6 +1367,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         status="invalid_model_content",
                         operation_ids=operation_ids,
                     )
+                    planner.finish("invalid_model_content", turn=turn + 1)
                     return message
                 model_content = raw_content.strip()
                 if (
@@ -1395,6 +1396,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         content=answer,
                         status="unstructured_tool_claim",
                     )
+                    planner.finish("unstructured_tool_claim", turn=turn + 1)
                     return answer
                 if required_tool is not None and not required_tool_call_processed:
                     answer = (
@@ -1412,6 +1414,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         content=answer,
                         status="operator_tool_constraint_no_tool_call",
                     )
+                    planner.finish("operator_tool_not_selected", required_tool=required_tool)
                     return answer
                 if not model_content:
                     self.audit.record(
@@ -1431,6 +1434,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         status="empty_model_response",
                         operation_ids=operation_ids,
                     )
+                    planner.finish("empty_model_response", turn=turn + 1)
                     return answer
                 answer = model_content
                 if formatted_tool_results:
@@ -1468,6 +1472,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     self.audit.record("assistant_response", content=reason,
                                       status="malformed_tool_arguments")
                     self.messages.append({"role": "assistant", "content": reason})
+                    planner.finish("malformed_tool_arguments", turn=turn + 1)
                     return reason
                 normalized_arguments = self._normalize_tool_arguments(proposed_arguments)
                 if normalized_arguments is None:
@@ -1481,6 +1486,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                     self.audit.record("assistant_response", content=reason,
                                       status="malformed_tool_arguments")
                     self.messages.append({"role": "assistant", "content": reason})
+                    planner.finish("malformed_tool_arguments", turn=turn + 1)
                     return reason
                 proposed_arguments = normalized_arguments
                 rationale = proposed_arguments.pop("rationale", None) if function.get("name") == "run_security_tool" else None
@@ -1696,6 +1702,10 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 if required_tool_call_processed:
                     answer = self._format_constrained_tool_result(required_tool, result)
                     self.messages.append({"role": "assistant", "content": answer})
+                    planner.finish(
+                        "operator_constrained_step_completed",
+                        operation_id=result.get("operation_id"),
+                    )
                     self.audit.record(
                         "assistant_response",
                         content=answer,
