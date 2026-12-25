@@ -252,7 +252,7 @@ A margem operacional `uid_task_count + max_processes + 3` passou nos cenários 1
 
 **Estado:** esses três pontos permanecem bloqueadores para integrar `execute_local_task` ao runtime ou expô-lo ao modelo. A correção documental da margem `+3` foi registrada no código; o CI do commit correspondente deve permanecer verde. A Fase 4C continua separada e não deve reutilizar a sandbox sem rede para ferramentas que precisam de conectividade.
 
-#### Fase 4C — Execução genérica de ferramentas de rede na Kali (em implementação)
+#### Fase 4C — Execução genérica de ferramentas de rede na Kali (implementação inicial concluída; validação operacional pendente)
 
 - Executar ferramentas de rede diretamente no ambiente Kali, aproveitando a conectividade já existente da VM.
 - Usar a saída NAT normal do VirtualBox para alvos externos na Internet.
@@ -280,7 +280,7 @@ A margem operacional `uid_task_count + max_processes + 3` passou nos cenários 1
 
 ## 6. Estado
 
-Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 2 estão implementadas: descoberta contínua de executáveis e inteligência local baseada em metadados/páginas man. A Fase 3 está implementada incrementalmente: o runtime mantém um plano por solicitação, registra seleções, justificativas declaradas, resultados e mudanças de capacidade, e permite que o modelo escolha a etapa seguinte após receber feedback. O padrão é de 32 rodadas configuráveis. A Fase 4A está implementada: `probe_local_tool` consulta `--help`/`--version` de ferramentas descobertas em sandbox `bubblewrap` sem rede e com filesystem somente leitura; ausência da sandbox não provoca fallback. A execução operacional de rede ainda usa os quatro adaptadores (`curl`, `whatweb`, `nmap` e `nikto`). A Fase 4B.1 adicionou um executor local genérico isolado e testes unitários iniciais; ele ainda não está integrado ao runtime nem exposto ao modelo. A integração, classificação independente de efeitos e validação operacional da Fase 4B permanecem pendentes. A Fase 4C está em implementação para execução genérica de ferramentas descobertas diretamente na Kali, usando a conectividade existente da VM (NAT para Internet e acesso atual ao OWASP BWA), sem gateway ou infraestrutura adicional. Todas as alterações continuam sendo feitas diretamente na branch `master`, sem criar branches.
+Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 2 estão implementadas: descoberta contínua de executáveis e inteligência local baseada em metadados/páginas man. A Fase 3 está implementada incrementalmente: o runtime mantém um plano por solicitação, registra seleções, justificativas declaradas, resultados e mudanças de capacidade, e permite que o modelo escolha a etapa seguinte após receber feedback. O padrão é de 32 rodadas configuráveis. A Fase 4A está implementada: `probe_local_tool` consulta `--help`/`--version` de ferramentas descobertas em sandbox `bubblewrap` sem rede e com filesystem somente leitura; ausência da sandbox não provoca fallback. A execução operacional de rede ainda usa os quatro adaptadores (`curl`, `whatweb`, `nmap` e `nikto`). A Fase 4B.1 adicionou um executor local genérico isolado e testes unitários iniciais; ele ainda não está integrado ao runtime nem exposto ao modelo. A integração, classificação independente de efeitos e validação operacional da Fase 4B permanecem pendentes. A implementação inicial da Fase 4C integra `run_discovered_tool` ao runtime: executáveis descobertos podem ser selecionados pelo agente e executados diretamente na Kali com argv estruturado e conectividade nativa. A seleção explícita de ferramentas descobertas e o uso do perfil de engagement foram integrados. O CI do commit atual validou 249 testes; a validação operacional na Kali, no OWASP BWA e em um alvo externo autorizado permanece pendente. Não há gateway ou infraestrutura adicional. Todas as alterações continuam sendo feitas diretamente na branch `master`, sem criar branches.
 
 ## 7. Relação com outras ADRs
 
@@ -330,4 +330,4 @@ Cada operação mantém correlação por `operation_id` e registra a justificati
 - O agente analisa a saída e consegue selecionar ou trocar de ferramenta na etapa seguinte.
 - Timeout, código de saída, stdout, stderr e duração ficam registrados na auditoria.
 
-**Estado:** o executor genérico de ferramentas descobertas e a chamada estruturada `run_discovered_tool` estão em implementação. A validação operacional na Kali ainda precisa ser executada.
+**Estado:** implementação inicial concluída e integrada ao runtime. A validação operacional na Kali ainda precisa ser executada.
