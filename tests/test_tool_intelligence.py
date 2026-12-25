@@ -53,6 +53,8 @@ class TestToolIntelligence(unittest.TestCase):
             result = inspect_local_tool("example-tool", self.info, man_roots=(directory,))
         self.assertEqual(result["man_page_source"], "local_man_page")
         self.assertIn("example-tool - sample utility", result["man_page_excerpt"])
+        self.assertIn("--safe", result["documented_options"])
+        self.assertIn("OPTIONS", result["documented_sections"])
         self.assertFalse(result["execution_performed"])
 
     @patch("tools.intelligence._trusted_dpkg_query", return_value=None)
