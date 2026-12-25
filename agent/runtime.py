@@ -938,13 +938,13 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
     def _is_capability_inventory_request(user_input: str) -> bool:
         """Reconhece pedidos de listagem do inventário sem consultar o modelo."""
         return bool(re.search(
-            r"\\b(?:quais|que)\\s+(?:s[aã]o\\s+)?(?:as\\s+)?"
-            r"(?:ferramentas|capacidades)\\s+(?:est[aã]o\\s+)?"
-            r"(?:dispon[ií]veis|descobertas)\\b|"
-            r"\\b(?:invent[aá]rio|listar|liste|listem)\\s+(?:de\\s+)?"
-            r"(?:ferramentas|capacidades)\\b|"
-            r"\\b(?:liste|listem)\\s+(?:as\\s+)?"
-            r"(?:ferramentas|capacidades)\\s+(?:dispon[ií]veis|descobertas)\\b",
+            r"\b(?:quais|que)\s+(?:s[aã]o\s+)?(?:as\s+)?"
+            r"(?:ferramentas|capacidades)\s+(?:est[aã]o\s+)?"
+            r"(?:dispon[ií]veis|descobertas)\b|"
+            r"\b(?:invent[aá]rio|listar|liste|listem)\s+(?:de\s+)?"
+            r"(?:ferramentas|capacidades)\b|"
+            r"\b(?:liste|listem)\s+(?:as\s+)?"
+            r"(?:ferramentas|capacidades)\s+(?:dispon[ií]veis|descobertas)\b",
             user_input,
             re.IGNORECASE,
         ))
