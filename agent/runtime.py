@@ -153,9 +153,9 @@ nunca inferidas de uma resposta textual do modelo.
             for name, details in current_capabilities.items()
         ]
         new_context = (
-            "Capacidades descobertas nesta sessão:\\n" + "\\n".join(capability_lines) + "\\n"
+            "Capacidades descobertas nesta sessão:\n" + "\n".join(capability_lines) + "\n"
             if capability_lines
-            else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\\n"
+            else "Nenhuma capacidade com adaptador compatível foi descoberta no PATH. Não solicite execução de ferramentas.\n"
         )
         if new_context != self._capability_context:
             self.messages[0]["content"] = self.messages[0]["content"].replace(
