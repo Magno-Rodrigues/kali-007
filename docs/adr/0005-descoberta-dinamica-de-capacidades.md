@@ -2,12 +2,12 @@
 
 - **Status:** Aceita — implementação inicial; evolução complementada pela ADR 0008
 - **Data:** 24/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 - **Relacionada a:** ADR 0002, ADR 0004
 
 ## 1. Contexto
 
-O kali-007 foi inicialmente implementado com um catálogo fechado de ferramentas declarado em `tools/registry.py`. O modelo recebe uma enumeração fixa e escolhe entre identificadores previamente definidos. Essa abordagem funciona como um executor de ferramentas conhecidas, mas limita a autonomia pretendida: a capacidade operacional do agente fica condicionada à lista codificada no projeto, mesmo quando o sistema operacional possui outros recursos instalados.
+O caramelo foi inicialmente implementado com um catálogo fechado de ferramentas declarado em `tools/registry.py`. O modelo recebe uma enumeração fixa e escolhe entre identificadores previamente definidos. Essa abordagem funciona como um executor de ferramentas conhecidas, mas limita a autonomia pretendida: a capacidade operacional do agente fica condicionada à lista codificada no projeto, mesmo quando o sistema operacional possui outros recursos instalados.
 
 A direção desejada é diferente: o operador informa um objetivo; o agente compreende o ambiente em que está executando, descobre as capacidades disponíveis, avalia quais delas são pertinentes, planeja uma estratégia, seleciona recursos e replaneja com base nos resultados reais. A instalação de uma nova ferramenta não deve exigir a alteração do prompt principal nem a inclusão manual de seu nome em uma enumeração fixa do modelo.
 
@@ -65,7 +65,7 @@ A presença de um binário no PATH significa apenas que o executável foi locali
 - sua execução seja permitida no alvo atual;
 - seu risco seja baixo;
 - o programa seja confiável ou não tenha sido adulterado;
-- a ferramenta possua integração suportada pelo kali-007.
+- a ferramenta possua integração suportada pelo caramelo.
 
 Somente capacidades com adaptador reconhecido, contrato de argumentos, política e testes podem ser disponibilizadas para execução. Ferramentas sem adaptador podem aparecer futuramente em inventários informativos, mas não podem ser chamadas pelo agente como comandos livres.
 
@@ -216,6 +216,6 @@ A pesquisa web foi integrada ao runtime com os contratos `web_search` e `web_fet
 - **ADR 0001 — Configuração centralizada e externalizada:** continua responsável pela configuração e precedência dos parâmetros.
 - **ADR 0002 — Agente CLI autônomo com execução controlada de ferramentas:** continua responsável pelo ciclo de execução, modos, escopo, autorização e auditoria. Sua decisão de catálogo fixo é substituída pela descoberta dinâmica definida nesta ADR.
 - **ADR 0003 — Ollama no Ubuntu Host:** permanece responsável pela arquitetura operacional do serviço de inferência.
-- **ADR 0004 — Evolução do kali-007 como agente profissional:** permanece válida quanto a objetivos, evidências, qualidade, fases e controles. A decisão de manter o catálogo fechado e adiar refatoração estrutural é atualizada por esta ADR.
+- **ADR 0004 — Evolução do caramelo como agente profissional:** permanece válida quanto a objetivos, evidências, qualidade, fases e controles. A decisão de manter o catálogo fechado e adiar refatoração estrutural é atualizada por esta ADR.
 
 Em caso de conflito, esta ADR prevalece quanto à descoberta e disponibilização de capacidades; as fronteiras de segurança e autorização das ADRs anteriores permanecem obrigatórias.
