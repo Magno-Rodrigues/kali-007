@@ -2,7 +2,7 @@
 
 - **Status:** Aceita
 - **Data:** 24/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 - **Relacionada a:** ADR 0001, ADR 0005, ADR 0006
 
 ## 1. Contexto
@@ -64,7 +64,7 @@ Rejeitada como única opção sem chave devido à falha operacional observada (H
 
 Não adotada como padrão. Disponibilidade, política de privacidade, limites e habilitação do JSON variam por operador. A configuração permite uma instância escolhida pelo operador, mas não fornece uma lista pública padrão.
 
-### Instalar e operar SearXNG automaticamente junto com o kali-007
+### Instalar e operar SearXNG automaticamente junto com o caramelo
 
 Adiada. Isso adicionaria serviço, dependências, atualizações, configuração de engines, persistência e superfície operacional. A integração do cliente não deve assumir que o serviço esteja instalado ou disponível.
 
@@ -79,7 +79,7 @@ Adiado. Não é necessário para consumir a API JSON e adicionaria dependências
 - O administrador da instância deve habilitar JSON em `search.formats`.
 - O agente não instala nem inicia SearXNG; a disponibilidade da instância é responsabilidade operacional separada.
 - A seleção explícita permite reproduzir e auditar qual provedor foi utilizado.
-- A configuração `auto` preserva o comportamento anterior do kali-007.
+- A configuração `auto` preserva o comportamento anterior do caramelo.
 
 ## 7. Validação
 
