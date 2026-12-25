@@ -26,6 +26,20 @@ class TestScope(unittest.TestCase):
     def test_domain_suffix_is_not_substring_match(self):
         self.assertFalse(target_is_allowed("evil-example.com", ("example.com",)))
 
+    def test_engagement_host_is_allowed_without_legacy_allowlist(self):
+        scope = EngagementScope.from_dict({
+            "engagement_id": "ENG-001",
+            "client": "Cliente",
+            "authorization_reference": "OS-001",
+            "targets": [{
+                "host": "example.com",
+                "protocols": ["tcp"],
+                "ports": [80, 443],
+            }],
+        })
+        self.assertTrue(target_is_allowed("https://app.example.com/login", (), scope))
+        self.assertFalse(target_is_allowed("https://example.net/", (), scope))
+
 
 class TestAuthorization(unittest.TestCase):
     """Valida os modos e níveis de risco."""
