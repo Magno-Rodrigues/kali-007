@@ -50,6 +50,8 @@ class TestLocalExecutor(unittest.TestCase):
         self.assertIn("ALL", command)
         self.assertIn("--ro-bind", command)
         self.assertIn("--bind", command)
+        self.assertIn("--dir", command)
+        self.assertIn("/workspace", command)
         self.assertNotIn("--tmpfs", command)
         self.assertEqual(command.count("--bind"), 1)
         self.assertIn(self.workspace, command)
