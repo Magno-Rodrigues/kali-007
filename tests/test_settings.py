@@ -11,7 +11,7 @@ class TestSettings(unittest.TestCase):
     def test_default_values_are_loaded(self):
         with tempfile.TemporaryDirectory() as directory:
             result = load_settings(Path(directory) / "missing.toml", environ={})
-        self.assertEqual(result.default_mode, OperationMode.MANUAL)
+        self.assertEqual(result.default_mode, OperationMode.MAX_AUTONOMY)
         self.assertEqual(result.ollama_model, "qwen2.5:3b")
         self.assertEqual(result.ollama_timeout_seconds, 300)
         self.assertFalse(result.ollama_think)
