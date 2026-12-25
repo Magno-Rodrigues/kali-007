@@ -1429,7 +1429,28 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                           inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
 
-        # Identificação de executável é consulta local determinística; não delegar ao LLM.
+        # Inventário completo em lote tem prioridade sobre nomes de executáveis
+        # presentes no texto; nunca deve ser interceptado pela rota individual.
+        if self._is_full_executable_inventory_request(user_input):
+            self._last_operator_tool = None
+            self._last_operator_target = None
+            answer = self._format_full_executable_inventory()
+            self.messages.append({"role": "assistant", "content": answer})
+            return answer
+
+        # Inventário resumido também é determinístico e não consulta o modelo.
+        if self._is_capability_inventory_request(user_input):
+            self._last_operator_tool = None
+            self._last_operator_target = None
+            answer = self._format_capability_inventory(user_input)
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record(
+                "assistant_response", content=answer,
+                status="capability_inventory_reported", operation_ids=[],
+            )
+            return answer
+
+        # Identificação individual só é considerada depois de excluir inventários.
         requested_local_tool = self._requested_local_tool_name(user_input)
         if requested_local_tool:
             self._last_operator_tool = None
@@ -1441,18 +1462,6 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 "assistant_response", content=answer,
                 status="local_tool_identification_reported",
                 operation_id=operation_id, operation_ids=[],
-            )
-            return answer
-
-        # Inventário é informação local determinística: não delegar ao modelo.
-        if self._is_capability_inventory_request(user_input):
-            answer = self._format_capability_inventory(user_input)
-            self.messages.append({"role": "assistant", "content": answer})
-            self.audit.record(
-                "assistant_response",
-                content=answer,
-                status="capability_inventory_reported",
-                operation_ids=[],
             )
             return answer
 
