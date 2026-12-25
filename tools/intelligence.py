@@ -182,3 +182,94 @@ def inspect_local_tool(
         "porque o binário descoberto ainda não possui confiança de execução."
     )
     return result
+
+def inspect_local_tool_inventory(
+    executable_catalog: dict[str, dict[str, str]],
+    man_roots: tuple[str, ...] = ("/usr/share/man", "/usr/local/share/man"),
+    dpkg_query_path: str | None = None,
+) -> dict[str, dict]:
+    """Enriquece todo o catálogo com metadados locais sem iniciar os executáveis."""
+    if not isinstance(executable_catalog, dict):
+        raise ValueError("Catálogo de executáveis inválido.")
+    for name, info in executable_catalog.items():
+        if not isinstance(name, str) or not SAFE_NAME.fullmatch(name):
+            raise ValueError("Catálogo contém nome de executável inválido.")
+        if not isinstance(info, dict) or not isinstance(info.get("real_path"), str):
+            raise ValueError("Catálogo contém caminho real inválido.")
+
+    dpkg_query = dpkg_query_path if dpkg_query_path is not None else _trusted_dpkg_query()
+    package_by_path: dict[str, str] = {}
+    versions: dict[str, dict[str, str]] = {}
+    real_paths = sorted({info["real_path"] for info in executable_catalog.values()})
+    if dpkg_query and real_paths:
+        try:
+            owners = subprocess.run(
+                [dpkg_query, "-S", "--", *real_paths],
+                shell=False, capture_output=True, text=True, errors="replace",
+                timeout=PACKAGE_TIMEOUT_SECONDS, check=False, cwd="/", env=MINIMAL_ENV,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            owners = None
+        if owners is not None and owners.returncode == 0:
+            for line in owners.stdout.splitlines():
+                package, separator, owned_path = line.partition(": ")
+                if separator and owned_path in real_paths and re.fullmatch(
+                    r"[a-z0-9][a-z0-9+.-]*(?::[a-z0-9]+)?", package
+                ):
+                    package_by_path[owned_path] = package
+
+        packages = sorted(set(package_by_path.values()))
+        if packages:
+            try:
+                metadata = subprocess.run(
+                    [
+                        dpkg_query, "-W",
+                        "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\t" + "$" + "{Description}\\n",
+                        *packages,
+                    ],
+                    shell=False, capture_output=True, text=True, errors="replace",
+                    timeout=PACKAGE_TIMEOUT_SECONDS, check=False, cwd="/", env=MINIMAL_ENV,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                metadata = None
+            if metadata is not None and metadata.returncode == 0:
+                for line in metadata.stdout.splitlines():
+                    fields = line.split("\t", 2)
+                    if fields and fields[0]:
+                        versions[fields[0]] = {
+                            "package": fields[0],
+                            **({"version": fields[1]} if len(fields) > 1 and fields[1] else {}),
+                            **({"package_description": fields[2].splitlines()[0][:500]} if len(fields) > 2 and fields[2] else {}),
+                            "package_source": "dpkg-query",
+                        }
+
+    inventory: dict[str, dict] = {}
+    for name, info in sorted(executable_catalog.items()):
+        real_path = info["real_path"]
+        package = package_by_path.get(real_path)
+        item = {
+            "name": name,
+            "path": info.get("path"),
+            "real_path": real_path,
+            "fingerprint": info.get("fingerprint"),
+            "capability": info.get("capability") or None,
+            "catalog_status": info.get("status", "discovered"),
+            "execution_performed": False,
+        }
+        if package and package in versions:
+            item.update(versions[package])
+        elif package:
+            item.update({"package": package, "package_source": "dpkg-query"})
+        man_text, man_path = _read_man_page(name, man_roots)
+        if man_path:
+            item["man_page_path"] = man_path
+        sources = []
+        if item.get("package"):
+            sources.append("local_package_database")
+        if man_path:
+            sources.append("local_man_page")
+        item["sources"] = sources
+        item["confidence"] = "high" if len(sources) == 2 else "medium" if sources else "low"
+        inventory[name] = item
+    return inventory
+
