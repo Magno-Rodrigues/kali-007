@@ -137,7 +137,11 @@ nunca inferidas de uma resposta textual do modelo.
         current_catalog = discover_executable_catalog()
         changes = compare_executable_catalog(previous_catalog, current_catalog)
         previous_capabilities = self.available_tools
-        current_capabilities = discover_available_tools()
+        # Só reavalia os adaptadores quando o catálogo de executáveis mudou.
+        # Isso evita trabalho redundante e preserva injeções explícitas em testes.
+        current_capabilities = (
+            discover_available_tools() if any(changes.values()) else previous_capabilities
+        )
         capability_changes = {
             "added": sorted(set(current_capabilities) - set(previous_capabilities)),
             "removed": sorted(set(previous_capabilities) - set(current_capabilities)),
