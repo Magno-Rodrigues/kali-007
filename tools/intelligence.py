@@ -53,14 +53,35 @@ def _read_man_page(name: str, roots: tuple[str, ...]) -> tuple[str | None, str |
                     continue
                 raw = raw[:MAX_MAN_BYTES]
                 text = raw.decode("utf-8", errors="replace")
+                text = re.sub(
+                    r"^\.SH\s+(.+)$",
+                    lambda match: "\n## " + match.group(1).strip().strip('"') + "\n",
+                    text, flags=re.MULTILINE,
+                )
+                text = re.sub(
+                    r"^\.SS\s+(.+)$",
+                    lambda match: "\n### " + match.group(1).strip().strip('"') + "\n",
+                    text, flags=re.MULTILINE,
+                )
                 text = re.sub(r'^\.\\".*$', "", text, flags=re.MULTILINE)
                 text = re.sub(r"\\f[BRIP]", "", text)
                 text = re.sub(r"\\\((?:em|en)|\\-", "-", text)
-                text = re.sub(r"^\.(?:SH|Sh|SS|Ss|PP|P|TP|TQ|IP|RS|RE|nf|fi|sp|br)\s*", "", text, flags=re.MULTILINE)
+                text = re.sub(r"^\.(?:PP|P|TP|TQ|IP|RS|RE|nf|fi|sp|br)\s*", "", text, flags=re.MULTILINE)
                 text = re.sub(r"^\.[A-Za-z][A-Za-z0-9]*\s*", "", text, flags=re.MULTILINE)
                 text = re.sub(r"\n{3,}", "\n\n", text).strip()
                 return text[:MAX_MAN_CHARS], str(candidate)
     return None, None
+
+
+def _extract_documented_sections(man_text: str) -> dict[str, str]:
+    """Extrai seções documentadas sem inferir parâmetros ausentes."""
+    sections = {}
+    matches = list(re.finditer(r"^## (.+)$", man_text, flags=re.MULTILINE))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(man_text)
+        title = match.group(1).strip().upper()
+        sections[title] = man_text[match.end():end].strip()
+    return sections
 
 
 def _package_metadata(real_path: str, dpkg_query: str | None) -> dict:
@@ -135,6 +156,20 @@ def inspect_local_tool(
         result["man_page_path"] = man_path
         result["man_page_excerpt"] = man_text
         result["man_page_source"] = "local_man_page"
+        sections = _extract_documented_sections(man_text)
+        synopsis = sections.get("SYNOPSIS")
+        description = sections.get("DESCRIPTION")
+        options_text = sections.get("OPTIONS") or sections.get("OPTION")
+        documented_options = []
+        if options_text:
+            for line in options_text.splitlines():
+                candidate = line.strip()
+                if candidate.startswith("-") and re.match(r"^--?[A-Za-z0-9]", candidate):
+                    documented_options.append(candidate[:300])
+        result["documented_synopsis"] = synopsis[:2_000] if synopsis else None
+        result["documented_description"] = description[:2_000] if description else None
+        result["documented_options"] = list(dict.fromkeys(documented_options))[:100]
+        result["documented_sections"] = sorted(sections)
     sources = []
     if result.get("package"):
         sources.append("local_package_database")
