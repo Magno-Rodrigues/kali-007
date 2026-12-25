@@ -98,7 +98,8 @@ class TestToolExecutor(unittest.TestCase):
 
         ensure.assert_not_called()
         build.assert_called_once_with(
-            "http_head", {"target": "192.168.56.102"}, settings.allowed_targets
+            "http_head", {"target": "192.168.56.102"}, settings.allowed_targets,
+            engagement_scope=settings.engagement_scope,
         )
         self.assertNotIn("--proxy", result.command)
         run.assert_called_once()
