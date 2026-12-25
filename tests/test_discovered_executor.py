@@ -97,7 +97,7 @@ class TestDiscoveredToolExecutor(unittest.TestCase):
 
     @patch("tools.executor.subprocess.run")
     def test_invalid_argument_types_and_null_bytes_are_rejected(self, run):
-        for arguments in (["--flag", 3], ["--value=bad\\x00value"]):
+        for arguments in (["--flag", 3], ["--value=bad\x00value"]):
             with self.subTest(arguments=arguments):
                 with self.assertRaises(ValueError):
                     self.executor.execute_discovered_tool(
