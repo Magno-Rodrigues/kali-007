@@ -13,7 +13,7 @@ Agente CLI local para reconhecimento e análise de segurança em laboratórios a
 
 ## Início rápido
 
-Na Kali Guest:
+No Ubuntu Host e na Kali Guest (o runtime que utiliza as ferramentas Kali deve ser executado na Kali):
 
 ```bash
 git clone https://github.com/Magno-Rodrigues/caramelo.git
@@ -21,7 +21,7 @@ cd caramelo
 python3 main.py
 ```
 
-Em uma cópia existente: `git pull origin master` e `python3 main.py`.
+Em uma cópia existente, após a renomeação do repositório: `git pull origin master`. A execução de ferramentas de pentest deve ocorrer na Kali; o Ubuntu Host pode manter o clone para desenvolvimento e revisão, além de hospedar o Ollama.
 
 O padrão usa o Ollama do Ubuntu Host em `http://192.168.56.1:11435` e o modelo `qwen2.5:3b`. Ajuste em `config/settings.toml` ou variáveis `KALI_*`.
 
