@@ -13,6 +13,8 @@ import stat
 import subprocess
 from pathlib import Path
 
+from tools.documentation import classify_tool_security_relevance
+
 MAX_MAN_BYTES = 64 * 1024
 MAX_MAN_CHARS = 8_000
 PACKAGE_TIMEOUT_SECONDS = 4
@@ -108,7 +110,7 @@ def _package_metadata(real_path: str, dpkg_query: str | None) -> dict:
         return {}
     try:
         metadata = subprocess.run(
-            [dpkg_query, "-W", "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\n", package],
+            [dpkg_query, "-W", "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\t" + "$" + "{binary:Summary}\\n", package],
             shell=False, capture_output=True, text=True, errors="replace",
             timeout=PACKAGE_TIMEOUT_SECONDS, check=False, cwd="/", env=MINIMAL_ENV,
         )
@@ -238,7 +240,7 @@ def inspect_local_tool_inventory(
                 metadata = subprocess.run(
                     [
                         dpkg_query, "-W",
-                        "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\n",
+                        "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\t" + "$" + "{binary:Summary}\\n",
                         *packages,
                     ],
                     shell=False, capture_output=True, text=True, errors="replace",
@@ -253,6 +255,7 @@ def inspect_local_tool_inventory(
                         versions[fields[0]] = {
                             "package": fields[0],
                             **({"version": fields[1]} if len(fields) > 1 and fields[1] else {}),
+                            **({"package_description": fields[2].strip()[:500]} if len(fields) > 2 and fields[2] else {}),
                             "package_source": "dpkg-query",
                         }
 
@@ -276,6 +279,14 @@ def inspect_local_tool_inventory(
         man_text, man_path = _read_man_page(name, man_roots)
         if man_path:
             item["man_page_path"] = man_path
+            sections = _extract_documented_sections(man_text or "")
+            synopsis = sections.get("SYNOPSIS")
+            description = sections.get("DESCRIPTION")
+            if synopsis:
+                item["documented_synopsis"] = synopsis[:2_000]
+            if description:
+                item["documented_description"] = description[:2_000]
+        item["security_relevance"] = classify_tool_security_relevance(name, item)
         sources = []
         if item.get("package"):
             sources.append("local_package_database")
