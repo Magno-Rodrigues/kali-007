@@ -13,7 +13,7 @@ A configuração padrão está em config/settings.toml e é carregada por config
 | ollama.timeout_seconds | Timeout de comunicação | 300 |
 | ollama.think | Habilita o thinking do modelo quando suportado | false |
 | agent.default_mode | Modo inicial | manual |
-| agent.max_turns | Ciclos do modelo por solicitação | 8 |
+| agent.max_turns | Ciclos do modelo por solicitação (inclui seleção, feedback e análise) | 32 |
 | agent.max_history_turns | Solicitações anteriores mantidas | 6 |
 | execution.max_command_timeout_seconds | Duração máxima de uma ferramenta | 300 |
 | execution.max_plan_steps | Etapas máximas por solicitação | 20 |
