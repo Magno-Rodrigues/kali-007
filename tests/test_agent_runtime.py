@@ -326,6 +326,76 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.client.chat.assert_not_called()
         self.runtime.executor.execute.assert_not_called()
 
+    def test_agent_identity_is_deterministic_without_ollama_or_tool_execution(self):
+        answer = self.runtime.handle_message("Quem é você?")
+        self.assertIn("Caramelo", answer)
+        self.assertIn("Kali Linux", answer)
+        self.assertIn("pentest", answer)
+        self.assertIn("Ollama", answer)
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response", content=answer,
+            status="agent_identity_reported", operation_ids=[],
+        )
+
+    def test_local_documentation_request_is_deterministic_and_never_runs_sqlmap(self):
+        catalog = {
+            "sqlmap": {
+                "path": "/usr/bin/sqlmap",
+                "real_path": "/usr/share/sqlmap/sqlmap.py",
+                "fingerprint": "sqlmap-fingerprint",
+                "capability": "",
+                "status": "discovered",
+            }
+        }
+        metadata = {
+            "name": "sqlmap",
+            "path": "/usr/bin/sqlmap",
+            "real_path": "/usr/share/sqlmap/sqlmap.py",
+            "package": "sqlmap",
+            "version": "1.10.12-1",
+            "package_description": "Automatic SQL injection and database takeover tool",
+            "man_page_path": "/usr/share/man/man1/sqlmap.1.gz",
+            "documented_description": "sqlmap automates SQL injection detection and database takeover.",
+            "documented_synopsis": "sqlmap [options]",
+            "sources": ["local_package_database", "local_man_page"],
+            "execution_performed": False,
+        }
+        docs = {
+            "documents_scanned": 120,
+            "match_count": 1,
+            "results": [{
+                "path": "/usr/share/doc/sqlmap/README.md",
+                "excerpts": ["Usage and supported techniques."],
+            }],
+            "execution_performed": False,
+        }
+        with patch("agent.runtime.discover_executable_catalog", return_value=catalog), \
+             patch("agent.runtime.inspect_local_tool", return_value=metadata) as inspect, \
+             patch("agent.runtime.search_local_documentation", return_value=docs) as search:
+            answer = self.runtime.handle_message(
+                "Consulte a documentação local do sqlmap. Explique para que serve e como funciona. "
+                "Não inicie o executável sqlmap e não faça varreduras."
+            )
+        self.assertIn("DOCUMENTAÇÃO LOCAL — sqlmap", answer)
+        self.assertIn("Automatic SQL injection", answer)
+        self.assertIn("/usr/share/man/man1/sqlmap.1.gz", answer)
+        self.assertIn("/usr/share/doc/sqlmap/README.md", answer)
+        self.assertIn("O executável não foi iniciado", answer)
+        self.assertFalse(AgentRuntime._is_web_research_only_request(
+            "Consulte a documentação local do sqlmap. Não faça varreduras."
+        ))
+        inspect.assert_called_once()
+        search.assert_called_once_with("sqlmap", max_results=20)
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response", content="Documentação local consultada.",
+            status="local_tool_documentation_reported", name="sqlmap",
+            operation_id=ANY, execution_performed=False, operation_ids=[],
+        )
+
     def test_named_tool_identification_is_deterministic_and_never_calls_model_or_binary(self):
         self.runtime.executable_catalog["sqlmap"] = {
             "path": "/usr/bin/sqlmap", "real_path": "/usr/share/sqlmap/sqlmap.py",
