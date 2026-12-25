@@ -112,7 +112,7 @@ Consulte a estratégia em [docs/testing.md](docs/testing.md).
 - [ADR 0005 — Descoberta dinâmica de capacidades](docs/adr/0005-descoberta-dinamica-de-capacidades.md)
 - [ADR 0006 — Pesquisa web independente de provedor](docs/adr/0006-pesquisa-web-independente-de-provedor.md)
 - [ADR 0007 — Integração SearXNG como provedor configurável](docs/adr/0007-integracao-searxng.md)
-- [ADR 0008 — Orquestração autônoma e descoberta contínua de ferramentas CLI](docs/adr/0008-orquestracao-autonoma-ferramentas-cli.md)
+- [ADR 0008 — Orquestração autônoma e descoberta contínua de ferramentas CLI](docs/adr/0008-orquestracao-autonoma-ferramentas-cli.md)\n- [ADR 0009 — Inteligência documental e classificação de ferramentas para Kali Linux](docs/adr/0009-inteligencia-documental-kali-e-classificacao-pentest.md)
 
 ## Limitações do MVP
 
