@@ -107,7 +107,7 @@ O timeout e o tamanho máximo de stdout/stderr vêm da configuração.
         if not isinstance(target, str) or not target.strip():
             raise ValueError("O alvo da operação é obrigatório.")
         if not isinstance(arguments, list) or any(
-            not isinstance(item, str) or "\\x00" in item for item in arguments
+            not isinstance(item, str) or "\x00" in item for item in arguments
         ):
             raise ValueError("Os argumentos devem ser uma lista de strings válidas.")
         if not isinstance(executable_info, dict):
