@@ -118,7 +118,7 @@ class TestAgentRuntime(unittest.TestCase):
             {"role": "assistant", "content": "A ferramenta concluiu a etapa e retornou evidência."},
         ]
         self.runtime.executor.execute_discovered_tool.return_value = SimpleNamespace(
-            command=("/usr/bin/sqlmap", "-u", "http://192.168.56.102/", "--batch"),
+            command=("/usr/bin/sqlmap", "-u", "192.168.56.102", "--batch"),
             return_code=0, stdout="parameter test completed", stderr="",
             timed_out=False, duration_seconds=1.25,
         )
