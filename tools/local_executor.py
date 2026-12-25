@@ -60,13 +60,69 @@ def _validate_arguments(arguments: Sequence[str]) -> list[str]:
     return normalized
 
 
+def _count_uid_tasks(uid: int) -> int:
+    """Conta threads pertencentes ao UID real no /proc do host."""
+    total = 0
+    try:
+        entries = os.scandir("/proc")
+    except OSError as exc:
+        raise RuntimeError(f"Não foi possível inspecionar /proc: {exc}") from exc
+    with entries:
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            status_path = os.path.join("/proc", entry.name, "status")
+            try:
+                real_uid = None
+                thread_count = None
+                with open(status_path, "r", encoding="utf-8") as status:
+                    for line in status:
+                        if line.startswith("Uid:"):
+                            real_uid = int(line.split()[1])
+                        elif line.startswith("Threads:"):
+                            thread_count = int(line.split()[1])
+                        if real_uid is not None and thread_count is not None:
+                            break
+                if real_uid == uid and thread_count is not None:
+                    total += thread_count
+            except FileNotFoundError:
+                # O processo pode terminar durante a enumeração de /proc.
+                continue
+            except (OSError, ValueError, IndexError) as exc:
+                raise RuntimeError(
+                    f"Não foi possível contabilizar tarefas do UID {uid}: {exc}"
+                ) from exc
+    return total
+
+
+def _calculate_nproc_soft_limit(uid_task_count: int, max_processes: int,
+                                hard_limit: int) -> int:
+    """Reserva headroom para a tarefa sem definir RLIMIT abaixo do uso atual do UID.
+
+    RLIMIT_NPROC é contabilizado por UID real no Linux. Dois slots adicionais
+    cobrem o processo do executor e a inicialização do processo isolado.
+    """
+    if uid_task_count < 0 or max_processes <= 0:
+        raise ValueError("Contagem de tarefas ou limite de processos inválido.")
+    required_limit = uid_task_count + max_processes + 2
+    if hard_limit != resource.RLIM_INFINITY and required_limit > hard_limit:
+        raise ValueError(
+            "RLIMIT_NPROC herdado não permite reservar o limite de processos "
+            "solicitado acima das tarefas já existentes para o UID."
+        )
+    return required_limit
+
+
 def _resource_limiter(cpu_seconds: int, memory_bytes: int, max_processes: int,
-                      max_open_files: int, max_file_bytes: int):
+                      max_open_files: int, max_file_bytes: int,
+                      nproc_soft_limit: int, nproc_hard_limit: int):
     """Cria preexec_fn com limites POSIX aplicados antes do exec do bwrap."""
     def apply_limits():
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
         resource.setrlimit(resource.RLIMIT_AS, (memory_bytes, memory_bytes))
-        resource.setrlimit(resource.RLIMIT_NPROC, (max_processes, max_processes))
+        resource.setrlimit(
+            resource.RLIMIT_NPROC, (nproc_soft_limit, nproc_hard_limit)
+        )
         resource.setrlimit(resource.RLIMIT_NOFILE, (max_open_files, max_open_files))
         resource.setrlimit(resource.RLIMIT_FSIZE, (max_file_bytes, max_file_bytes))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -130,6 +186,11 @@ def execute_local_task(executable_info: dict, arguments: Sequence[str], workspac
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise ValueError(f"Limite inválido: {name}.")
     command = build_local_command(executable_info, arguments, workspace, bwrap_path)
+    uid_task_count = _count_uid_tasks(os.getuid())
+    _, nproc_hard_limit = resource.getrlimit(resource.RLIMIT_NPROC)
+    nproc_soft_limit = _calculate_nproc_soft_limit(
+        uid_task_count, max_processes, nproc_hard_limit
+    )
     started = time.perf_counter()
     with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
         process = subprocess.Popen(
@@ -137,7 +198,8 @@ def execute_local_task(executable_info: dict, arguments: Sequence[str], workspac
             stdout=stdout_file, stderr=stderr_file,
             start_new_session=True,
             preexec_fn=_resource_limiter(
-                cpu_seconds, memory_bytes, max_processes, max_open_files, max_file_bytes
+                cpu_seconds, memory_bytes, max_processes, max_open_files,
+                max_file_bytes, nproc_soft_limit, nproc_hard_limit
             ),
         )
         timed_out = False
