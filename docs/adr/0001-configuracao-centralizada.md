@@ -2,11 +2,11 @@
 
 - **Status:** Aceita
 - **Data:** 21/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 
 ## 1. Contexto
 
-O kali-007 precisa permitir alterações de configuração sem exigir
+O caramelo precisa permitir alterações de configuração sem exigir
 modificações recorrentes no código-fonte ou em diversos módulos.
 
 Entre os parâmetros que poderão mudar estão:
@@ -131,7 +131,7 @@ A implementação será considerada conforme esta ADR quando:
 
 ## 6. Escopo
 
-Esta decisão estabelece o padrão de configuração do kali-007.
+Esta decisão estabelece o padrão de configuração do caramelo.
 
 A implementação deverá ocorrer gradualmente, preservando os
 controles de segurança, a arquitetura modular e a rastreabilidade
