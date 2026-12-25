@@ -1,4 +1,4 @@
-"""Carregamento, validação e consolidação da configuração do kali-007.
+"""Carregamento, validação e consolidação da configuração do caramelo.
 
 Precedência: valores padrão, arquivo TOML, variáveis de ambiente e
 sobrescritas explícitas fornecidas ao carregador. O modelo não controla
