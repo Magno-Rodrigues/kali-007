@@ -11,6 +11,8 @@ from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from security.engagement import EngagementScope, EngagementScopeError
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_FILE = PROJECT_ROOT / "config" / "settings.toml"
 
@@ -47,6 +49,7 @@ class Settings:
     tavily_api_key: str | None = field(default=None, repr=False)
     web_search_provider: str = "auto"
     searxng_url: str | None = None
+    engagement_scope: EngagementScope | None = None
 
 
 DEFAULT_VALUES = {
@@ -71,6 +74,7 @@ DEFAULT_VALUES = {
     "tavily_api_key": None,
     "web_search_provider": "auto",
     "searxng_url": None,
+    "engagement_scope": None,
 }
 ENVIRONMENT_VARIABLES = {
     "KALI_OLLAMA_BASE_URL": "ollama_base_url",
@@ -107,6 +111,12 @@ TOML_MAPPING = {
     "scope": {"allowed_targets": "allowed_targets"},
     "internet": {"enabled": "internet_enabled", "provider": "web_search_provider", "searxng_url": "searxng_url"},
     "burp": {"enabled": "burp_enabled", "host": "burp_host", "port": "burp_port", "startup_timeout_seconds": "burp_startup_timeout_seconds"},
+    "engagement": {
+        "engagement_id": "engagement_id",
+        "client": "engagement_client",
+        "authorization_reference": "engagement_authorization_reference",
+        "targets": "engagement_targets",
+    },
 }
 
 
@@ -257,6 +267,30 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
         normalized.append(target.strip())
     if len(set(normalized)) != len(normalized):
         raise ConfigurationError("A lista de alvos autorizados contém duplicatas.")
+    engagement_scope = None
+    engagement_fields = (
+        "engagement_id", "engagement_client",
+        "engagement_authorization_reference", "engagement_targets",
+    )
+    supplied_engagement_fields = [
+        field for field in engagement_fields if field in values and values[field] is not None
+    ]
+    if supplied_engagement_fields:
+        if len(supplied_engagement_fields) != len(engagement_fields):
+            missing = sorted(set(engagement_fields) - set(supplied_engagement_fields))
+            raise ConfigurationError(
+                f"Perfil de engagement incompleto; campos ausentes: {missing}."
+            )
+        try:
+            engagement_scope = EngagementScope.from_dict({
+                "engagement_id": values["engagement_id"],
+                "client": values["engagement_client"],
+                "authorization_reference": values["engagement_authorization_reference"],
+                "targets": values["engagement_targets"],
+            })
+        except EngagementScopeError as exc:
+            raise ConfigurationError(f"Perfil de engagement inválido: {exc}") from exc
+
     return Settings(url.rstrip("/"), model.strip(), values["ollama_timeout_seconds"],
                     values["ollama_think"], mode, audit.resolve(),
                     values["max_command_timeout_seconds"], values["max_plan_steps"],
@@ -264,7 +298,7 @@ que a aplicação não opere com parâmetros inválidos silenciosamente.
                     values["max_history_turns"], tuple(normalized),
                     values["internet_enabled"], values["burp_enabled"], values["burp_host"],
                     values["burp_port"], values["burp_startup_timeout_seconds"], api_key,
-                    provider, searxng_url)
+                    provider, searxng_url, engagement_scope)
 
 
 def load_settings(config_path: Path | str = DEFAULT_CONFIG_FILE, environ: dict | None = None,
