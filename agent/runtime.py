@@ -236,7 +236,6 @@ nunca inferidas de uma resposta textual do modelo.
             sources=intelligence.get("sources", []),
             confidence=intelligence.get("confidence"),
             man_page_found=bool(intelligence.get("man_page_path")),
-            security_classification=intelligence.get("security_relevance", {}).get("classification"),
             help_status=intelligence.get("help_status"),
             execution_performed=False,
         )
