@@ -53,9 +53,9 @@ A entrada é multilinha: pressione Enter para continuar escrevendo, `:send` em u
 | manual | Aprovação antes de cada operação elegível. |
 | auto_safe | Execução automática apenas de baixo risco. |
 | auto | Baixo e médio risco automaticamente dentro do escopo. |
-| max_autonomy | Encadeamento autônomo das ferramentas habilitadas, dentro do escopo e limites locais. A regra de autorização implementada é a mesma de auto. |
+| max_autonomy | Encadeamento autônomo das ferramentas descobertas, dentro do escopo configurado, sem confirmação manual por operação. |
 
-A autonomia não remove escopo, validação, timeout ou auditoria. O MVP não disponibiliza shell arbitrária, exploração, persistência, exfiltração ou ações destrutivas.
+O modo inicial é `max_autonomy`: o agente seleciona, executa e encadeia autonomamente ferramentas descobertas dentro do escopo configurado. A execução genérica usa qualquer executável descoberto na Kali e argumentos estruturados; não exige um adaptador cadastrado para cada ferramenta. Os processos usam as permissões do usuário que executa o kali-007 e a conectividade normal da Kali. O operador pode alterar o modo durante a sessão com `/mode manual`, `/mode auto_safe`, `/mode auto` ou `/mode max_autonomy`.
 
 ## Escopo e seleção de alvos
 
