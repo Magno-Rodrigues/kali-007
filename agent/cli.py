@@ -159,7 +159,7 @@ def run_cli(configuration: Settings) -> None:
             print(HELP_TEXT)
             continue
         if user_input == "/scope":
-            print("Alvos autorizados: " + ", ".join(configuration.allowed_targets))
+            print("Alvos autorizados: " + ", ".join(configuration.allowed_targets or tuple(item.value for item in configuration.engagement_scope.targets) if configuration.engagement_scope else configuration.allowed_targets))
             continue
         if user_input == "/status":
             _show_session(mode, runtime.client.model, color)
@@ -171,7 +171,7 @@ def run_cli(configuration: Settings) -> None:
         if user_input.startswith("/target "):
             candidate = user_input.partition(" ")[2].strip()
             try:
-                allowed = target_is_allowed(candidate, configuration.allowed_targets)
+                allowed = target_is_allowed(candidate, configuration.allowed_targets, configuration.engagement_scope)
             except ValueError:
                 allowed = False
             if not allowed:
