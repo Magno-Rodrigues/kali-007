@@ -1,8 +1,8 @@
-# Arquitetura do kali-007
+# Arquitetura do caramelo
 
 ## Visão geral
 
-O kali-007 é um agente CLI local orientado a objetivos para reconhecimento e análise de segurança em alvos autorizados. Na inicialização, descobre capacidades disponíveis no ambiente e apresenta ao modelo um catálogo construído dinamicamente. O agente planeja e seleciona recursos; a aplicação permanece a autoridade de segurança e não executa comandos livres do modelo.
+O caramelo é um agente CLI local orientado a objetivos para reconhecimento e análise de segurança em alvos autorizados. Na inicialização, descobre capacidades disponíveis no ambiente e apresenta ao modelo um catálogo construído dinamicamente. O agente planeja e seleciona recursos; a aplicação permanece a autoridade de segurança e não executa comandos livres do modelo.
 
 ## Direção arquitetural em evolução\n\nA arquitetura atual ainda executa somente os adaptadores internos registrados. A direção aprovada para a próxima evolução é descoberta contínua de ferramentas CLI, inteligência baseada em metadados/ajuda/documentação, planejamento autônomo e troca dinâmica de ferramentas. A execução genérica dependerá de isolamento de processo e rede; descobrir um binário não concede autorização para executá-lo. O plano e os critérios estão na [ADR 0008](adr/0008-orquestracao-autonoma-ferramentas-cli.md).\n\n## Componentes
 
