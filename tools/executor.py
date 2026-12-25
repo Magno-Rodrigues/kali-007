@@ -1,4 +1,4 @@
-"""Executa processos registrados com timeout e captura limitada de saída.
+"""Executa ferramentas especializadas e executáveis descobertos na Kali.
 
 O executor recebe um nome de ferramenta e argumentos validados; a
 construção de argv permanece centralizada no registro de ferramentas.
