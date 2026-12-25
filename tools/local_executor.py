@@ -154,12 +154,14 @@ def build_local_command(executable_info: dict, arguments: Sequence[str],
         "--ro-bind", "/dev/null", "/etc/gshadow",
         "--dev", "/dev",
         "--proc", "/proc",
-        "--dir", "/workspace",
-        "--bind", workspace_path, "/workspace",
-        "--chdir", "/workspace",
+        # /tmp already exists in the read-only host root. Bind the sole
+        # writable workspace over that mountpoint instead of trying to create
+        # /workspace after the root has become read-only.
+        "--bind", workspace_path, "/tmp",
+        "--chdir", "/tmp",
         "--clearenv",
         "--setenv", "PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "--setenv", "HOME", "/workspace",
+        "--setenv", "HOME", "/tmp",
         "--",
         executable,
         *normalized,
@@ -225,5 +227,5 @@ def execute_local_task(executable_info: dict, arguments: Sequence[str], workspac
             stderr=read_tail(stderr_file),
             timed_out=timed_out,
             duration_seconds=time.perf_counter() - started,
-            workspace="/workspace",
+            workspace="/tmp",
         )
