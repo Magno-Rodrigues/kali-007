@@ -192,9 +192,23 @@ def inspect_local_tool_inventory(
     if not isinstance(executable_catalog, dict):
         raise ValueError("Catálogo de executáveis inválido.")
     for name, info in executable_catalog.items():
-        if not isinstance(name, str) or not SAFE_NAME.fullmatch(name):
-            raise ValueError("Catálogo contém nome de executável inválido.")
-        if not isinstance(info, dict) or not isinstance(info.get("real_path"), str):
+        # Nomes de arquivos POSIX podem conter espaços, colchetes e outros
+        # caracteres que não são aceitos no nome de uma página man.
+        # A restrição SAFE_NAME permanece apenas dentro de _read_man_page.
+        if (
+            not isinstance(name, str)
+            or not name
+            or name in {".", ".."}
+            or "/" in name
+            or "\\x00" in name
+            or len(os.fsencode(name)) > 255
+        ):
+            raise ValueError("Catálogo contém nome de arquivo executável inválido.")
+        if (
+            not isinstance(info, dict)
+            or not isinstance(info.get("real_path"), str)
+            or not os.path.isabs(info["real_path"])
+        ):
             raise ValueError("Catálogo contém caminho real inválido.")
 
     dpkg_query = dpkg_query_path if dpkg_query_path is not None else _trusted_dpkg_query()
