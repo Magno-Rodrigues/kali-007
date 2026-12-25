@@ -218,7 +218,7 @@ def ollama_tool_definitions(available_tools=None, internet_enabled: bool = True,
                         "type": "object",
                         "properties": {
                             "query": {"type": "string", "description": "Consulta concisa e sem segredos ou dados privados."},
-                            "max_results": {"type": "integer", "minimum": 1, "maximum": 5},
+                            "max_results": {"type": "integer", "minimum": 1, "maximum": 20},
                         },
                         "required": ["query"],
                     },
