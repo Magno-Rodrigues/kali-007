@@ -57,7 +57,7 @@ DEFAULT_VALUES = {
     "ollama_model": "qwen2.5:3b",
     "ollama_timeout_seconds": 300,
     "ollama_think": False,
-    "default_mode": OperationMode.MANUAL,
+    "default_mode": OperationMode.MAX_AUTONOMY,
     "audit_directory": PROJECT_ROOT / "audit" / "logs",
     "max_command_timeout_seconds": 300,
     "max_plan_steps": 20,
