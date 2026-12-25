@@ -96,7 +96,7 @@ class EngagementScope:
         if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
             return False
         try:
-            normalized = _host_from_target(host)
+            normalized = _host_from_target(host, protocol.lower(), port)
         except (TypeError, ValueError):
             return False
         normalized_protocol = protocol.lower()
@@ -123,13 +123,21 @@ def _parse_ip(host: str):
         return None
 
 
-def _host_from_target(value: str) -> str:
+def _host_from_target(value: str, protocol: str, port: int) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Destino vazio.")
     candidate = value.strip()
     parsed = urlsplit(candidate if "://" in candidate else f"//{candidate}")
     if parsed.username or parsed.password or not parsed.hostname:
         raise ValueError("Destino contém host inválido ou credenciais.")
+    if parsed.scheme:
+        if parsed.scheme not in {"http", "https"} or protocol != "tcp":
+            raise ValueError("Esquema de URL incompatível com o protocolo.")
+        expected_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if expected_port != port:
+            raise ValueError("A porta efetiva não corresponde à URL informada.")
+    elif parsed.port is not None and parsed.port != port:
+        raise ValueError("A porta efetiva não corresponde ao destino informado.")
     return _normalize_host(parsed.hostname)
 
 
