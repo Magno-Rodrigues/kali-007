@@ -2,15 +2,15 @@
 
 - **Status:** Aceita
 - **Data:** 22/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 
 ## 1. Contexto
 
-O kali-007 deve oferecer uma experiência de agente conversacional diretamente no terminal, semelhante à interação de agentes CLI como Goose, mas especializado em operações de segurança em laboratórios autorizados. Não deve se limitar a sugerir comandos: deve planejar tarefas, selecionar ferramentas, executar operações reais, interpretar resultados e replanejar.
+O caramelo deve oferecer uma experiência de agente conversacional diretamente no terminal, semelhante à interação de agentes CLI como Goose, mas especializado em operações de segurança em laboratórios autorizados. Não deve se limitar a sugerir comandos: deve planejar tarefas, selecionar ferramentas, executar operações reais, interpretar resultados e replanejar.
 
 A autonomia do modelo não pode se confundir com autoridade para executar. A aplicação mantém o controle de escopo, autorização, execução e auditoria fora do modelo.
 
-Os alvos são ativos externos ao agente. Podem estar na rede local ou em redes remotas, desde que tenham sido explicitamente autorizados e incluídos no escopo. A OWASP Broken Web Applications (OWASPBWA) é apenas um possível alvo de laboratório; não é componente, dependência nem destino fixo do kali-007.
+Os alvos são ativos externos ao agente. Podem estar na rede local ou em redes remotas, desde que tenham sido explicitamente autorizados e incluídos no escopo. A OWASP Broken Web Applications (OWASPBWA) é apenas um possível alvo de laboratório; não é componente, dependência nem destino fixo do caramelo.
 
 ## 2. Decisão
 
