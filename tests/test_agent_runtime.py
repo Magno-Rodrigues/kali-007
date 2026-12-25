@@ -43,6 +43,93 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.executor = Mock()
         self.runtime.audit = Mock()
 
+    def test_discovered_tool_executes_with_native_kali_network_and_audit(self):
+        self.runtime.mode = OperationMode.AUTO
+        self.runtime.executable_catalog["sqlmap"] = {
+            "path": "/usr/bin/sqlmap",
+            "real_path": "/usr/bin/sqlmap",
+            "fingerprint": "1:2:3:4:5",
+            "capability": "",
+            "status": "discovered",
+        }
+        self.runtime.executor.execute_discovered_tool.return_value = SimpleNamespace(
+            command=("/usr/bin/sqlmap", "-u", "http://192.168.56.102/", "--batch"),
+            return_code=0,
+            stdout="target is reachable",
+            stderr="",
+            timed_out=False,
+            duration_seconds=2.5,
+        )
+
+        result = self.runtime._execute_discovered_tool_call(
+            {
+                "name": "sqlmap",
+                "target": "http://192.168.56.102/",
+                "arguments": ["-u", "{target}", "--batch"],
+                "rationale": "Identificar parâmetros HTTP para avaliação autorizada.",
+            },
+            "operation-001",
+        )
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["tool"], "sqlmap")
+        self.runtime.executor.execute_discovered_tool.assert_called_once_with(
+            "sqlmap",
+            ["-u", "{target}", "--batch"],
+            "http://192.168.56.102/",
+            self.runtime.executable_catalog["sqlmap"],
+        )
+        self.runtime.audit.record.assert_any_call(
+            "execution_started",
+            operation_id="operation-001",
+            tool="sqlmap",
+            target="http://192.168.56.102/",
+            arguments=["-u", "{target}", "--batch"],
+            execution_environment="kali",
+            network="native",
+        )
+
+    def test_discovered_tool_accepts_host_from_engagement_without_legacy_allowlist(self):
+        from dataclasses import replace
+        from security.engagement import EngagementScope
+
+        self.runtime.configuration = replace(
+            self.settings,
+            allowed_targets=(),
+            engagement_scope=EngagementScope.from_dict({
+                "engagement_id": "ENG-TEST",
+                "client": "Cliente",
+                "authorization_reference": "OS-TEST",
+                "targets": [{
+                    "host": "example.org",
+                    "protocols": ["tcp"],
+                    "ports": [80, 443],
+                }],
+            }),
+        )
+        self.runtime.mode = OperationMode.AUTO
+        self.runtime.executable_catalog["scanner"] = {
+            "path": "/usr/bin/scanner",
+            "real_path": "/usr/bin/scanner",
+            "fingerprint": "1:2:3:4:5",
+            "capability": "",
+            "status": "discovered",
+        }
+        self.runtime.executor.execute_discovered_tool.return_value = SimpleNamespace(
+            command=("/usr/bin/scanner", "https://app.example.org/"),
+            return_code=0, stdout="ok", stderr="", timed_out=False,
+            duration_seconds=1.0,
+        )
+
+        result = self.runtime._execute_discovered_tool_call({
+            "name": "scanner",
+            "target": "https://app.example.org/",
+            "arguments": [],
+        }, "operation-002")
+
+        self.assertTrue(result["ok"])
+        self.runtime.executor.execute_discovered_tool.assert_called_once()
+
     @patch("agent.runtime.fetch_web_page", return_value={
         "url": "https://nmap.org/book/intro.html",
         "content": "Nmap documentation: host discovery, port scanning, service/version detection and OS detection.",
