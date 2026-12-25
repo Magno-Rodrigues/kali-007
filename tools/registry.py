@@ -142,6 +142,33 @@ def ollama_tool_definitions(available_tools=None, internet_enabled: bool = True,
                 },
             },
         })
+    if executable_names:
+        definitions.append({
+            "type": "function",
+            "function": {
+                "name": "probe_local_tool",
+                "description": (
+                    "Consulta --help ou --version de um executável descoberto em sandbox local. "
+                    "A sandbox desabilita a rede, monta o sistema de arquivos como somente leitura, "
+                    "usa ambiente mínimo e aplica timeout/limite de saída. Não executa operações no alvo."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Nome exato de um executável presente no inventário local."
+                        },
+                        "probe": {
+                            "type": "string",
+                            "enum": ["--help", "--version"],
+                            "description": "Consulta documental permitida."
+                        },
+                    },
+                    "required": ["name", "probe"],
+                },
+            },
+        })
     if internet_enabled:
         definitions.extend([
             {
