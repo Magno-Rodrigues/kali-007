@@ -15,7 +15,11 @@ from audit.logger import AuditLogger
 from config.settings import OperationMode, Settings
 from llm.ollama_client import OllamaClient, OllamaError
 from security.policy import authorize_operation
-from tools.discovery import discover_available_tools
+from tools.discovery import (
+    compare_executable_catalog,
+    discover_available_tools,
+    discover_executable_catalog,
+)
 from tools.executor import ToolExecutor
 from tools.registry import TOOL_SPECS, build_command, ollama_tool_definitions
 from tools.web_research import WebResearchError, fetch_web_page, search_web
@@ -60,6 +64,7 @@ nunca inferidas de uma resposta textual do modelo.
         self.audit = AuditLogger(configuration.audit_directory)
         self.mode = configuration.default_mode
         self.available_tools = discover_available_tools()
+        self.executable_catalog = discover_executable_catalog()
         self.internet_enabled = configuration.internet_enabled
         configured_provider = configuration.web_search_provider
         self.web_search_provider = (
@@ -106,6 +111,12 @@ nunca inferidas de uma resposta textual do modelo.
         # Restrições persistem somente para confirmações da ação imediatamente anterior.
         self._last_operator_tool = None
         self._last_operator_target = None
+        self.audit.record(
+            "executable_catalog_discovered",
+            executable_count=len(self.executable_catalog),
+            supported_count=sum(1 for item in self.executable_catalog.values() if item["status"] == "supported"),
+            informational_only_count=sum(1 for item in self.executable_catalog.values() if item["status"] != "supported"),
+        )
         self.audit.record("capability_discovery_completed",
                           available_capabilities=self.available_tools,
                           available_count=len(self.available_tools),
@@ -117,6 +128,37 @@ nunca inferidas de uma resposta textual do modelo.
                           model=configuration.ollama_model,
                           allowed_targets=list(configuration.allowed_targets),
                           available_capabilities=list(self.available_tools))
+
+
+    def _refresh_tool_catalog(self) -> None:
+        """Atualiza o inventário no início de cada solicitação, sem executar binários."""
+        previous_catalog = self.executable_catalog
+        current_catalog = discover_executable_catalog()
+        changes = compare_executable_catalog(previous_catalog, current_catalog)
+        previous_capabilities = self.available_tools
+        current_capabilities = discover_available_tools()
+        capability_changes = {
+            "added": sorted(set(current_capabilities) - set(previous_capabilities)),
+            "removed": sorted(set(previous_capabilities) - set(current_capabilities)),
+            "changed": sorted(
+                name for name in set(previous_capabilities) & set(current_capabilities)
+                if previous_capabilities[name] != current_capabilities[name]
+            ),
+        }
+        self.executable_catalog = current_catalog
+        self.available_tools = current_capabilities
+        if any(changes.values()) or any(capability_changes.values()):
+            self.audit.record(
+                "executable_catalog_refreshed",
+                executable_changes=changes,
+                capability_changes=capability_changes,
+                executable_count=len(current_catalog),
+                supported_count=len(current_capabilities),
+                informational_only_count=sum(
+                    1 for item in current_catalog.values() if item["status"] != "supported"
+                ),
+                execution_granted=False,
+            )
 
     def set_mode(self, mode: OperationMode) -> None:
         """Altera o modo da sessão sem modificar a política de escopo."""
@@ -714,6 +756,12 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
         else:
             lines.append("Ferramentas locais: nenhuma ferramenta com adaptador compatível foi descoberta.")
         lines.append("")
+        informational = [name for name, item in self.executable_catalog.items() if item["status"] != "supported"]
+        lines.append(f"Executáveis descobertos sem adaptador: {len(informational)} (somente informativos; não executáveis pelo agente).")
+        if informational:
+            preview = informational[:40]
+            lines.append("Nomes: " + ", ".join(preview) + (" …" if len(informational) > len(preview) else ""))
+        lines.append("")
         status = self.burp_status
         if not self.configuration.burp_enabled:
             lines.append("Burp Proxy: integração desabilitada na configuração.")
@@ -1017,6 +1065,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 f"caracteres; limite configurado: "
                 f"{self.configuration.max_input_chars}. Nenhuma operação foi executada."
             )
+        self._refresh_tool_catalog()
         self._trim_history()
         self.plan_steps = 0
         analysis_only = self._is_analysis_only_request(user_input)

@@ -1,14 +1,13 @@
-"""Descoberta local de capacidades com adaptadores de execução conhecidos.
+"""Descoberta contínua de executáveis e capacidades com adaptadores conhecidos.
 
-A presença de um binário no PATH é apenas evidência de disponibilidade.
-Somente capacidades com adaptador e política no registro podem ser expostas
-ao modelo ou executadas.
+Encontrar um binário no PATH registra disponibilidade, mas não concede
+permissão para executá-lo. Somente capacidades com adaptador e política
+explícitos são expostas como operações executáveis.
 """
-
+import os
 import shutil
 
 from tools.registry import TOOL_SPECS
-
 
 EXECUTABLES = {
     "http_head": "curl",
@@ -18,8 +17,55 @@ EXECUTABLES = {
 }
 
 
+def discover_executable_catalog(path_value: str | None = None) -> dict[str, dict[str, str]]:
+    """Enumera executáveis do PATH sem iniciá-los e preserva a precedência do PATH."""
+    search_path = os.environ.get("PATH", "") if path_value is None else path_value
+    catalog: dict[str, dict[str, str]] = {}
+    for directory in search_path.split(os.pathsep):
+        if not directory:
+            continue
+        try:
+            entries = os.scandir(directory)
+        except OSError:
+            continue
+        with entries:
+            for entry in entries:
+                if entry.name in catalog:
+                    continue
+                try:
+                    if not entry.is_file(follow_symlinks=True):
+                        continue
+                    candidate = os.path.abspath(entry.path)
+                    if not os.access(candidate, os.X_OK):
+                        continue
+                    real_path = os.path.realpath(candidate)
+                    if not os.path.isfile(real_path) or not os.access(real_path, os.X_OK):
+                        continue
+                except OSError:
+                    continue
+                capability = next((key for key, value in EXECUTABLES.items() if value == entry.name), "")
+                catalog[entry.name] = {
+                    "path": candidate,
+                    "real_path": real_path,
+                    "capability": capability,
+                    "status": "supported" if capability in TOOL_SPECS else "discovered",
+                }
+    return dict(sorted(catalog.items()))
+
+
+def compare_executable_catalog(previous: dict[str, dict[str, str]],
+                               current: dict[str, dict[str, str]]) -> dict[str, list[str]]:
+    """Retorna nomes adicionados, removidos ou alterados."""
+    old, new = set(previous), set(current)
+    return {
+        "added": sorted(new - old),
+        "removed": sorted(old - new),
+        "changed": sorted(name for name in old & new if previous[name] != current[name]),
+    }
+
+
 def discover_available_tools() -> dict[str, dict[str, str]]:
-    """Retorna capacidades suportadas cujo executável existe no PATH local."""
+    """Retorna somente capacidades com adaptador cujo executável está no PATH."""
     available = {}
     for capability, spec in TOOL_SPECS.items():
         executable = shutil.which(EXECUTABLES[capability])
@@ -27,6 +73,6 @@ def discover_available_tools() -> dict[str, dict[str, str]]:
             available[capability] = {
                 "description": spec.description,
                 "risk": spec.risk.value,
-                "executable": executable,
+                "executable": os.path.realpath(executable),
             }
     return available
