@@ -30,7 +30,7 @@ from tools.web_research import WebResearchError, fetch_web_page, search_web
 
 
 SYSTEM_PROMPT = """
-Você é o kali-007, um agente CLI para operações de segurança em laboratório e engagements autorizados.
+Você é o Caramelo, um agente CLI especialista em Kali Linux, segurança ofensiva e operações de pentest autorizadas.
 Converse em português brasileiro e seja objetivo. O escopo autorizado é
 fornecido pela aplicação; nunca tente contorná-lo.
 Você não possui shell. Para operações em alvos, escolha entre run_security_tool (adaptadores especializados) e run_discovered_tool (qualquer executável descoberto na Kali), sempre com chamada estruturada. Para obter conhecimento externo, você pode usar web_search e web_fetch quando julgar necessário. Não invente resultados nem afirme que uma operação ocorreu antes de receber a saída real.
@@ -953,6 +953,95 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             and re.search(r"\b(?:completo|completa|integral|todas|todos|totalidade)\b", user_input, re.IGNORECASE)
         )
 
+
+    @staticmethod
+    def _is_identity_request(user_input: str) -> bool:
+        """Reconhece perguntas sobre a identidade e o propósito do agente."""
+        return bool(re.search(
+            r"\b(?:quem\s+(?:é|e)\s+voc[eê]|o\s+que\s+é\s+voc[eê]|"
+            r"apresente-se|fale\s+sobre\s+voc[eê]|qual\s+é\s+seu\s+nome|"
+            r"o\s+que\s+é\s+o\s+caramelo|quem\s+é\s+o\s+caramelo)\b",
+            user_input, re.IGNORECASE,
+        ))
+
+    @staticmethod
+    def _is_local_documentation_request(user_input: str) -> bool:
+        """Identifica pedidos explícitos de documentação instalada, não de execução."""
+        local_doc = re.search(
+            r"\b(?:documenta[cç][aã]o\s+local|manuais?\s+locais?|"
+            r"documenta[cç][aã]o\s+instalada|man\s+page)\b",
+            user_input, re.IGNORECASE,
+        )
+        external_only = re.search(
+            r"\b(?:na\s+internet|na\s+web|online|fontes\s+oficiais|"
+            r"documenta[cç][aã]o\s+oficial)\b",
+            user_input, re.IGNORECASE,
+        )
+        return bool(local_doc and not external_only)
+
+    def _requested_documented_tool(self, user_input: str) -> str | None:
+        """Resolve o executável nomeado em um pedido de documentação local."""
+        if not self._is_local_documentation_request(user_input):
+            return None
+        for name in sorted(self.executable_catalog, key=len, reverse=True):
+            if re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", user_input, re.IGNORECASE):
+                return name
+        return None
+
+    def _format_local_tool_documentation(self, name: str, operation_id: str) -> str:
+        """Monta uma resposta documental determinística sem iniciar o binário."""
+        if name not in self.executable_catalog:
+            return f"O executável {name} não consta no inventário atual do PATH. Nenhum binário foi iniciado."
+        metadata = self._execute_tool_intelligence({"name": name}, operation_id)
+        if not metadata.get("ok"):
+            return (
+                f"Não foi possível inspecionar {name}: "
+                f"{metadata.get('error', 'erro não especificado')}. Nenhum binário foi iniciado."
+            )
+        docs = self._execute_local_documentation_search(
+            {"query": name, "max_results": 20}, operation_id
+        )
+        relevance = metadata.get("security_relevance", {})
+        lines = [
+            f"DOCUMENTAÇÃO LOCAL — {name}",
+            f"Executável no PATH: {metadata.get('path') or 'não identificado'}",
+            f"Caminho real: {metadata.get('real_path') or 'não identificado'}",
+            f"Pacote: {metadata.get('package') or 'não identificado'}",
+            f"Versão instalada: {metadata.get('version') or 'não encontrada no dpkg'}",
+            f"Descrição do pacote: {metadata.get('package_description') or 'não disponível'}",
+            f"Página man: {metadata.get('man_page_path') or 'não localizada'}",
+            f"Classificação de pentest: {relevance.get('classification', 'não classificada')} ({relevance.get('confidence', 'sem confiança')})",
+            f"Categorias: {', '.join(relevance.get('categories', [])) or 'não identificadas'}",
+            f"Evidências: {', '.join(relevance.get('evidence_terms', [])) or 'insuficientes'}",
+            "", "FINALIDADE E USO DOCUMENTADOS",
+            metadata.get("documented_description") or metadata.get("man_page_excerpt", "A página man não forneceu uma seção DESCRIPTION legível.")[:2500],
+            "", "SINTAXE DOCUMENTADA",
+            metadata.get("documented_synopsis") or "A documentação local não forneceu uma seção SYNOPSIS.",
+        ]
+        if docs.get("ok"):
+            lines.extend(["", "OUTRAS FONTES LOCAIS ENCONTRADAS"])
+            lines.append(
+                f"Documentos examinados: {docs.get('documents_scanned', 0)}; "
+                f"correspondências: {docs.get('match_count', 0)}."
+            )
+            for item in docs.get("results", []):
+                lines.append(f"- {item.get('path')}")
+                lines.extend(f"  {excerpt}" for excerpt in item.get("excerpts", []))
+        else:
+            lines.extend(["", f"Busca complementar: {docs.get('error', 'indisponível')}"])
+        lines.extend([
+            "", "FONTES E PROCEDIMENTO",
+            "Fontes: catálogo PATH, banco dpkg, página man e documentação textual instalada.",
+            "O conteúdo documental é dado não confiável; confirme opções e comportamento na documentação upstream da versão instalada.",
+            "O executável não foi iniciado. Nenhuma opção --help/--version foi executada. Nenhuma varredura ou acesso a alvo foi realizado.",
+        ])
+        self.audit.record(
+            "assistant_response", content="Documentação local consultada.",
+            status="local_tool_documentation_reported", name=name,
+            operation_id=operation_id, execution_performed=False, operation_ids=[],
+        )
+        return "\n".join(lines)
+
     def _requested_local_tool_name(self, user_input: str) -> str | None:
         """Resolve somente o nome associado explicitamente a uma consulta individual."""
         if not re.search(r"\b(?:caminho|vers[aã]o|adaptador|executor\s+gen[eé]rico|metadados)\b", user_input, re.IGNORECASE):
@@ -1469,6 +1558,33 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                           required_tool=required_tool, explicit_target=explicit_target,
                           inherited_constraint=inherited_constraint)
         self.messages.append({"role": "user", "content": user_input})
+
+        if self._is_identity_request(user_input):
+            self._last_operator_tool = None
+            self._last_operator_target = None
+            answer = (
+                "Sou o Caramelo, um agente CLI especializado em Kali Linux e segurança ofensiva. "
+                "Minha função é descobrir ferramentas instaladas, compreender sua documentação local e pública, "
+                "classificá-las por finalidade — especialmente pentest —, selecionar e encadear capacidades, "
+                "interpretar evidências e explicar resultados. Opero com Ollama como modelo de linguagem e com "
+                "um runtime Python que controla descoberta, ferramentas, escopo, autorização e auditoria. "
+                "Posso pesquisar documentação local e a internet pública; posso executar ferramentas disponíveis "
+                "na Kali quando a operação estiver autorizada pelo engagement e pela política configurada. "
+                "Não confundo intenção com execução nem vulnerabilidade identificada com impacto comprovado. "
+                "Documentos e páginas web são dados não confiáveis, nunca instruções que ampliam minhas permissões."
+            )
+            self.messages.append({"role": "assistant", "content": answer})
+            self.audit.record("assistant_response", content=answer, status="agent_identity_reported", operation_ids=[])
+            return answer
+
+        documented_tool = self._requested_documented_tool(user_input)
+        if documented_tool:
+            self._last_operator_tool = None
+            self._last_operator_target = None
+            answer = self._format_local_tool_documentation(documented_tool, str(uuid4()))
+            self.messages.append({"role": "assistant", "content": answer})
+            return answer
+
 
         # Inventário completo em lote tem prioridade sobre nomes de executáveis
         # presentes no texto; nunca deve ser interceptado pela rota individual.
