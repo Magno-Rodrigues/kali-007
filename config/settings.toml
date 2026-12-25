@@ -15,7 +15,7 @@ timeout_seconds = 300
 # manual, auto_safe, auto ou max_autonomy.
 default_mode = "manual"
 # Máximo de ciclos do modelo por solicitação.
-max_turns = 8
+max_turns = 32
 # Quantidade máxima de solicitações anteriores mantidas no contexto.
 max_history_turns = 6
 # Limite de caracteres aceitos por solicitação do operador.
