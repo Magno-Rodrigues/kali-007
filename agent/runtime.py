@@ -960,7 +960,7 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             r"\b(?:do\s+execut[aá]vel|da\s+ferramenta|execut[aá]vel|ferramenta|para)\s+([A-Za-z0-9][A-Za-z0-9._+\-]{0,127})",
             user_input, re.IGNORECASE,
         )
-        return (match.group(1) or match.group(2)).lower() if match else None
+        return (match.group(1) or match.group(2)).lower().rstrip(".,;:!?") if match else None
 
     def _format_local_tool_identification(self, name: str, operation_id: str) -> str:
         """Formata proveniência e disponibilidade sem iniciar a ferramenta consultada."""
@@ -1008,7 +1008,8 @@ retido no meio de uma resposta de ferramenta ou de um turno anterior.
             "INVENTÁRIO COMPLETO DE EXECUTÁVEIS DO PATH",
             "Escopo: todos os executáveis descobertos nos diretórios PATH desta sessão.",
             "Método: catálogo PATH + consulta em lote ao banco dpkg + leitura de páginas man.",
-            "Segurança: nenhum executável inventariado foi iniciado; nenhuma varredura foi realizada.",
+            "Segurança: nenhum executável inventariado foi iniciado.",
+            "Nenhuma varredura foi realizada.",
             "", "RESUMO",
             f"Total de executáveis encontrados: {len(names)}",
             f"Executáveis identificados no catálogo: {len(names)}",
