@@ -70,7 +70,7 @@ def _package_metadata(real_path: str, dpkg_query: str | None) -> dict:
         return {}
     try:
         metadata = subprocess.run(
-            [dpkg_query, "-W", "-f=\${binary:Package}\\t\${Version}\\t\${Description}\\n", package],
+            [dpkg_query, "-W", "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\t" + "$" + "{Description}\\n", package],
             shell=False, capture_output=True, text=True, errors="replace",
             timeout=PACKAGE_TIMEOUT_SECONDS, check=False, cwd="/", env=MINIMAL_ENV,
         )
