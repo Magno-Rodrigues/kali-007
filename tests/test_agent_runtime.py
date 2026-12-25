@@ -284,6 +284,38 @@ class TestAgentRuntime(unittest.TestCase):
         self.runtime.client.chat.assert_not_called()
         self.runtime.executor.execute.assert_not_called()
 
+    def test_named_tool_identification_is_deterministic_and_never_calls_model_or_binary(self):
+        self.runtime.executable_catalog["sqlmap"] = {
+            "path": "/usr/bin/sqlmap", "real_path": "/usr/share/sqlmap/sqlmap.py",
+            "fingerprint": "sqlmap-test", "capability": "", "status": "discovered",
+        }
+        metadata = {
+            "name": "sqlmap", "path": "/usr/bin/sqlmap",
+            "real_path": "/usr/share/sqlmap/sqlmap.py", "fingerprint": "sqlmap-test",
+            "capability": None, "catalog_status": "discovered",
+            "package": "sqlmap", "version": "1.10.12+stable-1",
+            "sources": ["local_package_database"],
+            "confidence": "medium", "execution_performed": False,
+        }
+        with patch("agent.runtime.inspect_local_tool", return_value=metadata) as inspect:
+            answer = self.runtime.handle_message(
+                "Identifique o SQLMap e informe caminho, versão nos metadados locais, "
+                "adaptador especializado e executor genérico. Não execute o SQLMap."
+            )
+        self.assertIn("Caminho no PATH: /usr/bin/sqlmap", answer)
+        self.assertIn("Caminho real: /usr/share/sqlmap/sqlmap.py", answer)
+        self.assertIn("Versão do pacote (dpkg): 1.10.12+stable-1", answer)
+        self.assertIn("Adaptador especializado: não", answer)
+        self.assertIn("Executor genérico: sim", answer)
+        inspect.assert_called_once()
+        self.runtime.client.chat.assert_not_called()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "assistant_response", content=answer,
+            status="local_tool_identification_reported",
+            operation_id=ANY, operation_ids=[],
+        )
+
     def test_runtime_uses_explicit_searxng_provider_and_configured_endpoint(self):
         from dataclasses import replace
         configuration = replace(
