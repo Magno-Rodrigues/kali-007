@@ -201,10 +201,22 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 
 **Critério 4A:** testes verificam isolamento de rede, filesystem somente leitura, validação de identidade, timeout, limite de saída, rejeição de argumentos e ausência de fallback.
 
-#### Fase 4B — Execução genérica de tarefas locais (pendente)
-- Definir contratos estruturados a partir de documentação, com argumentos tipados e sem shell.
+#### Fase 4B — Execução genérica de tarefas locais (em implementação)
+
+**Fase 4B.1 — executor local isolado (implementação inicial)**
+- Adicionar `tools/local_executor.py` com `build_local_command` e `execute_local_task`.
+- Aceitar somente argv estruturado (lista de strings), sem shell, com limites de quantidade e tamanho dos argumentos.
+- Revalidar caminho real e fingerprint do executável imediatamente antes da execução.
+- Desabilitar rede via `--unshare-all`; montar a raiz do host como somente leitura e expor um workspace explícito como único diretório gravável.
+- Mascarar diretórios sensíveis e remover capacidades no namespace.
+- Aplicar limites POSIX de CPU, memória, processos, descritores, tamanho de arquivo e core dumps; aplicar timeout ao grupo de processos.
+- Direcionar stdout/stderr para arquivos temporários com limite de tamanho do processo, retornando somente a cauda limitada da saída.
+- Criar testes unitários para validação de argumentos, identidade, workspace, flags da sandbox e limites.
+
+**Limitações ainda abertas antes de habilitar no runtime:** validar em Kali real as opções do Bubblewrap, confirmar que todos os pontos de montagem mascarados existem nas distribuições suportadas, avaliar a superfície residual de leitura do sistema raiz e testar os limites POSIX sob diferentes UIDs. O executor ainda não é exposto ao modelo nem integrado ao planejador. A classificação independente de efeitos e os contratos derivados da inteligência de ferramenta continuam pendentes.
+
+- Integrar o executor ao runtime somente após revisão das limitações e testes operacionais.
 - Classificar efeitos e capacidades sem confiar na classificação declarada pelo modelo.
-- Permitir execução somente quando a sandbox limitar filesystem, privilégios, recursos e processos filhos de forma verificável.
 - Fornecer ao agente capacidades descobertas e documentadas sem cadastrar adaptadores no runtime.
 
 #### Fase 4C — Execução genérica de operações de rede (pendente)
@@ -227,7 +239,7 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 
 ## 6. Estado
 
-Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 2 estão implementadas: descoberta contínua de executáveis e inteligência local baseada em metadados/páginas man. A Fase 3 está implementada incrementalmente: o runtime mantém um plano por solicitação, registra seleções, justificativas declaradas, resultados e mudanças de capacidade, e permite que o modelo escolha a etapa seguinte após receber feedback. O padrão é de 32 rodadas configuráveis. A Fase 4A está implementada: `probe_local_tool` consulta `--help`/`--version` de ferramentas descobertas em sandbox `bubblewrap` sem rede e com filesystem somente leitura; ausência da sandbox não provoca fallback. A execução operacional de rede ainda usa os quatro adaptadores (`curl`, `whatweb`, `nmap` e `nikto`). A execução genérica de tarefas locais (Fase 4B) e a execução genérica de rede com egress restrito (Fase 4C) permanecem pendentes. Todas as alterações continuam sendo feitas diretamente na branch `master`, sem criar branches.
+Esta ADR registra a direção arquitetural aprovada pelo operador. As Fases 1 e 2 estão implementadas: descoberta contínua de executáveis e inteligência local baseada em metadados/páginas man. A Fase 3 está implementada incrementalmente: o runtime mantém um plano por solicitação, registra seleções, justificativas declaradas, resultados e mudanças de capacidade, e permite que o modelo escolha a etapa seguinte após receber feedback. O padrão é de 32 rodadas configuráveis. A Fase 4A está implementada: `probe_local_tool` consulta `--help`/`--version` de ferramentas descobertas em sandbox `bubblewrap` sem rede e com filesystem somente leitura; ausência da sandbox não provoca fallback. A execução operacional de rede ainda usa os quatro adaptadores (`curl`, `whatweb`, `nmap` e `nikto`). A Fase 4B.1 adicionou um executor local genérico isolado e testes unitários iniciais; ele ainda não está integrado ao runtime nem exposto ao modelo. A integração, classificação independente de efeitos e validação operacional da Fase 4B permanecem pendentes. A execução genérica de rede com egress restrito (Fase 4C) também permanece pendente. Todas as alterações continuam sendo feitas diretamente na branch `master`, sem criar branches.
 
 ## 7. Relação com outras ADRs
 
