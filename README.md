@@ -1,4 +1,4 @@
-# kali-007
+# caramelo
 
 Agente CLI local para reconhecimento e análise de segurança em laboratórios autorizados.
 
@@ -16,8 +16,8 @@ Agente CLI local para reconhecimento e análise de segurança em laboratórios a
 Na Kali Guest:
 
 ```bash
-git clone https://github.com/Magno-Rodrigues/kali-007.git
-cd kali-007
+git clone https://github.com/Magno-Rodrigues/caramelo.git
+cd caramelo
 python3 main.py
 ```
 
@@ -55,7 +55,7 @@ A entrada é multilinha: pressione Enter para continuar escrevendo, `:send` em u
 | auto | Baixo e médio risco automaticamente dentro do escopo. |
 | max_autonomy | Encadeamento autônomo das ferramentas descobertas, dentro do escopo configurado, sem confirmação manual por operação. |
 
-O modo inicial é `max_autonomy`: o agente seleciona, executa e encadeia autonomamente ferramentas descobertas dentro do escopo configurado. A execução genérica usa qualquer executável descoberto na Kali e argumentos estruturados; não exige um adaptador cadastrado para cada ferramenta. Os processos usam as permissões do usuário que executa o kali-007 e a conectividade normal da Kali. O operador pode alterar o modo durante a sessão com `/mode manual`, `/mode auto_safe`, `/mode auto` ou `/mode max_autonomy`.
+O modo inicial é `max_autonomy`: o agente seleciona, executa e encadeia autonomamente ferramentas descobertas dentro do escopo configurado. A execução genérica usa qualquer executável descoberto na Kali e argumentos estruturados; não exige um adaptador cadastrado para cada ferramenta. Os processos usam as permissões do usuário que executa o caramelo e a conectividade normal da Kali. O operador pode alterar o modo durante a sessão com `/mode manual`, `/mode auto_safe`, `/mode auto` ou `/mode max_autonomy`.
 
 ## Escopo e seleção de alvos
 
@@ -81,7 +81,7 @@ A integração é habilitada em `[burp].enabled` em `config/settings.toml` (ou p
 
 As ferramentas `http_head`, `whatweb` e `nikto` aceitam a seleção por operação `use_burp=true`; Nmap não usa proxy HTTP. A decisão é feita pelo modelo e registrada na auditoria. A integração registra o evento `burp_proxy_ready` com origem e endereço do listener. Na primeira inicialização, a interface do Burp pode exigir que o operador conclua o assistente de configuração; o agente aguarda o listener e não simula cliques na GUI. Para execução sem intervenção em cada requisição, configure uma vez em **Settings → Tools → Proxy → Default Proxy interception state** a opção **Disable interception**. Com interceptação habilitada, o Burp mantém as requisições pausadas até o operador encaminhá-las.
 
-**Limites:** Burp Community fornece proxy e histórico HTTP, não a API de Active Scanner da edição Professional. A integração não executa nem controla o Scanner. Para HTTPS, o certificado CA do Burp precisa estar confiável pelo cliente utilizado; a configuração inicial não desativa validação TLS. O alvo continua sujeito à allowlist e à política local do kali-007.
+**Limites:** Burp Community fornece proxy e histórico HTTP, não a API de Active Scanner da edição Professional. A integração não executa nem controla o Scanner. Para HTTPS, o certificado CA do Burp precisa estar confiável pelo cliente utilizado; a configuração inicial não desativa validação TLS. O alvo continua sujeito à allowlist e à política local do caramelo.
 
 
 ## Auditoria
