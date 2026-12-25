@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 DEFAULT_DOCUMENTATION_ROOTS = (
+    "/usr/share",
     "/usr/share/man",
     "/usr/local/share/man",
     "/usr/share/doc",
@@ -66,7 +67,8 @@ def _iter_document_files(roots):
         if not base.exists() or not base.is_dir():
             continue
         for directory, dirnames, filenames in os.walk(base, followlinks=False):
-            dirnames[:] = sorted(name for name in dirnames if name not in {".git", "__pycache__"})
+            excluded = {"wordlists", "seclists", "dictionaries", "fonts", "icons", "pixmaps", "locale", "locales", "zoneinfo", "sounds", "backgrounds", "node_modules"}
+            dirnames[:] = sorted(name for name in dirnames if name not in {".git", "__pycache__"} and name.lower() not in excluded)
             for filename in sorted(filenames):
                 path = Path(directory) / filename
                 lowered = filename.lower()
