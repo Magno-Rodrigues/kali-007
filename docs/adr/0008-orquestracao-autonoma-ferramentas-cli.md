@@ -222,6 +222,36 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 - Classificar efeitos e capacidades sem confiar na classificação declarada pelo modelo.
 - Fornecer ao agente capacidades descobertas e documentadas sem cadastrar adaptadores no runtime.
 
+#### Revisão de segurança da Fase 4B.1 — pendências identificadas
+
+A validação operacional confirmou o workspace gravável, a ausência de rede no namespace testado e os limites POSIX nos cenários exercitados. Isso não comprova isolamento de confidencialidade do host nem elimina condições de corrida.
+
+**Achado 1 — leitura residual do host (bloqueador para integração no runtime)**
+
+A montagem `--ro-bind / /` expõe a árvore de arquivos do host para leitura. Read-only impede gravação, mas não impede a leitura de credenciais e dados privados. Mascarar somente `/etc/shadow` e `/etc/gshadow` é insuficiente. Entre as superfícies relevantes estão diretórios pessoais, configurações SSH, credenciais de aplicações, arquivos de configuração com tokens, dados em `/var/lib` e sockets Unix publicados em `/run` (inclusive sockets de serviços locais). Acesso a um socket não é neutralizado pelo fato de o filesystem estar montado como somente leitura.
+
+**Decisão de implementação:** substituir a raiz integral por uma composição de mounts de menor privilégio. O desenho deverá expor somente diretórios de runtime e bibliotecas necessários à execução, manter diretórios de dados e configuração sensível fora do namespace e criar uma visão mínima de `/etc` com arquivos explicitamente necessários. Binários fora dos diretórios padrão só serão disponibilizados por mount explícito do executável e de dependências verificadas. Não usar uma lista de máscaras como substituto de uma política de mounts positiva. O workspace continuará sendo o único diretório de dados gravável; mounts temporários usados para construir a visão mínima deverão ser remontados como somente leitura antes do processo-alvo.
+
+**Critério:** testes negativos tentam ler arquivos-canário colocados em `$HOME`, `/root`, `/run`, `/var/lib` e configurações sensíveis de `/etc`; todos devem estar ausentes ou inacessíveis. Um teste também verifica que sockets Unix do host não são alcançáveis. Os testes positivos demonstram que executáveis suportados e suas bibliotecas continuam iniciando.
+
+**Achado 2 — TOCTOU na identidade do executável (bloqueador para integração no runtime)**
+
+A validação atual calcula caminho real e fingerprint e, depois, entrega novamente o caminho textual ao Bubblewrap. Um processo concorrente pode substituir o arquivo entre a validação e a abertura feita durante o `exec`. A validação reduz risco de substituição anterior, mas não fixa a identidade do inode usado na execução.
+
+**Direção técnica a validar:** abrir o executável uma única vez com flags que impeçam seguir symlinks, validar tipo, permissões e fingerprint via `fstat` no descritor aberto e manter esse descritor até o Bubblewrap consumir o conteúdo. Avaliar `--ro-bind-data` com descritor herdado (`pass_fds`) para materializar uma cópia somente leitura dentro da sandbox e executar essa cópia. A solução deverá preservar suporte a ELF dinâmico e scripts com shebang, além de validar o comportamento na versão de Bubblewrap suportada. Se não for possível fixar a identidade do executável de ponta a ponta, a execução genérica não será habilitada.
+
+**Critério:** teste de corrida substitui o caminho original repetidamente durante a preparação e demonstra que o processo executado corresponde sempre ao inode validado, ou que a operação falha fechada. Também devem existir testes para symlink, arquivo não regular, alteração de conteúdo e permissões.
+
+**Achado 3 — limite de processos compartilhado por UID**
+
+A margem operacional `uid_task_count + max_processes + 3` passou nos cenários 1, 2, 3, 4 e 6 processos filhos. Ela não cria uma cota isolada por operação: processos concorrentes do mesmo UID podem consumir a reserva entre a contagem e a criação da sandbox.
+
+**Decisão:** manter a margem atual como proteção best-effort e não descrevê-la como limite estrito por tarefa. Para isolamento estrito, avaliar cgroup v2 dedicado por execução, com `pids.max` aplicado antes de iniciar o processo e cleanup garantido após conclusão, timeout ou falha. A aplicação deverá verificar delegação e permissões do cgroup; se o modo estrito for exigido e não estiver disponível, falhar fechado. Não escrever em cgroups compartilhados da sessão nem alterar limites globais do host.
+
+**Critério:** duas execuções concorrentes não podem consumir a cota uma da outra; cada cgroup deve impor seu próprio limite, e os eventos/contadores devem comprovar a contenção. A ausência de delegação deve produzir erro explícito, sem fallback silencioso para execução sem limite estrito.
+
+**Estado:** esses três pontos permanecem bloqueadores para integrar `execute_local_task` ao runtime ou expô-lo ao modelo. A correção documental da margem `+3` foi registrada no código; o CI do commit correspondente deve permanecer verde. A Fase 4C continua separada e não deve reutilizar a sandbox sem rede para ferramentas que precisam de conectividade.
+
 #### Fase 4C — Execução genérica de operações de rede (pendente)
 - Implementar isolamento de rede com egress efetivamente restrito ao alvo autorizado por operação.
 - Não considerar `--unshare-all` uma solução para operações que precisam de rede: essa opção desabilita a rede da sandbox.
