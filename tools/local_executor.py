@@ -104,7 +104,7 @@ def _calculate_nproc_soft_limit(uid_task_count: int, max_processes: int,
     """
     if uid_task_count < 0 or max_processes <= 0:
         raise ValueError("Contagem de tarefas ou limite de processos inválido.")
-    required_limit = uid_task_count + max_processes + 2
+    required_limit = uid_task_count + max_processes + 3
     if hard_limit != resource.RLIM_INFINITY and required_limit > hard_limit:
         raise ValueError(
             "RLIMIT_NPROC herdado não permite reservar o limite de processos "
