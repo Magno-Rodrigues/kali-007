@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import ANY, Mock, patch
 
 from agent.runtime import AgentRuntime
+from tools.sandbox import SandboxUnavailableError
 from llm.ollama_client import OllamaError
 from config.settings import OperationMode, load_settings
 from tools.registry import TOOL_SPECS, ollama_tool_definitions
@@ -1769,6 +1770,80 @@ class TestAgentRuntime(unittest.TestCase):
             confidence="medium", man_page_found=False,
             help_status="not_executed_untrusted_binary",
             execution_performed=False,
+        )
+
+    def test_sandboxed_probe_is_exposed_and_audited(self):
+        name = next(iter(self.runtime.executable_catalog))
+        probe_result = SimpleNamespace(
+            executable=self.runtime.executable_catalog[name]["real_path"],
+            probe="--help", return_code=0, stdout="Usage: tool [options]",
+            stderr="", timed_out=False,
+        )
+        with patch("agent.runtime.run_sandboxed_probe", return_value=probe_result) as probe:
+            result = self.runtime._execute_sandboxed_tool_probe(
+                {"name": name, "probe": "--help"}, "probe-op-1"
+            )
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["network_isolated"])
+        self.assertTrue(result["filesystem_read_only"])
+        self.assertTrue(result["untrusted_documentation"])
+        probe.assert_called_once_with(
+            self.runtime.executable_catalog[name], "--help",
+            timeout_seconds=8, max_output_chars=8000,
+        )
+        self.runtime.audit.record.assert_any_call(
+            "tool_probe_started", operation_id="probe-op-1", name=name,
+            probe="--help",
+            fingerprint=self.runtime.executable_catalog[name]["fingerprint"],
+            network_isolated=True, filesystem_read_only=True,
+        )
+        self.runtime.audit.record.assert_any_call(
+            "tool_probe_completed", operation_id="probe-op-1",
+            name=name, probe="--help", return_code=0, timed_out=False,
+            stdout_chars=len("Usage: tool [options]"), stderr_chars=0,
+            network_isolated=True, filesystem_read_only=True,
+        )
+
+    def test_sandboxed_probe_fails_closed_when_isolation_is_unavailable(self):
+        name = next(iter(self.runtime.executable_catalog))
+        with patch(
+            "agent.runtime.run_sandboxed_probe",
+            side_effect=SandboxUnavailableError("bwrap ausente"),
+        ) as probe:
+            result = self.runtime._execute_sandboxed_tool_probe(
+                {"name": name, "probe": "--version"}, "probe-op-2"
+            )
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+        self.assertIn("nenhum fallback", result["error"])
+        probe.assert_called_once()
+        self.runtime.audit.record.assert_any_call(
+            "tool_probe_blocked", operation_id="probe-op-2",
+            name=name, probe="--version", error="bwrap ausente",
+            execution_performed=False,
+        )
+
+    def test_sandboxed_probe_rejects_arbitrary_arguments(self):
+        result = self.runtime._execute_sandboxed_tool_probe(
+            {"name": "curl", "probe": "--help", "command": "id"}, "probe-op-3"
+        )
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["blocked"])
+
+    def test_probe_schema_is_available_for_discovered_executables(self):
+        definitions = ollama_tool_definitions(
+            self.runtime.available_tools,
+            discovered_executables=self.runtime.executable_catalog,
+        )
+        probe_definition = next(
+            item for item in definitions
+            if item["function"]["name"] == "probe_local_tool"
+        )
+        properties = probe_definition["function"]["parameters"]["properties"]
+        self.assertEqual(properties["probe"]["enum"], ["--help", "--version"])
+        self.assertEqual(
+            probe_definition["function"]["parameters"]["required"],
+            ["name", "probe"],
         )
 
     def test_tool_intelligence_only_inspects_current_catalog_and_is_cached(self):
