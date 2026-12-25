@@ -179,13 +179,15 @@ Rejeitada como solução final porque mantém o ciclo central acoplado a ferrame
 **Critério:** o agente consegue descrever uma ferramenta recém-descoberta e identificar quando não possui informação suficiente para formular uma operação.
 
 ### Fase 3 — Planejador multi-ferramenta
-- Remover nomes fixos do prompt e do schema.
-- Fornecer ao modelo catálogo contextualizado e contratos dinâmicos.
-- Permitir seleção, encadeamento, substituição e replanejamento.
-- Manter uma execução por etapa, feedback real e limites de plano.
-- Não pedir ao operador que escolha a próxima ferramenta em tarefas genéricas.
+- Usar o ciclo iterativo do modelo para selecionar a próxima capacidade com base no objetivo e no resultado real da etapa anterior.
+- Registrar `plan_started`, `plan_step_selected`, `plan_step_completed`, `plan_replanned` e `plan_finished`, correlacionando plano e operações.
+- Aceitar uma justificativa técnica declarada na seleção da ferramenta e marcá-la como dado não confiável, sem convertê-la em autorização.
+- Permitir seleção, encadeamento, substituição e replanejamento sem pedir ao operador que escolha a próxima ferramenta em tarefas genéricas.
+- Manter uma execução por rodada; entregar o resultado observado ao modelo antes da seleção seguinte.
+- Ampliar o orçamento padrão para 32 rodadas do modelo, mantendo-o configurável; o limite de operações de segurança permanece separado em `max_plan_steps`.
+- Distinguir etapas selecionadas, bloqueadas, falhas, parciais e concluídas. Uma resposta final do modelo não é registrada como prova independente de que o objetivo foi atingido.
 
-**Critério:** cenários com várias ferramentas disponíveis demonstram escolha coerente, mudança de estratégia após resultados insuficientes e encerramento quando o objetivo é atingido.
+**Critério:** testes demonstram encadeamento e troca autônoma entre capacidades, justificativa correlacionada, feedback real e auditoria de replanejamento. A Fase 3 opera com os adaptadores executáveis existentes; a execução de ferramentas recém-descobertas depende da Fase 4.
 
 ### Fase 4 — Executor genérico isolado
 - Definir contrato genérico de execução com executável identificado e lista de argumentos.
