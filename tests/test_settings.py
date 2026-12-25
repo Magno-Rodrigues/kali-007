@@ -269,15 +269,15 @@ class TestEngagementConfiguration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
             path.write_text(
-                '[scope]\\nallowed_targets = []\\n'
-                '[engagement]\\n'
-                'engagement_id = "ENG-CLIENT-001"\\n'
-                'client = "Cliente Exemplo"\\n'
-                'authorization_reference = "OS-2026-001"\\n'
+                '[scope]\nallowed_targets = []\n'
+                '[engagement]\n'
+                'engagement_id = "ENG-CLIENT-001"\n'
+                'client = "Cliente Exemplo"\n'
+                'authorization_reference = "OS-2026-001"\n'
                 'targets = ['
                 '{ host = "198.51.100.10", protocols = ["tcp"], ports = [80, 443] },'
                 '{ host = "apps.example.test", protocols = ["tcp"], ports = ["8080-8090"] }'
-                ']\\n',
+                ']\n',
                 encoding="utf-8",
             )
             result = load_settings(path, environ={})
@@ -293,7 +293,7 @@ class TestEngagementConfiguration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
             path.write_text(
-                '[engagement]\\nengagement_id = "ENG-001"\\n',
+                '[engagement]\nengagement_id = "ENG-001"\n',
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ConfigurationError, "incompleto"):
@@ -303,11 +303,11 @@ class TestEngagementConfiguration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
             path.write_text(
-                '[engagement]\\n'
-                'engagement_id = "ENG-001"\\n'
-                'client = "Cliente"\\n'
-                'authorization_reference = "OS-001"\\n'
-                'targets = [{ host = "example.test", protocols = ["icmp"], ports = [443] }]\\n',
+                '[engagement]\n'
+                'engagement_id = "ENG-001"\n'
+                'client = "Cliente"\n'
+                'authorization_reference = "OS-001"\n'
+                'targets = [{ host = "example.test", protocols = ["icmp"], ports = [443] }]\n',
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ConfigurationError, "Perfil de engagement inválido"):
@@ -316,7 +316,7 @@ class TestEngagementConfiguration(unittest.TestCase):
     def test_engagement_section_rejects_unknown_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
-            path.write_text('[engagement]\\nengagement_id = "ENG-001"\\nunknown = true\\n',
+            path.write_text('[engagement]\nengagement_id = "ENG-001"\nunknown = true\n',
                             encoding="utf-8")
             with self.assertRaisesRegex(ConfigurationError, "Parâmetros desconhecidos"):
                 load_settings(path, environ={})
@@ -327,7 +327,7 @@ class TestEngagementConfiguration(unittest.TestCase):
     def test_empty_legacy_scope_is_allowed_only_with_complete_engagement(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "settings.toml"
-            path.write_text('[scope]\\nallowed_targets = []\\n', encoding="utf-8")
+            path.write_text('[scope]\nallowed_targets = []\n', encoding="utf-8")
             with self.assertRaisesRegex(ConfigurationError, "perfil completo"):
                 load_settings(path, environ={})
 
