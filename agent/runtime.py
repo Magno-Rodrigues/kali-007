@@ -220,7 +220,8 @@ nunca inferidas de uma resposta textual do modelo.
             fingerprint=fingerprint, read_only=True,
         )
         try:
-            intelligence = inspect_local_tool(name, executable_info)\n            intelligence["security_relevance"] = classify_tool_security_relevance(name, intelligence)
+            intelligence = inspect_local_tool(name, executable_info)
+            intelligence["security_relevance"] = classify_tool_security_relevance(name, intelligence)
         except (OSError, ValueError) as exc:
             self.audit.record(
                 "tool_intelligence_failed", operation_id=operation_id,
@@ -234,7 +235,8 @@ nunca inferidas de uma resposta textual do modelo.
             version=intelligence.get("version"),
             sources=intelligence.get("sources", []),
             confidence=intelligence.get("confidence"),
-            man_page_found=bool(intelligence.get("man_page_path")),\n            security_classification=intelligence.get("security_relevance", {}).get("classification"),
+            man_page_found=bool(intelligence.get("man_page_path")),
+            security_classification=intelligence.get("security_relevance", {}).get("classification"),
             help_status=intelligence.get("help_status"),
             execution_performed=False,
         )
