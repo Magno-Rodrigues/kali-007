@@ -1,6 +1,6 @@
 # Ollama no Ubuntu Host
 
-Este procedimento documenta o Ollama usado pelo kali-007 na Kali Guest. O serviço roda no Ubuntu Host, em um container Docker separado do agente.
+Este procedimento documenta o Ollama usado pelo caramelo na Kali Guest. O serviço roda no Ubuntu Host, em um container Docker separado do agente.
 
 ## Topologia esperada
 
@@ -131,7 +131,7 @@ A validação após reboot continua obrigatória. Um serviço `active` isoladame
 
 **Atenção:** se o script ou a unidade systemd não existirem, não presuma que a inicialização automática está configurada. Consulte o checkpoint de 2026-12-24 e restaure a configuração validada antes de reiniciar o host. Não volte a habilitar `unless-stopped` sem revisar a ordem de inicialização e testar a rede após reboot.
 
-## Configuração do cliente kali-007
+## Configuração do cliente caramelo
 
 O endpoint padrão está em `config/settings.toml`:
 
