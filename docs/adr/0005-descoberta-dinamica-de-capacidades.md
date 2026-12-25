@@ -1,6 +1,6 @@
 # ADR 0005 — Agente orientado a objetivos com descoberta dinâmica de capacidades
 
-- **Status:** Aceita
+- **Status:** Aceita — implementação inicial; evolução complementada pela ADR 0008
 - **Data:** 24/12/2026
 - **Projeto:** kali-007
 - **Relacionada a:** ADR 0002, ADR 0004
