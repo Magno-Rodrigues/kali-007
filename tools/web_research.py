@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, OpenerDirector, ProxyHandler, Request, build_opener
 
 
-USER_AGENT = "kali-007/1.0 (+read-only security research)"
+USER_AGENT = "caramelo/1.0 (+read-only security research)"
 TAVILY_SEARCH_ENDPOINT = "https://api.tavily.com/search"
 DUCKDUCKGO_HTML_ENDPOINT = "https://html.duckduckgo.com/html/"
 MAX_QUERY_CHARS = 2_000
