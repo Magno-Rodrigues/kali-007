@@ -48,6 +48,13 @@ def _paint(enabled: bool, color: str, value: str) -> str:
     """Aplica cor somente em terminais interativos."""
     return f"{color}{value}{RESET}" if enabled else value
 
+def _scope_target_labels(configuration: Settings) -> tuple[str, ...]:
+    """Lista alvos da allowlist legada e do engagement ativo."""
+    targets = list(configuration.allowed_targets)
+    if configuration.engagement_scope is not None:
+        targets.extend(item.value for item in configuration.engagement_scope.targets)
+    return tuple(dict.fromkeys(targets))
+
 
 def _show_session(mode: OperationMode, model: str, color: bool) -> None:
     """Exibe a identidade ASCII do kali-007 e os metadados da sessão."""
@@ -159,14 +166,14 @@ def run_cli(configuration: Settings) -> None:
             print(HELP_TEXT)
             continue
         if user_input == "/scope":
-            print("Alvos autorizados: " + ", ".join(configuration.allowed_targets or tuple(item.value for item in configuration.engagement_scope.targets) if configuration.engagement_scope else configuration.allowed_targets))
+            print("Alvos autorizados: " + ", ".join(_scope_target_labels(configuration)))
             continue
         if user_input == "/status":
             _show_session(mode, runtime.client.model, color)
             continue
         if user_input == "/target":
             print(f"Alvo selecionado: {active_target or 'não selecionado'}")
-            print("Alvos autorizados: " + ", ".join(configuration.allowed_targets))
+            print("Alvos autorizados: " + ", ".join(_scope_target_labels(configuration)))
             continue
         if user_input.startswith("/target "):
             candidate = user_input.partition(" ")[2].strip()
