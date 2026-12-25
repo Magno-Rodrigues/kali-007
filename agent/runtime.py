@@ -330,19 +330,21 @@ nunca inferidas de uma resposta textual do modelo.
         answer = input("  Autorizar execução? [s/N]: ").strip().lower()
         return answer in {"s", "sim", "y", "yes"}
 
-    @staticmethod
-    def _explicit_tool_constraint(user_input: str) -> str | None:
-        """Extrai uma ferramenta explicitamente nomeada pelo operador.
-
-Retorna o identificador registrado em TOOL_SPECS ou None. A expressão
-regular cobre construções usuais em português e inglês; não é um parser
-linguístico geral. Em caso de ambiguidade, não se deve presumir autorização.
-"""
+    def _explicit_tool_constraint(self, user_input: str) -> str | None:
+        """Extrai ferramenta explicitamente nomeada entre as capacidades descobertas."""
+        names = sorted(
+            set(TOOL_SPECS) | set(self.executable_catalog),
+            key=len,
+            reverse=True,
+        )
+        if not names:
+            return None
+        names_pattern = "|".join(re.escape(name) for name in names)
         pattern = re.compile(
             r"\b(?:use|utilize|execute|rode|chame|usando|utilizando|com)\s+"
             r"(?:(?:apenas|somente|exclusivamente)\s+)?"
             r"(?:a\s+ferramenta\s+|a\s+|o\s+)?"
-            r"(http_head|whatweb|nmap|nikto)\b",
+            rf"({names_pattern})\b",
             re.IGNORECASE,
         )
         match = pattern.search(user_input)
@@ -1343,7 +1345,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
         # necessários. Não dependa do modelo para reconstruir a chamada
         # estruturada. A execução continua passando por _execute_tool_call,
         # que valida escopo, risco, aprovação manual, autorização e auditoria.
-        if required_tool is not None and explicit_target is not None:
+        if required_tool in TOOL_SPECS and explicit_target is not None:
             call = {
                 "function": {
                     "name": "run_security_tool",
@@ -1625,10 +1627,15 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 if (
                     index == 0
                     and required_tool is not None
-                    and function.get("name") == "run_security_tool"
-                    and not proposed_arguments.get("tool")
+                    and function.get("name") in {"run_security_tool", "run_discovered_tool"}
+                    and not proposed_arguments.get(
+                        "tool" if function.get("name") == "run_security_tool" else "name"
+                    )
                 ):
-                    proposed_arguments = {**proposed_arguments, "tool": required_tool}
+                    proposed_arguments = {
+                        **proposed_arguments,
+                        "tool" if function.get("name") == "run_security_tool" else "name": required_tool,
+                    }
                     call = {
                         **call,
                         "function": {
@@ -1644,7 +1651,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 if (
                     index == 0
                     and required_tool is not None
-                    and function.get("name") == "run_security_tool"
+                    and function.get("name") in {"run_security_tool", "run_discovered_tool"}
                     and not proposed_arguments.get("target")
                     and explicit_target is not None
                 ):
@@ -1669,7 +1676,7 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                 proposed_target = proposed_arguments.get("target")
                 if (
                     index == 0
-                    and function.get("name") == "run_security_tool"
+                    and function.get("name") in {"run_security_tool", "run_discovered_tool"}
                     and isinstance(proposed_tool, str)
                     and proposed_tool in TOOL_SPECS
                     and (not isinstance(proposed_target, str) or not proposed_target.strip())
@@ -1748,7 +1755,20 @@ mediada por _execute_tool_call e todos os caminhos relevantes são auditados.
                         planner.finish("operator_constraint_rejected", operation_id=operation_id)
                         return reason
                     required_tool_call_processed = True
-                    result = self._execute_tool_call(call)
+                    if function.get("name") == "run_security_tool":
+                        result = self._execute_tool_call(call)
+                    elif function.get("name") == "run_discovered_tool":
+                        result = self._execute_discovered_tool_call(
+                            {**proposed_arguments, **({"rationale": rationale} if rationale else {})},
+                            operation_id,
+                        )
+                    else:
+                        result = {
+                            "operation_id": operation_id,
+                            "ok": False,
+                            "blocked": True,
+                            "error": "A ferramenta selecionada não corresponde a uma função de execução.",
+                        }
                 elif index == 0 and function.get("name") == "run_security_tool":
                     result = self._execute_tool_call(call)
                 elif index == 0 and function.get("name") == "run_discovered_tool":
