@@ -43,6 +43,8 @@ class TestToolIntelligence(unittest.TestCase):
         self.assertEqual(set(result), {"example-tool", "second-tool"})
         self.assertEqual(result["example-tool"]["package"], "example-package")
         self.assertEqual(result["second-tool"]["version"], "1.2.3-4")
+        self.assertEqual(result["example-tool"]["package_description"], "network scanner for security auditing")
+        self.assertEqual(result["example-tool"]["security_relevance"]["classification"], "pentest_relevante")
         self.assertFalse(result["example-tool"]["execution_performed"])
         self.assertEqual(run.call_count, 2)
         self.assertEqual(run.call_args_list[0].args[0][1:3], ["-S", "--"])
