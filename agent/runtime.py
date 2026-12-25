@@ -568,12 +568,14 @@ Retornos de bloqueio não devem ser interpretados como execução realizada.
         try:
             if proxy_url is None:
                 command, normalized_target, risk = build_command(
-                    tool_name, arguments, self.configuration.allowed_targets
+                    tool_name, arguments, self.configuration.allowed_targets,
+                    engagement_scope=self.configuration.engagement_scope,
                 )
             else:
                 command, normalized_target, risk = build_command(
                     tool_name, arguments, self.configuration.allowed_targets,
                     proxy_url=proxy_url,
+                    engagement_scope=self.configuration.engagement_scope,
                 )
         except (ValueError, FileNotFoundError) as exc:
             self.audit.record("authorization_denied", operation_id=operation_id,
