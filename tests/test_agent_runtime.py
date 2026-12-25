@@ -1804,6 +1804,49 @@ class TestAgentRuntime(unittest.TestCase):
             network_isolated=True, filesystem_read_only=True,
         )
 
+    def test_agent_can_request_documentation_probe_for_new_tool(self):
+        name = next(iter(self.runtime.executable_catalog))
+        probe_result = SimpleNamespace(
+            executable=self.runtime.executable_catalog[name]["real_path"],
+            probe="--help", return_code=0,
+            stdout="Usage: discovered-tool [options]", stderr="", timed_out=False,
+        )
+        self.runtime.client.chat.side_effect = [
+            {
+                "role": "assistant", "content": "", "tool_calls": [{
+                    "function": {
+                        "name": "probe_local_tool",
+                        "arguments": {"name": name, "probe": "--help"},
+                    }
+                }],
+            },
+            {
+                "role": "assistant",
+                "content": "A documentação mostra a sintaxe e as opções disponíveis.",
+            },
+        ]
+        with patch("agent.runtime.run_sandboxed_probe", return_value=probe_result) as probe:
+            answer = self.runtime.handle_message(
+                f"Descubra como utilizar o executável {name} e explique suas opções."
+            )
+        self.assertIn("Usage: discovered-tool", answer)
+        self.assertIn("Análise do agente:", answer)
+        probe.assert_called_once()
+        self.runtime.executor.execute.assert_not_called()
+        self.runtime.audit.record.assert_any_call(
+            "plan_step_selected",
+            plan_id=ANY, step=1, function="probe_local_tool",
+            capability="probe_local_tool", tool=None, target=None,
+            operation_id=ANY, rationale=None,
+            rationale_source="model_untrusted",
+        )
+        self.runtime.audit.record.assert_any_call(
+            "tool_probe_completed",
+            operation_id=ANY, name=name, probe="--help", return_code=0,
+            timed_out=False, stdout_chars=len("Usage: discovered-tool [options]"),
+            stderr_chars=0, network_isolated=True, filesystem_read_only=True,
+        )
+
     def test_sandboxed_probe_fails_closed_when_isolation_is_unavailable(self):
         name = next(iter(self.runtime.executable_catalog))
         with patch(
