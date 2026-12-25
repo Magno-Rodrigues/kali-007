@@ -2,7 +2,7 @@
 
 - **Status:** Aceita
 - **Data:** 24/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 - **Relacionada a:** ADR 0001, ADR 0005
 
 ## 1. Contexto
