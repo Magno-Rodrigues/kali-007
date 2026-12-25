@@ -60,7 +60,7 @@ DEFAULT_VALUES = {
     "max_plan_steps": 20,
     "max_output_chars": 20000,
     "max_input_chars": 100000,
-    "max_turns": 8,
+    "max_turns": 32,
     "max_history_turns": 6,
     "allowed_targets": ("192.168.56.102",),
     "internet_enabled": True,
