@@ -1,9 +1,9 @@
 # Checkpoint — Validação da Fase 1: entrada multilinha e fundação operacional
 
 - **Data:** 24/12/2026
-- **Projeto:** kali-007
+- **Projeto:** caramelo
 - **Branch:** `master`
-- **ADR de referência:** [ADR 0004 — Evolução do kali-007 como agente profissional de operações de segurança](../adr/0004-evolucao-security-operations-agent.md)
+- **ADR de referência:** [ADR 0004 — Evolução do caramelo como agente profissional de operações de segurança](../adr/0004-evolucao-security-operations-agent.md)
 - **Estado da fase:** Fase 1 — Fundação confiável **em andamento**. Este checkpoint registra cenários aprovados; não declara a fase concluída.
 
 ## 1. Escopo deste checkpoint
@@ -95,7 +95,7 @@ Esses resultados são distintos da validação operacional documentada na seçã
 ### 4.1 Ambiente e sessão
 
 - Guest: Kali.
-- Diretório de trabalho efetivo: `~/Projetos/kali-007`.
+- Diretório de trabalho efetivo: `~/Projetos/caramelo`.
 - Modo: `manual`.
 - Modelo: `qwen2.5:3b`.
 - Sessão: `c6ceedc9-1a8f-4688-bf7e-dae321351662`.
