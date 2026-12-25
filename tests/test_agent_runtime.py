@@ -234,9 +234,16 @@ class TestAgentRuntime(unittest.TestCase):
             "port": 8080,
         }
 
-        answer = self.runtime.handle_message("Quais as ferramentas disponíveis?")
+        answer = self.runtime.handle_message(
+            "Liste as ferramentas descobertas nesta sessão. "
+            "Identifique quais possuem adaptadores especializados e quais "
+            "podem ser executadas pelo executor genérico. "
+            "Não execute nenhuma ferramenta ainda."
+        )
 
         self.assertIn("http_head", answer)
+        self.assertIn("Ferramentas locais:", answer)
+        self.assertIn("Executáveis sem adaptador especializado (executor genérico):", answer)
         self.assertIn("nmap", answer)
         self.assertIn("Burp Proxy: executável encontrado", answer)
         self.assertIn("listener 127.0.0.1:8080 inativo", answer)
