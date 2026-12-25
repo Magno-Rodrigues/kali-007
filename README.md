@@ -64,7 +64,7 @@ A OWASP Broken Web Applications (OWASPBWA) é um alvo de laboratório opcional. 
 
 Edite `[scope].allowed_targets` para incluir somente ativos controlados ou com autorização explícita. Estar na rede local, por si só, não concede autorização.
 
-**Estado atual:** a implementação ainda descobre somente os quatro adaptadores internos (`curl`, `whatweb`, `nmap` e `nikto`) no início da sessão. Uma ferramenta recém-instalada ainda não fica automaticamente executável pelo agente. A evolução aprovada para descoberta contínua, inteligência de ferramentas, seleção/troca autônoma e execução genérica isolada está especificada na [ADR 0008 — Orquestração autônoma e descoberta contínua de ferramentas CLI](docs/adr/0008-orquestracao-autonoma-ferramentas-cli.md). A ADR define a arquitetura-alvo e as fases de implementação; não representa funcionalidades já entregues.
+**Estado atual:** o runtime enumera os executáveis presentes no `PATH` na inicialização e atualiza o catálogo no início de cada solicitação, registrando adições, remoções e alterações na auditoria. O inventário distingue os quatro adaptadores executáveis (`curl`, `whatweb`, `nmap` e `nikto`) de outros binários descobertos, que são apenas informativos e não podem ser chamados pelo agente. A descoberta não executa binários nem concede autorização. A inteligência/documentação de ferramentas, o planejador multi-ferramenta e o executor genérico isolado continuam pendentes conforme a [ADR 0008 — Orquestração autônoma e descoberta contínua de ferramentas CLI](docs/adr/0008-orquestracao-autonoma-ferramentas-cli.md).
 
 ### Pesquisa técnica autônoma na internet
 
