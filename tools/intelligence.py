@@ -224,7 +224,7 @@ def inspect_local_tool_inventory(
                 metadata = subprocess.run(
                     [
                         dpkg_query, "-W",
-                        "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\t" + "$" + "{Description}\\n",
+                        "-f=" + "$" + "{binary:Package}\\t" + "$" + "{Version}\\n",
                         *packages,
                     ],
                     shell=False, capture_output=True, text=True, errors="replace",
