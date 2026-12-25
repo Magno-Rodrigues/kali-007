@@ -57,7 +57,7 @@ flowchart TD
 
 ## Ciclo e limites
 
-O runtime limita os ciclos do modelo e o histórico conversacional. No máximo uma chamada de ferramenta é executada por rodada; chamadas excedentes são rejeitadas e auditadas. Uma ferramenta explicitamente exigida pelo operador prevalece sobre uma ferramenta diferente proposta pelo modelo. Confirmações curtas podem herdar restrições da solicitação imediatamente anterior.
+O runtime limita os ciclos do modelo e o histórico conversacional; o padrão de 32 ciclos dá espaço para planos multi-etapas, e pode ser ajustado em `agent.max_turns`. No máximo uma chamada de ferramenta é executada por rodada; chamadas excedentes são rejeitadas e auditadas, e o modelo recebe o resultado antes de selecionar a próxima etapa. O planejador registra objetivo, capacidade escolhida, justificativa declarada, resultado observado e mudanças de ferramenta. O limite de operações de segurança permanece configurável em `execution.max_plan_steps`; ele não limita a quantidade de ferramentas instaladas que podem ser descobertas. Uma ferramenta explicitamente exigida pelo operador prevalece sobre uma ferramenta diferente proposta pelo modelo. Confirmações curtas podem herdar restrições da solicitação imediatamente anterior.
 
 ## Dependências e escopo
 
