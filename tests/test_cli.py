@@ -1,9 +1,11 @@
 """Testes da entrada de solicitações da CLI."""
 import unittest
+from unittest.mock import Mock, patch
 
 from types import SimpleNamespace
 
-from agent.cli import _read_multiline_prompt, _scope_target_labels
+from agent.cli import _read_multiline_prompt, _scope_target_labels, run_cli
+from config.settings import OperationMode
 from security.engagement import EngagementScope
 
 
@@ -61,6 +63,24 @@ class TestMultilinePrompt(unittest.TestCase):
                 write_line=lambda message: None,
             )
 
+
+
+class TestAboutCommand(unittest.TestCase):
+    def test_about_command_uses_deterministic_agent_identity(self):
+        runtime = Mock()
+        runtime.client.model = "qwen2.5:3b"
+        configuration = SimpleNamespace(
+            default_mode=OperationMode.AUTO,
+            allowed_targets=(),
+            engagement_scope=None,
+        )
+        with patch("agent.cli.AgentRuntime", return_value=runtime), \
+             patch("agent.cli._read_multiline_prompt", side_effect=["/about", "/exit"]), \
+             patch("agent.cli._enable_bracketed_paste"), \
+             patch("agent.cli._show_session"), \
+             patch("builtins.print"):
+            run_cli(configuration)
+        runtime.handle_message.assert_called_once_with("Quem é você?")
 
 if __name__ == "__main__":
     unittest.main()
