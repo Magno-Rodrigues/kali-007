@@ -52,17 +52,20 @@ O timeout e o tamanho máximo de stdout/stderr vêm da configuração.
             if not self.configuration.burp_enabled:
                 raise ValueError("A integração Burp não está habilitada na configuração local.")
             # Validar ferramenta e escopo antes de iniciar qualquer processo auxiliar.
-            build_command(tool_name, arguments, self.configuration.allowed_targets)
+            build_command(tool_name, arguments, self.configuration.allowed_targets,
+                          engagement_scope=self.configuration.engagement_scope)
             self.burp.ensure_running()
             proxy_url = f"http://{self.configuration.burp_host}:{self.configuration.burp_port}"
         if proxy_url is None:
             command, _, _ = build_command(
-                tool_name, arguments, self.configuration.allowed_targets
+                tool_name, arguments, self.configuration.allowed_targets,
+                engagement_scope=self.configuration.engagement_scope,
             )
         else:
             command, _, _ = build_command(
                 tool_name, arguments, self.configuration.allowed_targets,
                 proxy_url=proxy_url,
+                engagement_scope=self.configuration.engagement_scope,
             )
         started = time.perf_counter()
         try:
