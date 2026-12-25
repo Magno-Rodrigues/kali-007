@@ -51,7 +51,7 @@ class TestLocalExecutor(unittest.TestCase):
         self.assertIn("--ro-bind", command)
         self.assertIn("--bind", command)
         self.assertIn(self.workspace, command)
-        self.assertEqual(command[-4:], [str(self.executable), "--input", "file.txt"][-4:])
+        self.assertEqual(command[-3:], [str(self.executable), "--input", "file.txt"])
 
     def test_executable_identity_is_revalidated(self):
         self.executable.write_text("#!/bin/sh\necho replaced\n", encoding="utf-8")
@@ -71,6 +71,7 @@ class TestLocalExecutor(unittest.TestCase):
     def test_execution_uses_no_shell_and_resource_limits(self, popen, trusted):
         process = popen.return_value
         process.wait.return_value = 0
+        process.returncode = 0
         with patch("tools.local_executor.tempfile.TemporaryFile") as temporary_file:
             out_file = temporary_file.return_value.__enter__.return_value
             err_file = temporary_file.return_value.__enter__.return_value
