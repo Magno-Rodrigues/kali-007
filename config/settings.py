@@ -74,7 +74,6 @@ DEFAULT_VALUES = {
     "tavily_api_key": None,
     "web_search_provider": "auto",
     "searxng_url": None,
-    "engagement_scope": None,
 }
 ENVIRONMENT_VARIABLES = {
     "KALI_OLLAMA_BASE_URL": "ollama_base_url",
